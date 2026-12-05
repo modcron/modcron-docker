@@ -1,0 +1,21 @@
+# Modcron: example. NOT for the open internet yet: put a reverse proxy (TLS, limits) in front of both ports
+# (see "Behind a reverse proxy" in modcron-core's README.md).
+services:
+  modcron:
+    image: ghcr.io/modcron/modcron:edge   # pre-release
+    restart: unless-stopped            # the server exits on out-of-memory; this starts it again
+    stop_grace_period: 90s             # SIGTERM is a soft stop; give it time before SIGKILL
+    mem_limit: 512m                    # with MODCRON_HEAP unset the heap is this minus 450 MB, at least 128m (so 128m)
+    ports:
+      - "127.0.0.1:8080:8080"          # UI and Server API
+      - "127.0.0.1:8081:8081"          # flows: /hooks/<namespace>/<path>
+    environment:
+      MODCRON_PUBLIC_URL: "http://localhost:8080"   # the address your browser reaches it at (OAuth redirect URL)
+      # MODCRON_HEAP: "256m"           # explicit heap (at least 128m); otherwise taken from mem_limit
+    volumes:
+      - modcron-data:/data             # configuration, secrets.key, events, inboxes, plugins
+    # Extra arguments go to the server, e.g.:
+    # command: ["--modcron.time-zone=Europe/Berlin"]
+
+volumes:
+  modcron-data:

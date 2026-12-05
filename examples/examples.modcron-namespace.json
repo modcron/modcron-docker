@@ -1,0 +1,283 @@
+{
+ "modcron": "namespace/1",
+ "exportedAt": "2026-12-05T01:10:19.194569305Z",
+ "softwareVersion": "0.3.0-SNAPSHOT",
+ "from": "running",
+ "version": 1,
+ "namespace": {
+  "id": "examples",
+  "name": "Examples",
+  "variables": {},
+  "services": [],
+  "flows": [
+   {
+    "id": "every-minute",
+    "name": "Every minute",
+    "description": "A Schedule sends a message once a minute; Debug writes its payload to the node log.",
+    "nodes": [
+     {
+      "id": "every-minute-schedule",
+      "inboxId": null,
+      "name": "Every minute",
+      "type": "schedule",
+      "config": {
+       "mode": "interval",
+       "intervalSeconds": 60
+      },
+      "engineSettings": {
+       "timeLimitSeconds": null,
+       "retryCrashed": null,
+       "storeLogLevel": null,
+       "inboxLimit": null
+      },
+      "position": {
+       "x": 0.0,
+       "y": 0.0
+      },
+      "primaryId": null
+     },
+     {
+      "id": "every-minute-debug",
+      "inboxId": "i-04r4ijtehg0v04l3",
+      "name": "Show it",
+      "type": "debug",
+      "config": {
+       "path": "payload"
+      },
+      "engineSettings": {
+       "timeLimitSeconds": null,
+       "retryCrashed": null,
+       "storeLogLevel": null,
+       "inboxLimit": null
+      },
+      "position": {
+       "x": 260.0,
+       "y": 0.0
+      },
+      "primaryId": null
+     }
+    ],
+    "connections": [
+     {
+      "id": "every-minute-c1",
+      "from": {
+       "nodeId": "every-minute-schedule",
+       "output": "out"
+      },
+      "to": {
+       "nodeId": "every-minute-debug",
+       "inboxId": "i-04r4ijtehg0v04l3"
+      }
+     }
+    ],
+    "position": null
+   },
+   {
+    "id": "change-a-message",
+    "name": "Change a message",
+    "description": "Every 5 minutes a Schedule sends a message; Change sets a greeting in its payload and adds a tag; Debug writes the result to the node log.",
+    "nodes": [
+     {
+      "id": "change-schedule",
+      "inboxId": null,
+      "name": "Every 5 minutes",
+      "type": "schedule",
+      "config": {
+       "mode": "interval",
+       "intervalSeconds": 300
+      },
+      "engineSettings": {
+       "timeLimitSeconds": null,
+       "retryCrashed": null,
+       "storeLogLevel": null,
+       "inboxLimit": null
+      },
+      "position": {
+       "x": 0.0,
+       "y": 0.0
+      },
+      "primaryId": null
+     },
+     {
+      "id": "change-greeting",
+      "inboxId": "i-eiacas2wbdt0ke2u",
+      "name": "Set a greeting",
+      "type": "change",
+      "config": {
+       "set": [
+        {
+         "path": "payload.greeting",
+         "value": "Hello from Modcron"
+        }
+       ],
+       "addTags": [
+        "example"
+       ]
+      },
+      "engineSettings": {
+       "timeLimitSeconds": null,
+       "retryCrashed": null,
+       "storeLogLevel": null,
+       "inboxLimit": null
+      },
+      "position": {
+       "x": 260.0,
+       "y": 0.0
+      },
+      "primaryId": null
+     },
+     {
+      "id": "change-debug",
+      "inboxId": "i-t803rw5xetd3uh02",
+      "name": "Show it",
+      "type": "debug",
+      "config": {
+       "path": "payload"
+      },
+      "engineSettings": {
+       "timeLimitSeconds": null,
+       "retryCrashed": null,
+       "storeLogLevel": null,
+       "inboxLimit": null
+      },
+      "position": {
+       "x": 520.0,
+       "y": 0.0
+      },
+      "primaryId": null
+     }
+    ],
+    "connections": [
+     {
+      "id": "change-c1",
+      "from": {
+       "nodeId": "change-schedule",
+       "output": "out"
+      },
+      "to": {
+       "nodeId": "change-greeting",
+       "inboxId": "i-eiacas2wbdt0ke2u"
+      }
+     },
+     {
+      "id": "change-c2",
+      "from": {
+       "nodeId": "change-greeting",
+       "output": "out"
+      },
+      "to": {
+       "nodeId": "change-debug",
+       "inboxId": "i-t803rw5xetd3uh02"
+      }
+     }
+    ],
+    "position": null
+   },
+   {
+    "id": "trigger-by-hand",
+    "name": "Trigger by hand",
+    "description": "Trigger the Manual node by hand, from the UI or the Server API, with any payload; Debug writes it to the node log.",
+    "nodes": [
+     {
+      "id": "by-hand-manual",
+      "inboxId": null,
+      "name": "Trigger me",
+      "type": "manual",
+      "config": {},
+      "engineSettings": {
+       "timeLimitSeconds": null,
+       "retryCrashed": null,
+       "storeLogLevel": null,
+       "inboxLimit": null
+      },
+      "position": {
+       "x": 0.0,
+       "y": 0.0
+      },
+      "primaryId": null
+     },
+     {
+      "id": "by-hand-debug",
+      "inboxId": "i-14ks9f5gc84g6bog",
+      "name": "Show it",
+      "type": "debug",
+      "config": {
+       "path": "payload"
+      },
+      "engineSettings": {
+       "timeLimitSeconds": null,
+       "retryCrashed": null,
+       "storeLogLevel": null,
+       "inboxLimit": null
+      },
+      "position": {
+       "x": 260.0,
+       "y": 0.0
+      },
+      "primaryId": null
+     }
+    ],
+    "connections": [
+     {
+      "id": "by-hand-c1",
+      "from": {
+       "nodeId": "by-hand-manual",
+       "output": "out"
+      },
+      "to": {
+       "nodeId": "by-hand-debug",
+       "inboxId": "i-14ks9f5gc84g6bog"
+      }
+     }
+    ],
+    "position": null
+   }
+  ]
+ },
+ "needs": {
+  "nodeTypes": [
+   {
+    "type": "change",
+    "plugin": {
+     "file": "modcron-nodes-standard.jar",
+     "id": "modcron-nodes-standard",
+     "version": "0.3.0-SNAPSHOT",
+     "repository": "modcron/modcron-nodes"
+    },
+    "installed": true
+   },
+   {
+    "type": "debug",
+    "plugin": null,
+    "installed": true
+   },
+   {
+    "type": "manual",
+    "plugin": null,
+    "installed": true
+   },
+   {
+    "type": "schedule",
+    "plugin": {
+     "file": "modcron-nodes-standard.jar",
+     "id": "modcron-nodes-standard",
+     "version": "0.3.0-SNAPSHOT",
+     "repository": "modcron/modcron-nodes"
+    },
+    "installed": true
+   }
+  ],
+  "services": [],
+  "secrets": [],
+  "variables": [],
+  "outside": []
+ },
+ "notIncluded": [
+  "secret values",
+  "services' secret fields",
+  "sign-ins (tokens)",
+  "context",
+  "messages",
+  "plugin jars"
+ ]
+}

@@ -1,0 +1,8 @@
+# One known issue per line (plain words). Source for README.md and /opt/modcron/KNOWN-ISSUES.txt; run ./known-issues.sh after editing.
+Plugins from an older `edge` stay in the data volume's `plugins` folder after an update; the copies that come with the image run instead, and the Plugins tab says which. Nothing needs doing.
+Settings › Server can change server settings, but most take effect only after a restart of the container (`docker restart modcron`); the tab says which. A setting given in the `docker run` line or as an environment variable cannot be changed from the tab.
+Webhook addresses (HTTP In, WebSocket In) contain the namespace's name, so renaming a namespace changes them. A later build will use the namespace's ID instead. The draft check warns before a rename changes one.
+A draft larger than about 33 MB (far beyond a thousand nodes) is refused; on a small server the limit is lower, and Settings › About shows it.
+A file in the data volume that the server's user cannot write (for example a secrets key made read-only by hand) stops the server at start with a line naming it; make it writable again (`chmod u+w`). The server will stop asking for this on files it only reads.
+Not yet measured: memory use on a real ARM board (Raspberry Pi), and runs longer than a few hours. Tell us what you see.
+Tabs: each visible Configure, Operate or Monitor tab keeps a live connection and a browser allows about six per server. Tabs in the background let go of theirs after half a minute, so this only shows when more than six are opened in quick succession or shown side by side: a further one stays blank until another has been in the background a little while.

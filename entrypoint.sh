@@ -1,0 +1,167 @@
+#!/bin/sh
+# Modcron container entrypoint. POSIX sh, no tools beyond the base image's.
+# Starts the server as PID 1 (exec), so that `docker stop` (SIGTERM) is a soft stop.
+set -eu
+
+DATA=/data
+APP=/opt/modcron
+
+die() { echo "modcron: $*" >&2; exit 1; }
+
+# The licence first, at every start, so anyone who runs the image sees it (also in /opt/modcron/LICENSE).
+echo "modcron: Modcron pre-release. Copyright © 2026 Luumo Factory Limited. All rights reserved. For evaluation and non-commercial use only. Third-party licences: /opt/modcron/THIRD-PARTY-NOTICES"
+echo "modcron: This is a pre-release: it may break or lose its data on upgrade. Not for the open internet: keep its ports private or behind a reverse proxy."
+if [ -r "$APP/KNOWN-ISSUES.txt" ]; then
+  n=$(grep -c '^- ' "$APP/KNOWN-ISSUES.txt" || true)
+  echo "modcron: $n known issue(s) in this build: docker exec <container> cat /opt/modcron/KNOWN-ISSUES.txt"
+fi
+
+# The data directory must be a writable directory for this user: say so plainly before the server tries to lock it.
+FIX="Use a named volume (-v modcron-data:$DATA), or give the host folder to this user (chown -R $(id -u):$(id -g) <folder>), or run the container as the folder's owner (--user <uid>:<gid>)."
+owner_mode() { stat -c 'owner %u:%g, mode %a' "$1" 2>/dev/null || echo "owner and mode unknown"; }
+check_data_writable() {
+  [ -e "$DATA" ] || die "$DATA does not exist. $FIX Not starting."
+  [ -d "$DATA" ] || die "$DATA is not a directory ($(owner_mode "$DATA")). $FIX Not starting."
+  probe="$DATA/.modcron-write-check.$$"
+  if ! ( : > "$probe" ) 2>/dev/null; then
+    die "$DATA is not writable by user $(id -u):$(id -g) ($(owner_mode "$DATA"); read-only if mounted :ro). $FIX Not starting."
+  fi
+  rm -f "$probe"
+  for f in "$DATA/modcron.lock" "$DATA/secrets.key" "$DATA/configuration"; do
+    if [ -e "$f" ] && [ ! -w "$f" ]; then
+      die "$f is not writable by user $(id -u):$(id -g) ($(owner_mode "$f"): the data was made by another user). $FIX Not starting."
+    fi
+  done
+}
+check_data_writable
+
+# ---- heap ------------------------------------------------------------------
+# begin heap (test-heap.sh extracts this block and feeds it fake cgroup files)
+MIN_HEAP_MB=128
+RESERVE_MB=450          # left for everything that is not heap (metaspace, threads, the OS's page cache)
+NO_LIMIT_HEAP=512m
+HUGE=1099511627776      # a limit above 1 TiB is "no limit" (cgroup v1 reports ~2^63 when unlimited)
+
+# memory_limit <cgroup v2 file> <cgroup v1 file>: the container's memory limit in bytes, or nothing if there is none.
+memory_limit() {
+  for f in "$1" "$2"; do
+    if [ -r "$f" ]; then
+      v=$(cat "$f" 2>/dev/null) || continue
+      case "$v" in ''|*[!0-9]*) continue ;; esac     # "max" or junk: no limit here
+      [ "${#v}" -le 18 ] || continue                  # does not fit a shell integer: no limit
+      [ "$v" -lt "$HUGE" ] || continue
+      echo "$v"; return 0
+    fi
+  done
+  return 0
+}
+
+# choose_heap <v2 file> <v1 file> <MODCRON_HEAP value or empty>: sets HEAP (the -Xmx flag) and WHY, or returns 1 with
+# the reason in WHY when the start must be refused.
+choose_heap() {
+  if [ -n "$3" ]; then
+    case "$3" in
+      [1-9]*[mMgG]) ;;
+      *) WHY="MODCRON_HEAP='$3' is not a size such as 256m or 1g."; return 1 ;;
+    esac
+    num=${3%?}
+    case "$num" in *[!0-9]*) WHY="MODCRON_HEAP='$3' is not a size such as 256m or 1g."; return 1 ;; esac
+    case "$3" in *[gG]) mb=$((num * 1024)) ;; *) mb=$num ;; esac
+    if [ "$mb" -lt "$MIN_HEAP_MB" ]; then
+      WHY="MODCRON_HEAP=$3 is below the smallest heap this image starts with (${MIN_HEAP_MB}m). Not starting."
+      return 1
+    fi
+    HEAP="-Xmx$3"; WHY="MODCRON_HEAP=$3"
+    return 0
+  fi
+  limit=$(memory_limit "$1" "$2")
+  if [ -n "$limit" ]; then
+    limit_mb=$((limit / 1048576))
+    mb=$((limit_mb - RESERVE_MB))
+    if [ "$mb" -lt "$MIN_HEAP_MB" ]; then
+      mb=$MIN_HEAP_MB
+      WHY="container memory limit ${limit_mb} MB minus ${RESERVE_MB} MB is below the minimum, so the minimum ${MIN_HEAP_MB}m"
+      # The server itself now says, at start and in Settings > About, when a container is too small for its heap.
+    else
+      WHY="container memory limit ${limit_mb} MB minus ${RESERVE_MB} MB"
+    fi
+    HEAP="-Xmx${mb}m"
+  else
+    HEAP="-Xmx$NO_LIMIT_HEAP"
+    WHY="no container memory limit found, default $NO_LIMIT_HEAP"
+  fi
+}
+# end heap
+
+choose_heap /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes "${MODCRON_HEAP:-}" || die "$WHY"
+echo "modcron: heap $HEAP ($WHY)"
+# Where the heap comes from, for the server to show (the server reads MODCRON_HEAP_SOURCE).
+export MODCRON_HEAP_SOURCE="$WHY"
+
+# ---- bundled plugins (PROVISIONAL: to be replaced by a second, read-only plugins folder) --------
+# Copies each bundled jar into /data/plugins unless a jar of the same plugin is there already. The plugin id is the
+# jar's file name without ".jar" and without a version suffix (GitHub installs are <id>.jar).
+
+install_bundled_plugins() {
+  mkdir -p "$DATA/plugins" || die "cannot create $DATA/plugins: is /data writable by uid $(id -u)?"
+  for jar in "$APP"/plugins/*.jar; do
+    [ -e "$jar" ] || continue
+    name=${jar##*/}; id=${name%.jar}; id=${id%%-[0-9]*}
+    have=no
+    for other in "$DATA/plugins/$id.jar" "$DATA/plugins/$id"-[0-9]*.jar; do
+      [ -e "$other" ] && have=yes
+    done
+    if [ "$have" = no ]; then
+      cp "$jar" "$DATA/plugins/$id.jar" || die "cannot copy $name into $DATA/plugins"
+      echo "modcron: installed bundled plugin $id"
+    elif [ -f "$DATA/plugins/$id.jar" ]; then
+      # Replace it only if it is a jar an earlier image put there (its checksum is one an edge image shipped) and
+      # this image's differs. A plugin installed by hand, upload or from GitHub has another checksum: left alone.
+      old=$(sha256sum "$DATA/plugins/$id.jar" | cut -d' ' -f1); new=$(sha256sum "$jar" | cut -d' ' -f1)
+      if [ "$old" != "$new" ] && grep -q "^$old " "$APP/plugins/known-image-plugins.sha256" 2>/dev/null; then
+        cp "$jar" "$DATA/plugins/$id.jar" || die "cannot update $id.jar in $DATA/plugins"
+        echo "modcron: updated bundled plugin $id to this image's"
+      fi
+    fi
+  done
+}
+# Cores with the bundled plugins folder (modcron.plugins.bundled-dir) load the image's plugins from /opt/modcron/plugins
+# directly; nothing is copied into the volume (build-edge.sh marks such images). Older cores: the copy step above.
+BUNDLED_ARG=""
+if [ -f "$APP/plugins/.bundled-dir" ]; then
+  BUNDLED_ARG="--modcron.plugins.bundled-dir=$APP/plugins"
+  mkdir -p "$DATA/plugins" 2>/dev/null || true
+else
+  install_bundled_plugins
+fi
+
+# ---- start ------------------------------------------------------------------
+# MODCRON_PUBLIC_URL (and every other MODCRON_<SETTING>) is read by the server itself from the environment, so it stays
+# editable from the UI unless set there. Only what this image must own is passed on the command line: the data directory,
+# the UI folder, the bundled plugins folder and the example bundle.
+
+# The example flows: a start bundle, which the server applies only if it has never deployed anything (a new data
+# directory) and ignores from then on. MODCRON_EXAMPLES=false, or a --modcron.bundle= of your own, leaves them out.
+BUNDLE_ARG=""
+for f in "$APP"/examples/*; do [ -f "$f" ] && BUNDLE_ARG="--modcron.bundle=$f"; done
+[ "${MODCRON_EXAMPLES:-true}" = false ] && BUNDLE_ARG=""
+for a in "$@"; do
+  case "$a" in --modcron.bundle=*) BUNDLE_ARG="" ;; esac
+done
+
+# A setting given twice on the command line is refused by the server: the bundled folder is left out when the arguments name it.
+for a in "$@"; do
+  case "$a" in --modcron.plugins.bundled-dir=*) BUNDLED_ARG="" ;; esac
+done
+
+# -XX:TrimNativeHeapInterval=5000: the JVM hands freed C-allocator memory back to the system every 5 s (from fill measurements
+# with the heap filled to its limits). -XX:G1PeriodicGCInterval=300000: an idle server collects its heap garbage every 5 minutes, so its
+# heap in use stops climbing (from an idle-server measurement; it does not fire under load). The only JVM options
+# besides the heap and exit-on-out-of-memory.
+# ${X:+...} keeps an empty value from becoming an empty argument.
+exec java "$HEAP" -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$APP/modcron-server.jar" \
+  --modcron.data-dir="$DATA" \
+  --modcron.ui-dir="$APP/ui" \
+  ${BUNDLE_ARG:+"$BUNDLE_ARG"} \
+  ${BUNDLED_ARG:+"$BUNDLED_ARG"} \
+  "$@"

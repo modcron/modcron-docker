@@ -1,0 +1,7 @@
+Modcron pre-release. Copyright © 2026 Luumo Factory Limited. All rights reserved. For evaluation and non-commercial use only.
+
+This covers Modcron's own code (the server, the UI and the plugins in this image) and the Luumo Ledger library inside
+the server. The third-party components inside this image keep their own licences: see THIRD-PARTY-NOTICES and the
+licenses/ folder beside this file.
+
+https://modcron.com · https://luumo.ai

@@ -1,0 +1,139 @@
+#!/bin/bash
+# Builds the Modcron `edge` image (amd64 + arm64) from one modcron-core commit. Pushes nothing.
+#   CORE=<commit> ./build-edge.sh
+# Everything is built OUTSIDE the image (run.sh in a fresh clone); only the finished jars, the UI's files, the
+# entrypoint and the example flows are copied in, so no token, settings.xml, .git or data directory reaches a layer.
+# Needs: git, gh login with read access to the modcron repos, java, mvn, node/npm, unzip, sudo buildah.
+set -euo pipefail
+CORE=${CORE:?CORE=<modcron-core commit>}
+HERE=$(cd "$(dirname "$0")" && pwd)
+WORK=${WORK:-$HOME/build/edge}
+SRC=$WORK/modcron-core
+DATA=$WORK/data          # run.sh's data directory: plugins are collected from it, nothing else
+CTX=$WORK/ctx            # the build context: exactly what goes into the image
+S="sudo buildah --storage-driver vfs"
+IMAGE=${IMAGE:-localhost/modcron}
+# The plugins in the image (run.sh names: standard, microsoft, google, gowa; not soar)
+PLUGINS=${PLUGINS:-standard,microsoft,google,gowa}
+repo_of() { [ "$1" = standard ] && echo modcron-nodes || echo "modcron-nodes-$1"; }
+LICENSE_ID=${LICENSE_ID:-LicenseRef-Luumo-NonCommercial-Evaluation}
+
+say() { printf '\n==> %s\n' "$*"; }
+
+say "modcron-core at $CORE"
+mkdir -p "$WORK"
+[ -d "$SRC/.git" ] || git clone -q https://github.com/modcron/modcron-core "$SRC"
+git -C "$SRC" fetch -q origin
+git -C "$SRC" checkout -q --detach "$CORE"
+CORE_FULL=$(git -C "$SRC" rev-parse HEAD); CORE_SHORT=${CORE_FULL:0:7}
+[ -z "$(git -C "$SRC" status --porcelain --untracked-files=no)" ] || { echo "modcron-core has local changes" >&2; exit 1; }
+
+if [ "${SKIP_BUILD:-0}" != 1 ]; then
+say "build everything with run.sh (other repos at their main), start once, stop"
+rm -rf "$DATA"
+# PINS="modcron-ui=<sha> modcron-nodes=<sha>": build those repos at those commits instead of their main head
+# (needs an earlier build, so their checkouts exist in .build/; run.sh then runs with --no-update).
+UPD=""
+for pin in ${PINS:-}; do
+  r=${pin%%=*}; c=${pin#*=}; d="$SRC/.build/$r"
+  [ -d "$d/.git" ] || { echo "PINS: $d does not exist yet: build once without PINS" >&2; exit 1; }
+  git -C "$d" fetch -q origin; git -C "$d" checkout -q --detach "$c"; UPD=--no-update
+done
+( cd "$SRC" && MODCRON_PLUGINS="$PLUGINS" MODCRON_DATA_DIR="$DATA" MODCRON_PORT=18480 ./run.sh $UPD > "$WORK/run.log" 2>&1 ) &
+RUNSH=$!
+for i in $(seq 1 120); do
+  grep -q 'Modcron is running' "$WORK/run.log" 2>/dev/null && break
+  kill -0 $RUNSH 2>/dev/null || { tail -30 "$WORK/run.log"; echo "run.sh failed" >&2; exit 1; }
+  sleep 5
+done
+grep -q 'Modcron is running' "$WORK/run.log" || { echo "server did not start" >&2; exit 1; }
+# the java process whose command line names our data directory (never match by pattern on our own shell)
+for p in $(pgrep -x java); do tr '\0' ' ' < /proc/$p/cmdline | grep -q -- "--modcron.data-dir=$DATA" && kill -TERM $p; done
+wait $RUNSH 2>/dev/null || true
+else say "SKIP_BUILD=1: using the artefacts already built in $SRC and $DATA"; fi
+
+DOCKER_REV=$(git -C "$HERE" rev-parse HEAD)
+[ -z "$(git -C "$HERE" status --porcelain --untracked-files=no -- . ":!known-plugin-sha256.txt")" ] || { echo "modcron-docker has uncommitted changes: commit and push first" >&2; exit 1; }
+rev() { git -C "$1" rev-parse HEAD; }
+B=$SRC/.build
+UI_REV=$(rev "$B/modcron-ui")
+PLUGIN_REVS=""; PLUGIN_REPOS=""
+for p in ${PLUGINS//,/ }; do r=$(repo_of "$p"); PLUGIN_REVS="$PLUGIN_REVS $r@$(rev "$B/$r")"; PLUGIN_REPOS="$PLUGIN_REPOS,$r"; done
+PLUGIN_REVS=${PLUGIN_REVS# }; PLUGIN_REPOS=${PLUGIN_REPOS#,}
+VERSION=$(unzip -p "$SRC"/modcron-server/target/modcron-server-*.jar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Implementation-Version: //p')
+VERSION=${VERSION:-$(cd "$SRC" && mvn -q -DforceStdout help:evaluate -Dexpression=project.version 2>/dev/null)}
+
+say "stage the build context"
+rm -rf "$CTX"; mkdir -p "$CTX/plugins" "$CTX/data" "$CTX/examples"
+cp "$SRC"/modcron-server/target/modcron-server-*.jar "$CTX/modcron-server.jar"
+cp -r "$B/modcron-ui/dist" "$CTX/ui"
+for jar in "$DATA"/plugins/*.jar; do
+  id=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Id: //p')
+  [ -n "$id" ] || { echo "$jar has no plugin descriptor" >&2; exit 1; }
+  [ ! -e "$CTX/plugins/$id.jar" ] || { echo "two plugin jars with the plugin id $id: the image must hold one jar per plugin" >&2; exit 1; }
+  cp "$jar" "$CTX/plugins/$id.jar"          # file name = plugin id (the entrypoint's copy rule goes by name)
+done
+# Every plugin jar an edge image has shipped (so the entrypoint can tell an image's copy from a user's): the list in
+# the repo plus this build's, written back to the repo for the next build.
+( cat "$HERE/known-plugin-sha256.txt"; for j in "$CTX"/plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) \
+  | sort -u > "$CTX/plugins/known-image-plugins.sha256"
+cp "$CTX/plugins/known-image-plugins.sha256" "$HERE/known-plugin-sha256.txt"
+cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$CTX/"
+# Known issues: one source file (known-issues.txt); the image gets it as KNOWN-ISSUES.txt, with markdown bold removed.
+{ echo "Known issues in this Modcron pre-release (edge-$CORE_SHORT)"; echo; grep -v '^#' "$HERE/known-issues.txt" | grep -v '^$' | sed 's/\*\*//g; s/^/- /'; } > "$CTX/KNOWN-ISSUES.txt"
+# The bundled plugins folder: the image's plugins are loaded from /opt/modcron/plugins, not copied.
+# Only when asked: BUNDLED_DIR=1 ./build-edge.sh (needs a core that has the setting). Not auto-detected: off by default.
+if [ "${BUNDLED_DIR:-0}" = 1 ]; then
+  git -C "$SRC" grep -q 'bundledDir' -- modcron-server/src/main/java || { echo "BUNDLED_DIR=1 but this core has no bundled-dir setting" >&2; exit 1; }
+  touch "$CTX/plugins/.bundled-dir"; echo "BUNDLED_DIR=1: image plugins load from /opt/modcron/plugins (modcron.plugins.bundled-dir)"
+fi
+EX=${EXAMPLES:-$HERE/examples/examples.modcron-namespace.json}
+cp "$EX" "$CTX/examples/"
+# Every plugin the examples need must be in the image (the start bundle carries no jars).
+python3 - "$EX" "$CTX/plugins" <<'PY'
+import json, os, sys
+d = json.load(open(sys.argv[1])); have = {f[:-4] for f in os.listdir(sys.argv[2])}
+missing = sorted({n['plugin']['id'] for n in d.get('needs', {}).get('nodeTypes', []) if n.get('plugin') and n['plugin']['id'] not in have})
+if missing: sys.exit('examples need plugins not in the image: ' + ', '.join(missing))
+print('examples: every plugin they need is in the image')
+PY
+# Licences: Modcron's own (legal/LICENSE) and the third-party notices, generated here from exactly these
+# artefacts (notices/notices.sh fails on any component without a known licence).
+say "third-party notices"
+NROOT=$WORK/notices-root; rm -rf "$NROOT" "$WORK/notices-out"; mkdir -p "$NROOT"
+ln -s "$SRC" "$NROOT/modcron-core"; ln -s "$B/modcron-ui" "$NROOT/modcron-ui"
+for r in ${PLUGIN_REPOS//,/ }; do ln -s "$B/$r" "$NROOT/$r"; done
+MODCRON_ROOT=$NROOT NOTICES_OUT=$WORK/notices-out PLUGIN_REPOS=$PLUGIN_REPOS "$HERE/notices/notices.sh"
+cp "$HERE/legal/LICENSE" "$WORK/notices-out/THIRD-PARTY-NOTICES" "$CTX/"; cp -r "$WORK/notices-out/licenses" "$CTX/licenses"
+
+say "check: nothing private in the context"
+bad=$(find "$CTX" \( -name .git -o -name 'settings.xml' -o -name '*.key' -o -name 'first-access-key*' -o -name '.npmrc' -o -name '.env' \) -print)
+[ -z "$bad" ] || { echo "private files in context: $bad" >&2; exit 1; }
+# token-shaped strings in any file, jars and the UI included
+if grep -rIl -E 'gh[opsu]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}' "$CTX" 2>/dev/null; then echo "token-shaped string found" >&2; exit 1; fi
+for j in "$CTX"/modcron-server.jar "$CTX"/plugins/*.jar; do
+  if unzip -p "$j" 2>/dev/null | grep -a -q -E 'gh[opsu]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}'; then echo "token-shaped string in $j" >&2; exit 1; fi
+done
+echo "context: $(du -sh "$CTX" | cut -f1)"; ls -la "$CTX" "$CTX/plugins" "$CTX/examples"
+
+say "build amd64 and arm64 (Docker format, so HEALTHCHECK is kept)"
+for a in amd64 arm64; do
+  $S bud --format docker --isolation chroot --network host --platform linux/$a \
+    --build-arg VERSION="$VERSION" --build-arg REVISION="$CORE_FULL" \
+    --build-arg UI_REVISION="$UI_REV" --build-arg PLUGIN_REVISIONS="$PLUGIN_REVS" \
+    --build-arg LICENSE_ID="$LICENSE_ID" --build-arg DOCKER_REVISION="$DOCKER_REV" \
+    -t "$IMAGE:edge-$CORE_SHORT-$a" "$CTX"
+done
+$S manifest rm "$IMAGE:edge-$CORE_SHORT" 2>/dev/null || true
+$S manifest create "$IMAGE:edge-$CORE_SHORT"
+for a in amd64 arm64; do $S manifest add "$IMAGE:edge-$CORE_SHORT" "containers-storage:$IMAGE:edge-$CORE_SHORT-$a"; done
+
+cat > "$WORK/build-info.txt" <<EOF
+core $CORE_FULL
+version $VERSION
+ui $UI_REV
+plugins $PLUGIN_REVS
+docker $DOCKER_REV
+image $IMAGE:edge-$CORE_SHORT (manifest list; -amd64, -arm64)
+EOF
+say "done"; cat "$WORK/build-info.txt"
