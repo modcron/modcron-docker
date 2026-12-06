@@ -1,0 +1,54 @@
+#!/bin/bash
+# A bleeding image: built from the development branch (`next`; a repository without one is taken at `main`), smoke-tested,
+# pushed as ghcr.io/modcron/modcron:bleeding-<yyyymmdd-hhmm>-<core7> and :bleeding. Nothing is pushed when a check fails.
+#   ./bleeding.sh            build, test, push          PUSH=0 ./bleeding.sh   build and test only
+#   FORCE=1 ./bleeding.sh    build even when no repository head moved since the last bleeding build
+# Prints one summary line starting "BLEEDING " at the end.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+WORK=${BLEEDING_WORK:-$HOME/build/bleeding}; STATE=$WORK/state; mkdir -p "$STATE"
+exec 9>"$WORK/lock"; flock -n 9 || { echo "BLEEDING skipped: another bleeding build is running"; exit 3; }
+GH=https://github.com/modcron
+REPOS="modcron-ui modcron-nodes modcron-nodes-microsoft modcron-nodes-google modcron-nodes-gowa"
+branch_of() { git ls-remote --exit-code --heads "$GH/$1.git" next >/dev/null 2>&1 && echo next || echo main; }
+head_of() { git ls-remote "$GH/$1.git" "refs/heads/$2" | cut -f1; }
+die() { echo "BLEEDING FAILED: $*"; exit 1; }
+cb=$(branch_of modcron-core); CORE=$(head_of modcron-core "$cb"); [ -n "$CORE" ] || die "cannot read modcron-core"
+HEADS="core@$cb:$CORE"; PINS=""
+for r in $REPOS; do b=$(branch_of $r); h=$(head_of $r $b); [ -n "$h" ] || die "cannot read $r"; HEADS="$HEADS $r@$b:$h"; PINS="$PINS $r=$h"; done
+if [ "${FORCE:-0}" != 1 ] && [ "$(cat "$STATE/last-heads" 2>/dev/null)" = "$HEADS" ]; then echo "BLEEDING skipped: no repository head moved since the last build"; exit 0; fi
+TS=$(date -u +%Y%m%d-%H%M); TAGBASE=bleeding-$TS-${CORE:0:7}
+echo "heads: $HEADS"; echo "tag: $TAGBASE"
+# the checkouts: exactly the heads above
+B=$WORK/b; sudo rm -rf "$B"; mkdir -p "$B"
+git clone -q --branch "$cb" "$GH/modcron-core.git" "$B/modcron-core" || die "clone of modcron-core"
+git -C "$B/modcron-core" checkout -q --detach "$CORE" || die "checkout of modcron-core"
+mkdir -p "$B/modcron-core/.build"
+for r in $REPOS; do
+  b=$(branch_of $r)
+  git clone -q --branch "$b" "$GH/$r.git" "$B/modcron-core/.build/$r" || die "clone of $r"
+done
+# the build (about 10 minutes): build-edge.sh in this repository
+sudo buildah --storage-driver vfs rm -a >/dev/null 2>&1
+WORK=$B CHANNEL=bleeding TAGBASE=$TAGBASE CORE=$CORE PINS="${PINS# }" BUNDLED_DIR=1 "$HERE/build-edge.sh" > "$WORK/build.log" 2>&1 \
+  || die "the build failed ($(grep -m1 -E 'rror|failed|unknown licen' "$WORK/build.log" | cut -c1-140))"
+grep -q '^OK: every shipped component has a known licence' "$WORK/build.log" || die "the licence check did not pass"
+# the layers: nothing private
+c=$(sudo buildah --storage-driver vfs from localhost/modcron:$TAGBASE-amd64 | tail -1); m=$(sudo buildah --storage-driver vfs mount "$c")
+bad=$(sudo find "$m/opt" "$m/data" \( -name .git -o -name settings.xml -o -name '*.key' -o -name .npmrc -o -name '.env' -o -name 'first-access*' \) 2>/dev/null | head -3)
+tok=$(sudo buildah --storage-driver vfs inspect localhost/modcron:$TAGBASE-amd64 | grep -c -E 'gh[opsu]_[A-Za-z0-9]{30}|github_pat_')
+sudo buildah --storage-driver vfs rm "$c" >/dev/null 2>&1
+[ -z "$bad" ] && [ "$tok" = 0 ] || die "a private file or a token-shaped string is in the image ($bad)"
+# the previous published bleeding image (else edge) for the upgrade check
+PREV=ghcr.io/modcron/modcron:bleeding; skopeo inspect --no-creds --raw "docker://$PREV" >/dev/null 2>&1 || PREV=ghcr.io/modcron/modcron:edge
+OUT=$("$HERE/smoke.sh" localhost/modcron:$TAGBASE-amd64 "$B/modcron-core/.build/modcron-ui" "$PREV" 2>&1); echo "$OUT" | tail -12
+echo "$OUT" | grep -q '^SMOKE OK' || die "the smoke test: $(echo "$OUT" | grep -m1 'SMOKE FAILED' | cut -c14-200)"
+if [ "${PUSH:-1}" = 0 ]; then echo "BLEEDING built and tested, not pushed: $TAGBASE"; exit 0; fi
+TAGBASE=$TAGBASE TAG=$TAGBASE MOVING=bleeding DIGESTS=$STATE "$HERE/push-edge.sh" 2>&1 | grep -E 'pushed|exists|rror' || die "the push failed"
+DIG=$(cat "$STATE/digest-$TAGBASE")
+# after the push: an anonymous pull of the digest
+T=$(curl -s 'https://ghcr.io/token?scope=repository:modcron/modcron:pull&service=ghcr.io' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+GOT=$(curl -s -D- -o /dev/null -H "Authorization: Bearer $T" -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' "https://ghcr.io/v2/modcron/modcron/manifests/bleeding" | grep -i docker-content-digest | tr -d '\r' | awk '{print $2}')
+[ "$GOT" = "$DIG" ] || die "pushed, but the anonymous pull of :bleeding gives $GOT, not $DIG"
+echo "$HEADS" > "$STATE/last-heads"
+echo "BLEEDING pushed: $TAGBASE = $DIG ; $HEADS"

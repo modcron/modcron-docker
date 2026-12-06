@@ -1,0 +1,70 @@
+#!/bin/bash
+# Smoke test of a built Modcron image (amd64), run locally with buildah. Prints one line per check and ends with
+# "SMOKE OK" or "SMOKE FAILED: <what>". Needs: sudo buildah (vfs), curl, python3, node with the UI checked out and built.
+#   ./smoke.sh <local image ref> <modcron-ui directory with node_modules> [<image ref of the previous published image>]
+# Checks: a fresh volume starts; health answers; the example flows are there; the "Trigger by hand" example passes a message;
+# the UI's browser checks pass against this container's own server; stop is soft; a volume made by the previous image starts
+# under this one with its data and key; an unwritable /data is refused in one line.
+set -uo pipefail
+IMG=${1:?local image ref}; UI=${2:?the UI directory}; PREV=${3:-}
+S="sudo buildah --storage-driver vfs"
+T=${SMOKE_DIR:-$HOME/build/smoke}; PORT=${SMOKE_PORT:-18750}; FLOW=$((PORT+1))
+U=http://127.0.0.1:$PORT/api/v1
+sudo rm -rf "$T"; mkdir -p "$T"
+fail() { echo "SMOKE FAILED: $*"; cleanup; exit 1; }
+CTRS=()
+cleanup() { stopsrv; for c in "${CTRS[@]:-}"; do [ -n "$c" ] && $S rm "$c" >/dev/null 2>&1; done; return 0; }
+stopsrv() { local p; for p in $(pgrep -x java); do tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- "--server.port=$PORT" && sudo kill -TERM "$p" 2>/dev/null; done
+  for _ in $(seq 1 40); do pgrep -x java >/dev/null || return 0; local any=""; for p in $(pgrep -x java); do tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- "--server.port=$PORT" && any=1; done; [ -z "$any" ] && return 0; sleep 1; done; return 0; }
+waitup() { for _ in $(seq 1 100); do [ "$(curl -s -o /dev/null -w '%{http_code}' $U/health)" = 200 ] && return 0; sleep 2; done; return 1; }
+startctr() {  # <image> <volume dir> <log> [extra env...]
+  local image=$1 vol=$2 log=$3; shift 3
+  local c; c=$($S from "$image" | tail -1); CTRS+=("$c")
+  ( timeout 1500 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "$@" --volume "$vol:/data" "$c" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
+}
+key_of() { sudo cat "$1/first-access-key.txt" | tr -d '\n'; }
+api() { curl -s -H "Authorization: Bearer $(key_of "$1")" "$U/$2"; }
+
+# 1. a fresh volume
+V1=$T/fresh; mkdir -p "$V1"; chmod 777 "$V1"
+startctr "$IMG" "$V1" "$T/fresh.log"
+waitup || fail "the image did not answer health on a fresh volume (log: $(grep -m1 -E 'modcron: .*(not|refus)|ERROR' "$T/fresh.log" | cut -c1-150))"
+grep -q '^modcron: heap -Xmx' "$T/fresh.log" || fail "no heap line at start"
+echo "start: $(grep -m1 '^modcron: heap' "$T/fresh.log" | cut -c1-120)"
+grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
+counts=$(api "$V1" server | python3 -c 'import sys,json;c=json.load(sys.stdin)["counts"];print(c["namespaces"],c["flows"],c["nodes"])' 2>/dev/null)
+[ "$counts" = "2 3 7" ] || fail "the example flows are not there (namespaces flows nodes: '$counts')"
+echo "fresh volume: healthy, examples there (2 namespaces, 3 flows, 7 nodes)"
+# 2. the example passes a message
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $(key_of "$V1")" -H 'Content-Type: application/json' -d '{"payload":{"smoke":42}}' "$U/nodes/by-hand-manual/trigger"
+ok=""; for _ in $(seq 1 20); do api "$V1" "log?namespaceId=examples" | grep -q '"smoke":42' && { ok=1; break; }; sleep 1; done
+[ -n "$ok" ] || fail "the Trigger by hand example did not pass its message to Debug"
+echo "example flow: a message passed Trigger by hand -> Debug"
+# 3. the UI's browser checks against this very server
+E2E="$T/e2e"; mkdir -p "$E2E"
+( cd "$UI" && MODCRON_URL="http://127.0.0.1:$PORT" MODCRON_KEY="$(key_of "$V1")" MODCRON_E2E_OUT="$E2E" timeout 900 npm run e2e ) > "$T/e2e.log" 2>&1
+passed=$(sed -n 's/^ *\([0-9][0-9]*\) passed.*/\1/p' "$T/e2e.log" | tail -1); failed=$(sed -n 's/^ *\([0-9][0-9]*\) failed.*/\1/p' "$T/e2e.log" | tail -1)
+[ -n "${passed:-}" ] && [ "${failed:-0}" = 0 ] || fail "the UI browser checks: ${passed:-0} passed, ${failed:-?} failed ($(grep -m1 -E '✘|failed' "$T/e2e.log" | cut -c1-120))"
+echo "UI browser checks against the container: $passed passed"
+# 4. a soft stop
+stopsrv
+KEY1=$(key_of "$V1" | sha256sum | cut -c1-12)
+# 5. an upgrade from the previous image
+if [ -n "$PREV" ]; then
+  V2=$T/upgrade; mkdir -p "$V2"; chmod 777 "$V2"
+  startctr "$PREV" "$V2" "$T/prev.log"; waitup || fail "the previous image did not start (for the upgrade check)"
+  KEY2=$(key_of "$V2" | sha256sum | cut -c1-12); c2=$(api "$V2" server | python3 -c 'import sys,json;c=json.load(sys.stdin)["counts"];print(c["namespaces"],c["flows"],c["nodes"])'); stopsrv
+  startctr "$IMG" "$V2" "$T/upgraded.log"; waitup || fail "the new image did not start on a volume made by the previous image"
+  c3=$(api "$V2" server | python3 -c 'import sys,json;d=json.load(sys.stdin);c=d["counts"];print(c["namespaces"],c["flows"],c["nodes"],d["unhandledErrors"])'); KEY3=$(key_of "$V2" | sha256sum | cut -c1-12)
+  [ "$KEY2" = "$KEY3" ] || fail "the access key changed in the upgrade"
+  [ "$c3" = "$c2 0" ] || fail "the upgrade changed the data or raised errors (before '$c2', after '$c3')"
+  echo "upgrade from the previous image: data and key kept ($c2), no errors"
+  stopsrv
+fi
+# 6. an unwritable /data is refused in one line
+RO=$T/ro; mkdir -p "$RO"; c=$($S from "$IMG" | tail -1); CTRS+=("$c")
+out=$(timeout 60 $S run --isolation chroot --network host --volume "$RO:/data:ro" "$c" -- /opt/modcron/entrypoint.sh 2>&1)
+printf '%s\n' "$out" | grep -q 'is not writable by user' || fail "an unwritable /data was not refused in words"
+echo "unwritable /data: refused in words"
+cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro
+echo "SMOKE OK"

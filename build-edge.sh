@@ -13,6 +13,10 @@ DATA=$WORK/data          # run.sh's data directory: plugins are collected from i
 CTX=$WORK/ctx            # the build context: exactly what goes into the image
 S="sudo buildah --storage-driver vfs"
 IMAGE=${IMAGE:-localhost/modcron}
+# CHANNEL=edge (default): the stable image; CHANNEL=bleeding: a build from the development branch. TAGBASE names the local
+# image and manifest (default edge-<core7>). A bleeding build does not write the checksum list back into this repository.
+CHANNEL=${CHANNEL:-edge}
+KNOWN_ISSUES_FILE=${KNOWN_ISSUES_FILE:-$HERE/known-issues.txt}
 # The plugins in the image (run.sh names: standard, microsoft, google, gowa; not soar)
 PLUGINS=${PLUGINS:-standard,microsoft,google,gowa}
 repo_of() { [ "$1" = standard ] && echo modcron-nodes || echo "modcron-nodes-$1"; }
@@ -77,13 +81,15 @@ done
 # the repo plus this build's, written back to the repo for the next build.
 ( cat "$HERE/known-plugin-sha256.txt"; for j in "$CTX"/plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) \
   | sort -u > "$CTX/plugins/known-image-plugins.sha256"
-cp "$CTX/plugins/known-image-plugins.sha256" "$HERE/known-plugin-sha256.txt"
+[ "$CHANNEL" != edge ] || cp "$CTX/plugins/known-image-plugins.sha256" "$HERE/known-plugin-sha256.txt"
 cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$CTX/"
 # Known issues: one source file (known-issues.txt); the image gets it as KNOWN-ISSUES.txt, with markdown bold removed.
-{ echo "Known issues in this Modcron pre-release (edge-$CORE_SHORT)"; echo; grep -v '^#' "$HERE/known-issues.txt" | grep -v '^$' | sed 's/\*\*//g; s/^/- /'; } > "$CTX/KNOWN-ISSUES.txt"
+{ echo "Known issues in this Modcron pre-release (${TAGBASE:-edge-$CORE_SHORT})"; echo; grep -v '^#' "$KNOWN_ISSUES_FILE" | grep -v '^$' | sed 's/\*\*//g; s/^/- /';
+  [ "$CHANNEL" != bleeding ] || echo "- This is a bleeding build from the development branch: it may be broken."; } > "$CTX/KNOWN-ISSUES.txt"
+echo "$CHANNEL" > "$CTX/CHANNEL"
 # The bundled plugins folder: the image's plugins are loaded from /opt/modcron/plugins, not copied.
-# Only when asked: BUNDLED_DIR=1 ./build-edge.sh (needs a core that has the setting). Not auto-detected: off by default.
-if [ "${BUNDLED_DIR:-0}" = 1 ]; then
+# The bundled plugins folder (a core that has the setting): on by default; BUNDLED_DIR=0 builds the older copy-at-start image.
+if [ "${BUNDLED_DIR:-1}" = 1 ]; then
   git -C "$SRC" grep -q 'bundledDir' -- modcron-server/src/main/java || { echo "BUNDLED_DIR=1 but this core has no bundled-dir setting" >&2; exit 1; }
   touch "$CTX/plugins/.bundled-dir"; echo "BUNDLED_DIR=1: image plugins load from /opt/modcron/plugins (modcron.plugins.bundled-dir)"
 fi
@@ -121,12 +127,13 @@ for a in amd64 arm64; do
   $S bud --format docker --isolation chroot --network host --platform linux/$a \
     --build-arg VERSION="$VERSION" --build-arg REVISION="$CORE_FULL" \
     --build-arg UI_REVISION="$UI_REV" --build-arg PLUGIN_REVISIONS="$PLUGIN_REVS" \
-    --build-arg LICENSE_ID="$LICENSE_ID" --build-arg DOCKER_REVISION="$DOCKER_REV" \
-    -t "$IMAGE:edge-$CORE_SHORT-$a" "$CTX"
+    --build-arg LICENSE_ID="$LICENSE_ID" --build-arg DOCKER_REVISION="$DOCKER_REV" --build-arg CHANNEL="$CHANNEL" \
+    -t "$IMAGE:${TAGBASE:-edge-$CORE_SHORT}-$a" "$CTX"
 done
-$S manifest rm "$IMAGE:edge-$CORE_SHORT" 2>/dev/null || true
-$S manifest create "$IMAGE:edge-$CORE_SHORT"
-for a in amd64 arm64; do $S manifest add "$IMAGE:edge-$CORE_SHORT" "containers-storage:$IMAGE:edge-$CORE_SHORT-$a"; done
+TB=${TAGBASE:-edge-$CORE_SHORT}
+$S manifest rm "$IMAGE:$TB" 2>/dev/null || true
+$S manifest create "$IMAGE:$TB"
+for a in amd64 arm64; do $S manifest add "$IMAGE:$TB" "containers-storage:$IMAGE:$TB-$a"; done
 
 cat > "$WORK/build-info.txt" <<EOF
 core $CORE_FULL
@@ -134,6 +141,6 @@ version $VERSION
 ui $UI_REV
 plugins $PLUGIN_REVS
 docker $DOCKER_REV
-image $IMAGE:edge-$CORE_SHORT (manifest list; -amd64, -arm64)
+image $IMAGE:$TB (manifest list; -amd64, -arm64)
 EOF
 say "done"; cat "$WORK/build-info.txt"
