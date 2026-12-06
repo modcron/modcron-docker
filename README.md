@@ -56,7 +56,7 @@ Its address is `http://localhost:8090`; its first access key is in the volume (`
 | | |
 |---|---|
 | `8080` | The UI and the Server API (bots start at `http://localhost:8080/AGENTS.md`) |
-| `8081` | HTTP for flows: HTTP In nodes at `/hooks/<namespace>/<path>` |
+| `8081` | HTTP for flows: HTTP In nodes at `/hooks/<namespace ID>/<path>` (the namespace's ID, as the namespace dialog shows it: `default` for the default namespace). Addresses made with a namespace's name by an earlier `edge` keep answering. |
 | `/data` | Everything the server keeps: configuration, secrets key, plugins, events. Keep the volume. |
 
 The examples are added only to a server that has never deployed anything. If you delete the Examples namespace they
@@ -71,8 +71,8 @@ SMB are not supported).
 - **`MODCRON_PUBLIC_URL`**: the address your browser uses for the server, if it isn't `http://localhost:8080`
   (another port, another machine, a reverse proxy). Set it, or the UI's changes are refused.
 - **`MODCRON_HEAP`**: the Java heap, such as `256m` or `1g` (at least `128m`). Without it the image picks one from the
-  container's memory limit (the limit minus 450 MB, at least `128m`; a container under about 480 MB is too small: under heavy load the system
-  may end it before the server can refuse work)
+  container's memory limit (the limit minus 450 MB, at least `128m`). The server itself says at start, and in Settings › About, when the container
+  is too small for its heap.
   and says which in its first log line. How much memory Modcron needs is **still being
   measured**: no guidance yet.
 - **`MALLOC_ARENA_MAX`** is set to `2` in the image: it reduces the memory the server uses outside the Java heap. The server also returns memory it has freed outside the Java heap to the system every five seconds. Set it yourself with `-e MALLOC_ARENA_MAX=...` to change it.
@@ -141,7 +141,7 @@ What is known to be wrong in this `edge` (each build lists its own):
   [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice) server. **Untested against a real GOWA server or
   WhatsApp** (only against a fake built from GOWA's API description). GOWA is not an official WhatsApp API: it signs in
   the way WhatsApp Web does, which may break WhatsApp's terms and get the number banned, so use a number you can afford
-  to lose. WhatsApp In needs GOWA to reach Modcron's flows port (`WHATSAPP_WEBHOOK=<address>/hooks/<namespace><path>`)
+  to lose. WhatsApp In needs GOWA to reach Modcron's flows port (`WHATSAPP_WEBHOOK=<address>/hooks/<namespace ID><path>`)
   and a webhook secret set both in GOWA (`WHATSAPP_WEBHOOK_SECRET`) and as a Modcron secret; unsigned posts are
   refused. If GOWA runs with `APP_BASIC_AUTH`, put the same user and password in the `gowa` service. Sends are never
   retried, and the preview of a sending node really sends.

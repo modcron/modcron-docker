@@ -8,7 +8,7 @@ services:
     mem_limit: 512m                    # with MODCRON_HEAP unset the heap is this minus 450 MB, at least 128m (so 128m)
     ports:
       - "127.0.0.1:8080:8080"          # UI and Server API
-      - "127.0.0.1:8081:8081"          # flows: /hooks/<namespace>/<path>
+      - "127.0.0.1:8081:8081"          # flows: /hooks/<namespace ID>/<path>
     environment:
       MODCRON_PUBLIC_URL: "http://localhost:8080"   # the address your browser reaches it at (OAuth redirect URL)
       # MODCRON_HEAP: "256m"           # explicit heap (at least 128m); otherwise taken from mem_limit
