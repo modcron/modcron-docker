@@ -303,6 +303,20 @@ def do_plugin(part, repo_name):
     zf = zipfile.ZipFile(jar)
     shipped = set(n for n in zf.namelist() if not n.endswith('/'))
     covered = set()
+    # Shade relocations (<pattern> -> <shadedPattern> in the plugin's pom): a library moved under the plugin's own package is
+    # in the jar at its new path, so its entries are looked up there.
+    relocs = []
+    try:
+        pom = open(os.path.join(repo, 'pom.xml'), encoding='utf-8').read()
+        for pat, shaded in re.findall(r'<relocation>\s*<pattern>([^<]+)</pattern>\s*<shadedPattern>([^<]+)</shadedPattern>', pom):
+            relocs.append((pat.strip().replace('.', '/') + '/', shaded.strip().replace('.', '/') + '/'))
+    except OSError:
+        pass
+    def relocated(n):
+        for p, q in relocs:
+            if n.startswith(p):
+                return q + n[len(p):]
+        return n
     dsub = {'modcron-nodes': 'standard'}.get(repo_name, repo_name.replace('modcron-nodes-', ''))
     for g, a, t, v, scope in dependency_list(repo):
         if g in FIRST_PARTY_GROUPS:
@@ -314,7 +328,7 @@ def do_plugin(part, repo_name):
             problems.append('%s: %s:%s:%s jar not in %s' % (part, g, a, v, M2))
             continue
         with zipfile.ZipFile(jf) as jz:
-            ents = [n for n in jz.namelist() if not n.endswith('/') and not n.startswith('META-INF/')]
+            ents = [relocated(n) for n in jz.namelist() if not n.endswith('/') and not n.startswith('META-INF/')]
             missing = [n for n in ents if n not in shipped]
             if ents and len(missing) > 0.5 * len(ents):
                 problems.append('%s: %s:%s is a runtime dependency but is not in the shaded plugin jar (%d of %d entries missing); check scope/shading' % (part, g, a, len(missing), len(ents)))
