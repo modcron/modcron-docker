@@ -161,6 +161,17 @@ done
 # with the heap filled to its limits). -XX:G1PeriodicGCInterval=300000: an idle server collects its heap garbage every 5 minutes, so its
 # heap in use stops climbing (from an idle-server measurement; it does not fire under load). The only JVM options
 # besides the heap and exit-on-out-of-memory.
+# Extra certificate authorities: a folder "certificates" in the data volume with at least one .pem, .crt or .cer file is
+# trusted besides Java's own (the server reads it at start). Not set when the folder is absent or holds none (the server refuses an
+# empty folder), nor when the user gives the setting themselves.
+if [ -z "${MODCRON_TLS_EXTRA_CERTIFICATES:-}" ] && [ -d "$DATA/certificates" ]; then
+  have=""
+  for f in "$DATA"/certificates/*.pem "$DATA"/certificates/*.crt "$DATA"/certificates/*.cer; do [ -f "$f" ] && have=1 && break; done
+  skip=""
+  for a in "$@"; do case "$a" in --modcron.tls.extra-certificates=*) skip=1 ;; esac; done
+  if [ -n "$have" ] && [ -z "$skip" ]; then export MODCRON_TLS_EXTRA_CERTIFICATES="$DATA/certificates"; echo "modcron: trusting the certificate authorities in $DATA/certificates"; fi
+fi
+
 # ${X:+...} keeps an empty value from becoming an empty argument.
 exec java "$HEAP" -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$APP/modcron-server.jar" \
   --modcron.data-dir="$DATA" \
