@@ -111,24 +111,28 @@ it must be reached from outside.
 
 What is known to be wrong in this `edge` (each build lists its own):
 
+- Webhook addresses changed: an HTTP In or WebSocket In is now reached at `/hooks/<namespace ID>/<path>`, and renaming
+  a namespace no longer changes it. Addresses you used before (by namespace name) keep answering after the update. The
+  UI cannot yet list or remove those old addresses, or change a namespace's ID; the Server API can.
+- Going back to an image from before 6 December on the same data: the draft is shown as what is running (changes not
+  yet deployed are hidden), and editing the draft there discards them when you come forward again. Webhooks answer at
+  `/hooks/<namespace name>/…` again while the older image runs. Deploy, or export the draft, before going back.
+- Very large configurations can still end the server instead of being refused: opening a draft of more than about
+  20,000 nodes on the smallest server (a 128 MB heap; about 45,000 at 256 MB), or deploying more than about 8,000
+  nodes there (about 45,000 in a 1 GB container). The container restarts by itself. Saving such a draft is now refused
+  in words.
+- MQTT: a node stopped within milliseconds of starting, on a broker that accepts connections but never answers, can
+  leave a few threads behind (seen about 1 time in 6 to 10 in a test; earlier images did it every time).
+- Settings › Server can change server settings, but most take effect only after a restart of the container; the tab
+  says which. A setting given in the `docker run` line or as an environment variable cannot be changed from the tab. A
+  setting named `modcron.websocket.outbound-bytes` is now `modcron.connections.memory`; the server says so if it meets
+  the old name.
+- A small server now accepts fewer WebSocket connections at once than before, because they are counted against memory:
+  about 40 inbound at a 128 MB heap, about 280 in a 1 GB container. Setting `modcron.connections.memory` raises it.
 - Plugins from an older `edge` stay in the data volume's `plugins` folder after an update; the copies that come with
-  the image run instead, and the Plugins tab says which. Nothing needs doing.
-- Settings › Server can change server settings, but most take effect only after a restart of the container (`docker
-  restart modcron`); the tab says which. A setting given in the `docker run` line or as an environment variable cannot
-  be changed from the tab.
-- Webhook addresses (HTTP In, WebSocket In) contain the namespace's name, so renaming a namespace changes them. A
-  later build will use the namespace's ID instead. The draft check warns before a rename changes one.
-- A draft larger than about 33 MB (far beyond a thousand nodes) is refused; on a small server the limit is lower, and
-  Settings › About shows it.
-- A file in the data volume that the server's user cannot write (for example a secrets key made read-only by hand)
-  stops the server at start with a line naming it; make it writable again (`chmod u+w`). The server will stop asking
-  for this on files it only reads.
-- Not yet measured: memory use on a real ARM board (Raspberry Pi), and runs longer than a few hours. Tell us what you
-  see.
-- Tabs: each visible Configure, Operate or Monitor tab keeps a live connection and a browser allows about six per
-  server. Tabs in the background let go of theirs after half a minute, so this only shows when more than six are
-  opened in quick succession or shown side by side: a further one stays blank until another has been in the background
-  a little while.
+  the image run instead. Nothing needs doing.
+- Not checked: real ARM hardware (Raspberry Pi), runs longer than 24 hours, real Microsoft, Google or WhatsApp
+  accounts, and Docker itself (our checks use podman). Tell us what you see.
 
 ## Plugins included
 
