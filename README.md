@@ -31,6 +31,26 @@ Then:
 
 Works on amd64 and arm64 (`docker` picks the right one).
 
+## Bleeding: the development image
+
+`ghcr.io/modcron/modcron:bleeding` is built from the development branches several times a day, after a short smoke test
+(it starts, the example flow passes a message, the UI's browser checks pass). **It may be broken**, and it is for trying
+things out, not for keeping data. Each build also has a tag of its own, `bleeding-<date>-<time>-<core commit>`, which never
+moves. The stable image stays `edge`. A bleeding image is built for amd64 only.
+
+Run it with **its own volume and ports**, beside a stable one, and never on the stable one's data (a newer build can change
+what it writes):
+
+```
+docker run -d --name modcron-bleeding --restart unless-stopped --stop-timeout 90 \
+  -p 127.0.0.1:8090:8080 -p 127.0.0.1:8091:8081 \
+  -e MODCRON_PUBLIC_URL=http://localhost:8090 \
+  -v modcron-bleeding-data:/data ghcr.io/modcron/modcron:bleeding
+```
+
+Its address is `http://localhost:8090`; its first access key is in the volume (`docker exec modcron-bleeding cat
+/data/first-access-key.txt`). To start over, remove the container and the `modcron-bleeding-data` volume.
+
 ## Ports and data
 
 | | |
