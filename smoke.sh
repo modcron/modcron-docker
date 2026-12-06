@@ -52,7 +52,7 @@ import sys,json
 d=json.load(open(sys.argv[1]))
 assert d.get("plugins")==[], "plugins not empty"
 e=(d.get("catalogue") or {}).get("error") or ""
-assert e, "no catalogue.error in words"
+assert e.startswith("The plugin catalogue couldn't be fetched: nothing is published at "), "catalogue.error is not the expected wording: "+e[:80]
 print("marketplace: plugins [] and catalogue.error:", e[:110])
 P
   echo "marketplace answers 200 with no plugins and the error in words, no catalogue alarm, no ERROR line"
