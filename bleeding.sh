@@ -43,7 +43,9 @@ bad=$(sudo find "$m/opt" "$m/data" \( -name .git -o -name settings.xml -o -name 
 tok=$(sudo buildah --storage-driver vfs inspect localhost/modcron:$TAGBASE-amd64 | grep -c -E 'gh[opsu]_[A-Za-z0-9]{30}|github_pat_')
 sudo buildah --storage-driver vfs rm "$c" >/dev/null 2>&1
 [ -z "$bad" ] && [ "$tok" = 0 ] || die "a private file or a token-shaped string is in the image ($bad)"
-OUT=$(SMOKE_RO=0 "$HERE/smoke.sh" localhost/modcron:$TAGBASE-amd64 "$B/modcron-core/.build/modcron-ui" 2>&1); echo "$OUT" | tail -12
+# the previous published bleeding image (else edge), for the upgrade start
+PREV=${REPO:+$REPO:bleeding}; { [ -n "$PREV" ] && sudo skopeo inspect --raw "docker://$PREV" >/dev/null 2>&1; } || PREV=ghcr.io/modcron/modcron:edge
+OUT=$("$HERE/smoke.sh" localhost/modcron:$TAGBASE-amd64 "$B/modcron-core/.build/modcron-ui" "$PREV" 2>&1); echo "$OUT" | tail -12
 echo "$OUT" | grep -q '^SMOKE OK' || die "the smoke test: $(echo "$OUT" | grep -m1 'SMOKE FAILED' | cut -c14-200)"
 if [ "${PUSH:-1}" = 0 ]; then echo "BLEEDING built and tested, not pushed: $TAGBASE"; exit 0; fi
 REPO=$REPO TAGBASE=$TAGBASE TAG=$TAGBASE MOVING=bleeding DIGESTS=$STATE "$HERE/push-edge.sh" 2>&1 | grep -E 'pushed|exists|rror' || die "the push failed"
