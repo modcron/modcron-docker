@@ -166,17 +166,17 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## This build
 
-`edge-7b7506a`, built 5 December 2026 from:
+`edge-fcf25e1`, built 6 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `7b7506aa958a154342d3cadc4a9c8b969a6eda6e` |
-| modcron-ui | `243be2f17c7e8390881261009579b1af2ab16323` |
-| modcron-nodes | `4be58d03d59b42a9e165b410c210023bdaf1b095` |
-| modcron-nodes-microsoft | `02c1fb85cc218e074205ca9f28da903209807aa3` |
-| modcron-nodes-google | `d24bf75629137aed2efe7677490bc72b2995a755` |
-| modcron-nodes-gowa | `a16e069c03a37eb13ec17922b571bbc2bdcd0554` |
-| modcron-docker | the image's `com.modcron.docker.revision` label names `f49fbba…`; this repository's history was replaced by one commit on 5 December 2026 (same files, comments tidied) |
+| modcron-core | `fcf25e1061843307fcce3875f474724fe5368268` |
+| modcron-ui | `caac9beb68f60cba9a6e33ae7b15e1f403537b38` |
+| modcron-nodes | `056e5ede47cd70b5f21e470eb43690debb322a09` |
+| modcron-nodes-microsoft | `c0ea4c2d6f14512e96df2c0a934c93d17cce4ba4` |
+| modcron-nodes-google | `d99accfcac79e7b10c89969613c3d3db2e7e5a0d` |
+| modcron-nodes-gowa | `80b83cfbf960837f3d4fe47cc1e97738b970e058` |
+| modcron-docker | `63bd27d3cf36c6a1204d92f43725ad4c19eef7b2` |
 
-Digest `sha256:b3ca789a4a16504236f2bf9c611a2ccec9eac11f931c026271e38ff5ed492633` (manifest list, amd64 and arm64).
-Earlier: `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Digest `sha256:42609f2ff0924d2cc9831dff183d0e7e7099bc47cda2e9f0c79946466bf8f897` (manifest list, amd64 and arm64).
+Earlier: `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
