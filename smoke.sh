@@ -39,7 +39,10 @@ code=$(curl -s -o "$T/index.html" -w '%{http_code}' "http://127.0.0.1:$PORT/"); 
 echo "UI index loads"
 # 2. the example passes a message
 curl -s -o /dev/null -X POST -H "Authorization: Bearer $(key_of "$V1")" -H 'Content-Type: application/json' -d '{"payload":{"smoke":42}}' "$U/nodes/by-hand-manual/trigger"
-ok=""; for _ in $(seq 1 20); do api "$V1" "log?namespaceId=examples" | grep -q '"smoke":42' && { ok=1; break; }; sleep 1; done
+ok=""; for _ in $(seq 1 20); do
+  api "$V1" "log?namespaceId=examples" | python3 -c 'import sys,json
+sys.exit(0 if any(e.get("nodeId")=="by-hand-debug" and "smoke" in e.get("text","") and "42" in e.get("text","") for e in json.load(sys.stdin)) else 1)' 2>/dev/null && { ok=1; break; }
+  sleep 1; done
 [ -n "$ok" ] || fail "the Trigger by hand example did not pass its message to Debug"
 ue=$(api "$V1" server | python3 -c 'import sys,json;print(json.load(sys.stdin)["unhandledErrors"])' 2>/dev/null); [ "$ue" = 0 ] || fail "unhandled errors after the example message: $ue"
 echo "example flow: a message passed (0 unhandled errors) Trigger by hand -> Debug"
