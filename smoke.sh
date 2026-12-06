@@ -35,11 +35,14 @@ grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
 counts=$(api "$V1" server | python3 -c 'import sys,json;c=json.load(sys.stdin)["counts"];print(c["namespaces"],c["flows"],c["nodes"])' 2>/dev/null)
 [ "$counts" = "2 3 7" ] || fail "the example flows are not there (namespaces flows nodes: '$counts')"
 echo "fresh volume: healthy, examples there (2 namespaces, 3 flows, 7 nodes)"
+code=$(curl -s -o "$T/index.html" -w '%{http_code}' "http://127.0.0.1:$PORT/"); [ "$code" = 200 ] && grep -qi '<html' "$T/index.html" || fail "the UI index does not load (HTTP $code)"
+echo "UI index loads"
 # 2. the example passes a message
 curl -s -o /dev/null -X POST -H "Authorization: Bearer $(key_of "$V1")" -H 'Content-Type: application/json' -d '{"payload":{"smoke":42}}' "$U/nodes/by-hand-manual/trigger"
 ok=""; for _ in $(seq 1 20); do api "$V1" "log?namespaceId=examples" | grep -q '"smoke":42' && { ok=1; break; }; sleep 1; done
 [ -n "$ok" ] || fail "the Trigger by hand example did not pass its message to Debug"
-echo "example flow: a message passed Trigger by hand -> Debug"
+ue=$(api "$V1" server | python3 -c 'import sys,json;print(json.load(sys.stdin)["unhandledErrors"])' 2>/dev/null); [ "$ue" = 0 ] || fail "unhandled errors after the example message: $ue"
+echo "example flow: a message passed (0 unhandled errors) Trigger by hand -> Debug"
 # 3. the UI's browser checks against this very server
 E2E="$T/e2e"; mkdir -p "$E2E"
 ( cd "$UI" && MODCRON_URL="http://127.0.0.1:$PORT" MODCRON_KEY="$(key_of "$V1")" MODCRON_E2E_OUT="$E2E" timeout 900 npm run e2e ) > "$T/e2e.log" 2>&1

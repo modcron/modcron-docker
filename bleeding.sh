@@ -12,7 +12,7 @@ GH=https://github.com/modcron
 REPOS="modcron-ui modcron-nodes modcron-nodes-microsoft modcron-nodes-google modcron-nodes-gowa"
 branch_of() { git ls-remote --exit-code --heads "$GH/$1.git" next >/dev/null 2>&1 && echo next || echo main; }
 head_of() { git ls-remote "$GH/$1.git" "refs/heads/$2" | cut -f1; }
-die() { echo "BLEEDING FAILED: $*"; exit 1; }
+die() { n=$(( $(cat "$STATE/fails" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATE/fails"; echo "BLEEDING FAILED ($n in a row): $*"; exit 1; }
 cb=$(branch_of modcron-core); CORE=$(head_of modcron-core "$cb"); [ -n "$CORE" ] || die "cannot read modcron-core"
 HEADS="core@$cb:$CORE"; PINS=""
 for r in $REPOS; do b=$(branch_of $r); h=$(head_of $r $b); [ -n "$h" ] || die "cannot read $r"; HEADS="$HEADS $r@$b:$h"; PINS="$PINS $r=$h"; done
@@ -50,5 +50,5 @@ DIG=$(cat "$STATE/digest-$TAGBASE")
 T=$(curl -s 'https://ghcr.io/token?scope=repository:modcron/modcron:pull&service=ghcr.io' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
 GOT=$(curl -s -D- -o /dev/null -H "Authorization: Bearer $T" -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' "https://ghcr.io/v2/modcron/modcron/manifests/bleeding" | grep -i docker-content-digest | tr -d '\r' | awk '{print $2}')
 [ "$GOT" = "$DIG" ] || die "pushed, but the anonymous pull of :bleeding gives $GOT, not $DIG"
-echo "$HEADS" > "$STATE/last-heads"
+echo "$HEADS" > "$STATE/last-heads"; echo 0 > "$STATE/fails"
 echo "BLEEDING pushed: $TAGBASE = $DIG ; $HEADS"
