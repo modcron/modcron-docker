@@ -47,6 +47,10 @@ COPY --chown=10001:10001 data/ /data/
 # -e MALLOC_ARENA_MAX=... overrides it; the entrypoint leaves it alone.
 ENV MALLOC_ARENA_MAX=2
 
+# One file area for flows, inside the data volume (so it is backed up with the data): the folder is made at start if it is
+# missing. An area of the user's own (-e MODCRON_FILES_AREAS_<NAME>_PATH=...) can be added; this one is overridable too.
+ENV MODCRON_FILES_AREAS_FILES_PATH=/data/files
+
 USER 10001:10001
 VOLUME /data
 EXPOSE 8080 8081
