@@ -16,6 +16,7 @@ IMAGE=${IMAGE:-localhost/modcron}
 # CHANNEL=edge (default): the stable image; CHANNEL=bleeding: a build from the development branch. TAGBASE names the local
 # image and manifest (default edge-<core7>). A bleeding build does not write the checksum list back into this repository.
 CHANNEL=${CHANNEL:-edge}
+# ARCHS: the architectures to build (default both; a bleeding build is amd64 only)
 KNOWN_ISSUES_FILE=${KNOWN_ISSUES_FILE:-$HERE/known-issues.txt}
 # The plugins in the image (run.sh names: standard, microsoft, google, gowa; not soar)
 PLUGINS=${PLUGINS:-standard,microsoft,google,gowa}
@@ -123,7 +124,7 @@ done
 echo "context: $(du -sh "$CTX" | cut -f1)"; ls -la "$CTX" "$CTX/plugins" "$CTX/examples"
 
 say "build amd64 and arm64 (Docker format, so HEALTHCHECK is kept)"
-for a in amd64 arm64; do
+for a in ${ARCHS:-amd64 arm64}; do
   $S bud --format docker --isolation chroot --network host --platform linux/$a \
     --build-arg VERSION="$VERSION" --build-arg REVISION="$CORE_FULL" \
     --build-arg UI_REVISION="$UI_REV" --build-arg PLUGIN_REVISIONS="$PLUGIN_REVS" \
@@ -133,7 +134,7 @@ done
 TB=${TAGBASE:-edge-$CORE_SHORT}
 $S manifest rm "$IMAGE:$TB" 2>/dev/null || true
 $S manifest create "$IMAGE:$TB"
-for a in amd64 arm64; do $S manifest add "$IMAGE:$TB" "containers-storage:$IMAGE:$TB-$a"; done
+for a in ${ARCHS:-amd64 arm64}; do $S manifest add "$IMAGE:$TB" "containers-storage:$IMAGE:$TB-$a"; done
 
 cat > "$WORK/build-info.txt" <<EOF
 core $CORE_FULL

@@ -64,10 +64,12 @@ if [ -n "$PREV" ]; then
   echo "upgrade from the previous image: data and key kept ($c2), no errors"
   stopsrv
 fi
-# 6. an unwritable /data is refused in one line
+# 6. an unwritable /data is refused in one line (SMOKE_RO=0 leaves it out)
+if [ "${SMOKE_RO:-1}" = 1 ]; then
 RO=$T/ro; mkdir -p "$RO"; c=$($S from "$IMG" | tail -1); CTRS+=("$c")
 out=$(timeout 60 $S run --isolation chroot --network host --volume "$RO:/data:ro" "$c" -- /opt/modcron/entrypoint.sh 2>&1)
 printf '%s\n' "$out" | grep -q 'is not writable by user' || fail "an unwritable /data was not refused in words"
 echo "unwritable /data: refused in words"
+fi
 cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro
 echo "SMOKE OK"
