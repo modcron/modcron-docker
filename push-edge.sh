@@ -5,13 +5,14 @@
 set -euo pipefail
 S="sudo buildah --storage-driver vfs"
 TAGBASE=${TAGBASE:-edge-${SHORT:?SHORT=<core short hash> or TAGBASE=<the local image tag>}}   # the local image (build-edge.sh)
+REPO=${REPO:-ghcr.io/modcron/modcron}     # the package to push to
 MOVING=${MOVING:-edge}             # the tag that moves: edge, or bleeding
 SRC=localhost/modcron:$TAGBASE
 TAG=${TAG:-$TAGBASE}
-if [ "$TAG" != "$MOVING" ] && skopeo inspect --no-creds --raw "docker://ghcr.io/modcron/modcron:$TAG" >/dev/null 2>&1; then
-  echo "ghcr.io/modcron/modcron:$TAG exists already: a commit tag is never moved (use TAG=...-r<n>)" >&2; exit 1; fi
+if [ "$TAG" != "$MOVING" ] && sudo skopeo inspect --raw "docker://$REPO:$TAG" >/dev/null 2>&1; then
+  echo "$REPO:$TAG exists already: a commit tag is never moved (use TAG=...-r<n>)" >&2; exit 1; fi
 DIGESTS=${DIGESTS:-$HOME/build/edge}; mkdir -p "$DIGESTS"
 for tag in "$TAG" "$MOVING"; do
-  $S manifest push --all --format v2s2 --digestfile "$DIGESTS/digest-$tag" "$SRC" "docker://ghcr.io/modcron/modcron:$tag"
-  echo "pushed ghcr.io/modcron/modcron:$tag $(cat "$DIGESTS/digest-$tag")"
+  $S manifest push --all --format v2s2 --digestfile "$DIGESTS/digest-$tag" "$SRC" "docker://$REPO:$tag"
+  echo "pushed $REPO:$tag $(cat "$DIGESTS/digest-$tag")"
 done

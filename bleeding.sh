@@ -9,6 +9,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=${BLEEDING_WORK:-$HOME/build/bleeding}; STATE=$WORK/state; mkdir -p "$STATE"
 exec 9>"$WORK/lock"; flock -n 9 || { echo "BLEEDING skipped: another bleeding build is running"; exit 3; }
 GH=https://github.com/modcron
+# Where bleeding goes: BLEEDING_REPO, or line 1 of $STATE/repo (line 2: "public" or "private"), e.g. ghcr.io/modcron/modcron or ghcr.io/modcron/modcron-bleeding.
+# Unset: nothing is pushed (built and tested only). BLEEDING_PUBLIC=1 when the package is public (then the pull is checked anonymously).
+REPO=${BLEEDING_REPO:-$(head -1 "$STATE/repo" 2>/dev/null)}; PUBLIC=${BLEEDING_PUBLIC:-$([ "$(sed -n 2p "$STATE/repo" 2>/dev/null)" = public ] && echo 1)}
+[ -n "$REPO" ] || { PUSH=0; echo "no BLEEDING_REPO: this build is tested but will not be pushed"; }
 REPOS="modcron-ui modcron-nodes modcron-nodes-microsoft modcron-nodes-google modcron-nodes-gowa"
 branch_of() { git ls-remote --exit-code --heads "$GH/$1.git" next >/dev/null 2>&1 && echo next || echo main; }
 head_of() { git ls-remote "$GH/$1.git" "refs/heads/$2" | cut -f1; }
@@ -40,15 +44,18 @@ tok=$(sudo buildah --storage-driver vfs inspect localhost/modcron:$TAGBASE-amd64
 sudo buildah --storage-driver vfs rm "$c" >/dev/null 2>&1
 [ -z "$bad" ] && [ "$tok" = 0 ] || die "a private file or a token-shaped string is in the image ($bad)"
 # the previous published bleeding image (else edge) for the upgrade check
-PREV=ghcr.io/modcron/modcron:bleeding; skopeo inspect --no-creds --raw "docker://$PREV" >/dev/null 2>&1 || PREV=ghcr.io/modcron/modcron:edge
+PREV=${REPO:+$REPO:bleeding}; { [ -n "$PREV" ] && sudo skopeo inspect --raw "docker://$PREV" >/dev/null 2>&1; } || PREV=ghcr.io/modcron/modcron:edge
 OUT=$("$HERE/smoke.sh" localhost/modcron:$TAGBASE-amd64 "$B/modcron-core/.build/modcron-ui" "$PREV" 2>&1); echo "$OUT" | tail -12
 echo "$OUT" | grep -q '^SMOKE OK' || die "the smoke test: $(echo "$OUT" | grep -m1 'SMOKE FAILED' | cut -c14-200)"
 if [ "${PUSH:-1}" = 0 ]; then echo "BLEEDING built and tested, not pushed: $TAGBASE"; exit 0; fi
-TAGBASE=$TAGBASE TAG=$TAGBASE MOVING=bleeding DIGESTS=$STATE "$HERE/push-edge.sh" 2>&1 | grep -E 'pushed|exists|rror' || die "the push failed"
+REPO=$REPO TAGBASE=$TAGBASE TAG=$TAGBASE MOVING=bleeding DIGESTS=$STATE "$HERE/push-edge.sh" 2>&1 | grep -E 'pushed|exists|rror' || die "the push failed"
 DIG=$(cat "$STATE/digest-$TAGBASE")
-# after the push: an anonymous pull of the digest
-T=$(curl -s 'https://ghcr.io/token?scope=repository:modcron/modcron:pull&service=ghcr.io' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
-GOT=$(curl -s -D- -o /dev/null -H "Authorization: Bearer $T" -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' "https://ghcr.io/v2/modcron/modcron/manifests/bleeding" | grep -i docker-content-digest | tr -d '\r' | awk '{print $2}')
-[ "$GOT" = "$DIG" ] || die "pushed, but the anonymous pull of :bleeding gives $GOT, not $DIG"
+# after the push: an anonymous pull of the digest (only when the package is public)
+if [ "$PUBLIC" = 1 ]; then
+  path=${REPO#ghcr.io/}
+  T=$(curl -s "https://ghcr.io/token?scope=repository:$path:pull&service=ghcr.io" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+  GOT=$(curl -s -D- -o /dev/null -H "Authorization: Bearer $T" -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' "https://ghcr.io/v2/$path/manifests/bleeding" | grep -i docker-content-digest | tr -d '\r' | awk '{print $2}')
+  [ "$GOT" = "$DIG" ] || die "pushed, but the anonymous pull of :bleeding gives $GOT, not $DIG"
+fi
 echo "$HEADS" > "$STATE/last-heads"; echo 0 > "$STATE/fails"
 echo "BLEEDING pushed: $TAGBASE = $DIG ; $HEADS"
