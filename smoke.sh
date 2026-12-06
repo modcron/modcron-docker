@@ -37,6 +37,26 @@ counts=$(api "$V1" server | python3 -c 'import sys,json;c=json.load(sys.stdin)["
 echo "fresh volume: healthy, examples there (2 namespaces, 3 flows, 7 nodes)"
 code=$(curl -s -o "$T/index.html" -w '%{http_code}' "http://127.0.0.1:$PORT/"); [ "$code" = 200 ] && grep -qi '<html' "$T/index.html" || fail "the UI index does not load (HTTP $code)"
 echo "UI index loads"
+# the plugin catalogue is private/missing for now: the server must start clean without it
+if grep -q ' ERROR ' "$T/fresh.log"; then fail "an ERROR line in the server log at start: $(grep -m1 ' ERROR ' "$T/fresh.log" | cut -c1-160)"; fi
+al=$(api "$V1" alarms | python3 -c 'import sys,json
+d=json.load(sys.stdin); d=d if isinstance(d,list) else d.get("alarms",d)
+bad=[a for a in d if any(w in json.dumps(a) for w in ("plugin-not-loaded","plugin-withdrawn","catalogue"))]
+print(len(bad), json.dumps(bad)[:200] if bad else "")' 2>/dev/null)
+[ "${al%% *}" = 0 ] || fail "a plugin or catalogue alarm at start: $al"
+mk=$(curl -s -o "$T/marketplace.json" -w '%{http_code}' -H "Authorization: Bearer $(key_of "$V1")" "$U/marketplace")
+if [ "$mk" = 404 ]; then echo "marketplace: not in this build (404), skipped"
+else
+  python3 - "$T/marketplace.json" <<'P' || fail "GET /marketplace without a catalogue is not 200 with plugins [] and an error in words ($(head -c 160 "$T/marketplace.json"))"
+import sys,json
+d=json.load(open(sys.argv[1]))
+assert d.get("plugins")==[], "plugins not empty"
+e=(d.get("catalogue") or {}).get("error") or ""
+assert e, "no catalogue.error in words"
+print("marketplace: plugins [] and catalogue.error:", e[:110])
+P
+  echo "marketplace answers 200 with no plugins and the error in words, no catalogue alarm, no ERROR line"
+fi
 # 2. the example passes a message
 curl -s -o /dev/null -X POST -H "Authorization: Bearer $(key_of "$V1")" -H 'Content-Type: application/json' -d '{"payload":{"smoke":42}}' "$U/nodes/by-hand-manual/trigger"
 ok=""; for _ in $(seq 1 20); do
