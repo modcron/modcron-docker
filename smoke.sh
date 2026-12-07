@@ -60,8 +60,12 @@ if e:
     assert e.startswith("The plugin catalogue couldn't be fetched: nothing is published at "), "error not in the expected words: "+e[:80]
     print("ok-unpublished", e[:90])
 elif c.get("fetchedAt"):
-    assert isinstance(d.get("plugins"), list) and d["plugins"], "fetched but no plugins listed"
-    print("ok-published", len(d["plugins"]), "plugins listed")
+    ids={p.get("id") or p.get("name") for p in (d.get("plugins") or [])}
+    need={"modcron-nodes-microsoft","modcron-nodes-google","modcron-nodes-gowa"}
+    assert need<=ids, "the catalogue lists "+str(sorted(ids))+", not microsoft, google and gowa"
+    assert c.get("signedBy"), "a fetched catalogue without a signer"
+    assert (c.get("sequence") or 0)>=1, "sequence below 1"
+    print("ok-published", len(d["plugins"]), "plugins listed, signed by", c.get("signedBy"), "sequence", c.get("sequence"))
 else:
     print("wait")
 P
