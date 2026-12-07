@@ -47,15 +47,31 @@ print(len(bad), json.dumps(bad)[:200] if bad else "")' 2>/dev/null)
 mk=$(curl -s -o "$T/marketplace.json" -w '%{http_code}' -H "Authorization: Bearer $(key_of "$V1")" "$U/marketplace")
 if [ "$mk" = 404 ]; then echo "marketplace: not in this build (404), skipped"
 else
-  python3 - "$T/marketplace.json" <<'P' || fail "GET /marketplace without a catalogue is not 200 with plugins [] and an error in words ($(head -c 160 "$T/marketplace.json"))"
+  # Either nothing is published yet (200, no plugins, the error in words) or the catalogue was fetched (a time of fetching, no
+  # error, a list of plugins). The fetch runs just after the start, so wait a little for the one or the other.
+  res=""
+  for _ in $(seq 1 15); do
+    curl -s -o "$T/marketplace.json" -H "Authorization: Bearer $(key_of "$V1")" "$U/marketplace"
+    res=$(python3 - "$T/marketplace.json" <<'P' 2>&1
 import sys,json
-d=json.load(open(sys.argv[1]))
-assert d.get("plugins")==[], "plugins not empty"
-e=(d.get("catalogue") or {}).get("error") or ""
-assert e.startswith("The plugin catalogue couldn't be fetched: nothing is published at "), "catalogue.error is not the expected wording: "+e[:80]
-print("marketplace: plugins [] and catalogue.error:", e[:110])
+d=json.load(open(sys.argv[1])); c=d.get("catalogue") or {}; e=c.get("error") or ""
+if e:
+    assert d.get("plugins")==[], "plugins not empty with an error"
+    assert e.startswith("The plugin catalogue couldn't be fetched: nothing is published at "), "error not in the expected words: "+e[:80]
+    print("ok-unpublished", e[:90])
+elif c.get("fetchedAt"):
+    assert isinstance(d.get("plugins"), list) and d["plugins"], "fetched but no plugins listed"
+    print("ok-published", len(d["plugins"]), "plugins listed")
+else:
+    print("wait")
 P
-  echo "marketplace answers 200 with no plugins and the error in words, no catalogue alarm, no ERROR line"
+)
+    case "$res" in ok-*) break ;; esac
+    sleep 2
+  done
+  case "$res" in ok-*) ;; *) fail "GET /marketplace is neither 'nothing published yet, in words' nor a fetched catalogue ($res; $(head -c 160 "$T/marketplace.json"))" ;; esac
+  echo "marketplace: $res"
+  echo "marketplace answers 200 (${res%% *}), no catalogue alarm, no ERROR line"
 fi
 # 2. the example passes a message
 curl -s -o /dev/null -X POST -H "Authorization: Bearer $(key_of "$V1")" -H 'Content-Type: application/json' -d '{"payload":{"smoke":42}}' "$U/nodes/by-hand-manual/trigger"
