@@ -58,6 +58,8 @@ Its address is `http://localhost:8090`; its first access key is in the volume (`
 | `8080` | The UI and the Server API (bots start at `http://localhost:8080/AGENTS.md`) |
 | `8081` | HTTP for flows: HTTP In nodes at `/hooks/<namespace ID>/<path>` (the namespace's ID, as the namespace dialog shows it: `default` for the default namespace). Addresses made with a namespace's name by an earlier `edge` keep answering. |
 | `/data` | Everything the server keeps: configuration, secrets key, plugins, events. Keep the volume. |
+| `/data/files` | The one **file area** the image gives flows (called `files`): File Read, File Write, File Watch and CSV reach files only in areas the operator names. Put files for flows here, or mount a folder there. |
+| `/data/certificates` | Optional: your own certificate authorities (`.pem`, `.crt` or `.cer` files). When the folder exists the server trusts them, besides Java's own, for the TLS calls it and its flows make; the start says how many it found. An empty folder changes nothing; a file in it that isn't a certificate stops the start in one line that names the file. |
 
 The examples are added only to a server that has never deployed anything. If you delete the Examples namespace they
 don't come back by themselves; start with `-e MODCRON_EXAMPLES=false` to begin without them.
@@ -76,6 +78,13 @@ SMB are not supported).
   and says which in its first log line. How much memory Modcron needs is **still being
   measured**: no guidance yet.
 - **`MALLOC_ARENA_MAX`** is set to `2` in the image: it reduces the memory the server uses outside the Java heap. The server also returns memory it has freed outside the Java heap to the system every five seconds. Set it yourself with `-e MALLOC_ARENA_MAX=...` to change it.
+- **`HTTPS_PROXY` / `HTTP_PROXY` and `NO_PROXY`**: when set, the server's own outbound calls (the plugin catalogue and
+  update checks, plugin downloads) go through that proxy, except to the addresses in `NO_PROXY`; or give
+  `modcron.proxy.url`. The proxy's password only as `MODCRON_PROXY_PASSWORD`, never in a settings file. The start says
+  which proxy it uses and warns if it cannot be reached; the server starts either way. Take care: a proxy variable that
+  your platform sets for itself reaches the server too.
+- **`MODCRON_PLUGINS_DOWNLOADS=false`**: the server fetches the plugin catalogue from github.com at start; this turns
+  that, and every plugin download, off (for a machine that must not call out).
 - Anything after the image name is passed to the server, e.g. `... ghcr.io/modcron/modcron:edge --modcron.time-zone=Europe/London`.
 
 ## Stopping
@@ -100,9 +109,10 @@ it must be reached from outside.
 
 ## Known limits of `edge`
 
-- **Plugins:** the image's plugins are copied into `/data/plugins` when they are missing there, and a later image
-  updates the ones an earlier image put there. A plugin you installed or updated yourself is left alone, and nothing is
-  removed. (The first `edge` also brought a Luumo SOAR plugin: a volume from it keeps that plugin, still loaded and harmless.
+- **Plugins:** the image's plugins run from inside the image; nothing is copied into `/data/plugins`. A plugin you
+  install yourself (from GitHub, a jar or Java source) goes in `/data/plugins`; when it and the image's copy are the same
+  plugin, the newer one runs and the server notes that in the Plugins list, with no warning. Nothing is removed on an
+  update. (The first `edge` also brought a Luumo SOAR plugin: a volume from it keeps that plugin, still loaded and harmless.
   Remove it if you like: `docker exec modcron rm /data/plugins/modcron-nodes-soar.jar`, then `docker restart modcron`.)
 - The integration plugins need your own provider accounts and app registrations; nothing is set up for them.
 - No documentation yet beyond this page and `/AGENTS.md` on the running server.
@@ -111,28 +121,35 @@ it must be reached from outside.
 
 What is known to be wrong in this `edge` (each build lists its own):
 
-- Webhook addresses changed: an HTTP In or WebSocket In is now reached at `/hooks/<namespace ID>/<path>`, and renaming
-  a namespace no longer changes it. Addresses you used before (by namespace name) keep answering after the update. The
-  UI cannot yet list or remove those old addresses, or change a namespace's ID; the Server API can.
+- Large files: CSV and File Read (lines, chunks) read one page of a file, and refuse a larger file in words instead of
+  cutting it. On the smallest server a page is about 4 MiB as the inboxes count it: roughly 3,700 short CSV rows with
+  one message per row (the Limit field says 10,000, the page binds first), 1,000 lines, or 16 MiB in chunks. Reading
+  larger files page by page is not in this build; an earlier `bleeding` image offered it with a `more` output, and a
+  real-server check showed it could drop rows, so it was taken out until it is right. A flow built with `more` wired
+  needs that connection removed.
+- Not in this build yet: XML, YAML, Zip and Date/Time nodes, TCP In and UDP In. TCP Out, TCP Request, UDP Out, Hash,
+  HMAC, JWT, File Read, File Write, File Watch and CSV are in.
+- Files: flows reach files only in areas the operator names; the image gives one, `files`, at /data/files. File Write
+  to a path taken from a message is your flow's choice; the draft warns when a webhook or other outside input can
+  reach such a node.
+- Proxy: the server's own calls (update check, plugin catalogue, plugin downloads) use modcron.proxy.* or HTTPS_PROXY,
+  with sign-in. HTTP Request and the product plugins do not yet take the proxy's sign-in from those settings.
+- Plugins: Settings › Plugins › Browse lists the public catalogue once it is published (later on the day of this
+  build); until then it says the catalogue is not there yet. A plugin installed from GitHub that is newer than the
+  copy in the image runs; nothing needs doing.
 - Going back to an image from before 6 December on the same data: the draft is shown as what is running (changes not
-  yet deployed are hidden), and editing the draft there discards them when you come forward again. Webhooks answer at
-  `/hooks/<namespace name>/…` again while the older image runs. Deploy, or export the draft, before going back.
-- Very large configurations can still end the server instead of being refused: opening a draft of more than about
-  20,000 nodes on the smallest server (a 128 MB heap; about 45,000 at 256 MB), or deploying more than about 8,000
-  nodes there (about 45,000 in a 1 GB container). The container restarts by itself. Saving such a draft is now refused
-  in words.
-- MQTT: a node stopped within milliseconds of starting, on a broker that accepts connections but never answers, can
-  leave a few threads behind (seen about 1 time in 6 to 10 in a test; earlier images did it every time).
+  yet deployed are hidden), and editing the draft there discards them when you come forward again. Deploy, or export
+  the draft, before going back.
+- Very large configurations: a deploy or a start the server cannot hold is refused in words, and the server stays up.
+  One case left: on a server with Native Functions, after deploying a much smaller version than a very large earlier
+  one, tidying old versions can still read them whole (seen only above about 20,000 nodes at a 128 MB heap).
+- A small server accepts fewer WebSocket and TCP connections at once than a large one, because they are counted
+  against memory: about 40 inbound WebSockets at a 128 MB heap, about 280 in a 1 GB container.
+  modcron.connections.memory raises it.
 - Settings › Server can change server settings, but most take effect only after a restart of the container; the tab
-  says which. A setting given in the `docker run` line or as an environment variable cannot be changed from the tab. A
-  setting named `modcron.websocket.outbound-bytes` is now `modcron.connections.memory`; the server says so if it meets
-  the old name.
-- A small server now accepts fewer WebSocket connections at once than before, because they are counted against memory:
-  about 40 inbound at a 128 MB heap, about 280 in a 1 GB container. Setting `modcron.connections.memory` raises it.
-- Plugins from an older `edge` stay in the data volume's `plugins` folder after an update; the copies that come with
-  the image run instead. Nothing needs doing.
+  says which.
 - Not checked: real ARM hardware (Raspberry Pi), runs longer than 24 hours, real Microsoft, Google or WhatsApp
-  accounts, and Docker itself (our checks use podman). Tell us what you see.
+  accounts, a real company proxy, and Docker itself (our checks use podman). Tell us what you see.
 
 ## Plugins included
 
@@ -161,22 +178,23 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 ## Tags
 
 - `edge`: the latest pre-release build.
+- `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
 - `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one build, never moved. Labels on the image name every commit inside it
   (`com.modcron.*.revision`).
 
 ## This build
 
-`edge-fcf25e1`, built 6 December 2026 from:
+`edge-ce3cf08` = `0.3.0-rc1`, built 7 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `fcf25e1061843307fcce3875f474724fe5368268` |
-| modcron-ui | `caac9beb68f60cba9a6e33ae7b15e1f403537b38` |
-| modcron-nodes | `056e5ede47cd70b5f21e470eb43690debb322a09` |
-| modcron-nodes-microsoft | `c0ea4c2d6f14512e96df2c0a934c93d17cce4ba4` |
-| modcron-nodes-google | `d99accfcac79e7b10c89969613c3d3db2e7e5a0d` |
-| modcron-nodes-gowa | `80b83cfbf960837f3d4fe47cc1e97738b970e058` |
-| modcron-docker | `63bd27d3cf36c6a1204d92f43725ad4c19eef7b2` |
+| modcron-core | `ce3cf08c948cbfa4142a36d5f59cf66220ecae17` |
+| modcron-ui | `dd3c6597b275c175a7d2edceab9097ef8c7b7543` |
+| modcron-nodes | `c532c808cdeb8714d251df56a2d6b51776b22848` |
+| modcron-nodes-microsoft | `29c33eab19a823f772490b16248a0cb5f105b3c9` |
+| modcron-nodes-google | `de68bb52da2c9e1ed140a74884e7e820dec79b02` |
+| modcron-nodes-gowa | `645d99280867c232fb834bf53b380b05f98bcfce` |
+| modcron-docker | `4fb9e5732976253e2d9110be5c6fadc5ba091d15` |
 
-Digest `sha256:42609f2ff0924d2cc9831dff183d0e7e7099bc47cda2e9f0c79946466bf8f897` (manifest list, amd64 and arm64).
-Earlier: `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Digest `sha256:54ae16cd5df0ce8f9a3ce8cffcff9331112dd50a02406b7d983c20c695148031` (manifest list, amd64 and arm64).
+Earlier: `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
