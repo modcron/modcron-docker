@@ -67,6 +67,7 @@ for p in ${PLUGINS//,/ }; do r=$(repo_of "$p"); PLUGIN_REVS="$PLUGIN_REVS $r@$(r
 PLUGIN_REVS=${PLUGIN_REVS# }; PLUGIN_REPOS=${PLUGIN_REPOS#,}
 VERSION=$(unzip -p "$SRC"/modcron-server/target/modcron-server-*.jar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Implementation-Version: //p')
 VERSION=${VERSION:-$(cd "$SRC" && mvn -q -DforceStdout help:evaluate -Dexpression=project.version 2>/dev/null)}
+VERSION=${VERSION_LABEL:-$VERSION}   # e.g. VERSION_LABEL=0.3.0-rc1: the version the image label shows (the server jar is not rebuilt)
 
 say "stage the build context"
 rm -rf "$CTX"; mkdir -p "$CTX/plugins" "$CTX/data" "$CTX/examples"

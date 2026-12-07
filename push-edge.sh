@@ -12,7 +12,11 @@ TAG=${TAG:-$TAGBASE}
 if [ "$TAG" != "$MOVING" ] && sudo skopeo inspect --raw "docker://$REPO:$TAG" >/dev/null 2>&1; then
   echo "$REPO:$TAG exists already: a commit tag is never moved (use TAG=...-r<n>)" >&2; exit 1; fi
 DIGESTS=${DIGESTS:-$HOME/build/edge}; mkdir -p "$DIGESTS"
-for tag in "$TAG" "$MOVING"; do
+# EXTRA_TAGS="0.3.0-rc1": further tags that name this build and never move (refused when one exists already)
+for t in $EXTRA_TAGS; do
+  if sudo skopeo inspect --raw "docker://$REPO:$t" >/dev/null 2>&1; then echo "$REPO:$t exists already: a tag is never moved" >&2; exit 1; fi
+done
+for tag in "$TAG" $EXTRA_TAGS "$MOVING"; do
   $S manifest push --all --format v2s2 --digestfile "$DIGESTS/digest-$tag" "$SRC" "docker://$REPO:$tag"
   echo "pushed $REPO:$tag $(cat "$DIGESTS/digest-$tag")"
 done
