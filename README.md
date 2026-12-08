@@ -124,19 +124,33 @@ What is known to be wrong in this `edge` (each build lists its own):
 - Large files: CSV and File Read (lines, chunks) read one page of a file, and refuse a larger file in words instead of
   cutting it. On the smallest server a page is about 4 MiB as the inboxes count it: roughly 3,700 short CSV rows with
   one message per row (the Limit field says 10,000, the page binds first), 1,000 lines, or 16 MiB in chunks. Reading
-  larger files page by page is not in this build; an earlier `bleeding` image offered it with a `more` output, and a
-  real-server check showed it could drop rows, so it was taken out until it is right. A flow built with `more` wired
-  needs that connection removed.
-- Not in this build yet: XML, YAML, Zip and Date/Time nodes, TCP In and UDP In. TCP Out, TCP Request, UDP Out, Hash,
-  HMAC, JWT, File Read, File Write, File Watch and CSV are in.
-- Files: flows reach files only in areas the operator names; the image gives one, `files`, at /data/files. File Write
-  to a path taken from a message is your flow's choice; the draft warns when a webhook or other outside input can
-  reach such a node.
-- Proxy: the server's own calls (update check, plugin catalogue, plugin downloads) use modcron.proxy.* or HTTPS_PROXY,
-  with sign-in. HTTP Request and the product plugins do not yet take the proxy's sign-in from those settings.
-- Plugins: Settings › Plugins › Browse lists the public catalogue once it is published (later on the day of this
-  build); until then it says the catalogue is not there yet. A plugin installed from GitHub that is newer than the
-  copy in the image runs; nothing needs doing.
+  large files as a stream is being built and is not in this build.
+- Removing a namespace and making a new one with the same id: the new namespace can read the removed one's secrets,
+  which stay kept under the id. Until this is fixed, delete a namespace's secrets before deleting it, or do not reuse
+  its id.
+- JS Function on a small server: two JS Function nodes that each build a very large value at the same moment (for
+  example reversing a 1 MB text) can run a 128 MB server out of memory, and it exits. 0.3.0-rc1 has the same limit. A
+  fix that stops such a script in words is being built; until then give a small server more memory if scripts handle
+  large payloads.
+- Not in this build yet: TCP In and UDP In, and listening on a port a node chooses itself. XML, YAML, Zip, Date/Time,
+  HTML Extract and Schedule's sun mode are new in this build. A flow's description has no length limit of its own yet.
+- HTML Extract: it needs a lot of working memory for a page (about 15 times the page's size). On the smallest server
+  (128 MB heap) one page of up to about 4 MiB works alone and two at once only up to about half a MiB each; larger
+  ones are refused in words, and the words can say "try again" for a page that will never fit there. A lighter version
+  is in the next build.
+- Files: flows reach files only in areas the operator names; the image gives one, `files`, at /data/files. With
+  MODCRON_FILES_ALLOW_ANY_PATH=true file nodes also take a whole path, anywhere but Modcron's own data. File Write to
+  a path taken from a message is your flow's choice; the draft warns when a webhook or other outside input can reach
+  such a node.
+- Certificates: "Don't check the server's certificate" is on HTTP Request, the MQTT broker service, WebSocket In (when
+  it connects out), TCP Out and TCP Request. It is not on the product plugins (Microsoft, Google, WhatsApp).
+- Proxy: the server's own calls and HTTP Request use modcron.proxy.* or HTTPS_PROXY, with sign-in. The product plugins
+  do not yet take the proxy's sign-in from those settings.
+- Plugins: the copies of the Microsoft, Google and WhatsApp plugins in the image are newer than the ones in the public
+  catalogue; nothing needs doing. Plugins built for this build's Node API (0.5) do not load on 0.3.0-rc1.
+- Clones: a clone's settings are its primary's. Exports made by this build can be imported by 0.3.0-rc1.
+- Going back to 0.3.0-rc1 on the same data works. Secrets that nodes and services made themselves (none of the built-
+  in nodes make any) are dropped by rc1 at its next change to secrets.
 - Going back to an image from before 6 December on the same data: the draft is shown as what is running (changes not
   yet deployed are hidden), and editing the draft there discards them when you come forward again. Deploy, or export
   the draft, before going back.
@@ -149,7 +163,7 @@ What is known to be wrong in this `edge` (each build lists its own):
 - Settings › Server can change server settings, but most take effect only after a restart of the container; the tab
   says which.
 - Not checked: real ARM hardware (Raspberry Pi), runs longer than 24 hours, real Microsoft, Google or WhatsApp
-  accounts, a real company proxy, and Docker itself (our checks use podman). Tell us what you see.
+  accounts, a real company proxy, Docker itself and host networking (our checks use podman). Tell us what you see.
 
 ## Plugins included
 
@@ -184,17 +198,18 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## This build
 
-`edge-ce3cf08` = `0.3.0-rc1`, built 7 December 2026 from:
+`edge-fdb8aa8`, built 8 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `ce3cf08c948cbfa4142a36d5f59cf66220ecae17` |
-| modcron-ui | `dd3c6597b275c175a7d2edceab9097ef8c7b7543` |
-| modcron-nodes | `c532c808cdeb8714d251df56a2d6b51776b22848` |
-| modcron-nodes-microsoft | `29c33eab19a823f772490b16248a0cb5f105b3c9` |
-| modcron-nodes-google | `de68bb52da2c9e1ed140a74884e7e820dec79b02` |
-| modcron-nodes-gowa | `645d99280867c232fb834bf53b380b05f98bcfce` |
-| modcron-docker | `4fb9e5732976253e2d9110be5c6fadc5ba091d15` |
+| modcron-core | `fdb8aa8ad09b68a1b7d9f826fb00af65325588c9` |
+| modcron-ui | `72c1170f20c60eba8d23ad04ee399f6b997d8d68` |
+| modcron-nodes | `a165b7846634972756f792637df50f92c447117b` |
+| modcron-nodes-microsoft | `c2e455e38af4139a068ba3f57ceb84a2889c9843` |
+| modcron-nodes-google | `10e0a92af6a546adc08b8b333a693d0ca62400f2` |
+| modcron-nodes-gowa | `90776834f82d9a74048e5a87f2022e752d933b7e` |
+| modcron-docker | `97612629b895d0e30003a7c8d63d3256c13c2468` |
 
-Digest `sha256:54ae16cd5df0ce8f9a3ce8cffcff9331112dd50a02406b7d983c20c695148031` (manifest list, amd64 and arm64).
-Earlier: `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Digest `sha256:01fd924a6374887fcb5a1da51776f6bdb16b4272ad64e7cfe75084278983c681` (manifest list, amd64 and arm64).
+The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
+Earlier: `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
