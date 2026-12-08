@@ -1,6 +1,7 @@
 # Modcron server image. COPY-only (no RUN), so the arm64 variant needs no emulation to build.
 # Built by build-edge.sh from artefacts made outside the image: no token, settings.xml or .git ever enters a layer.
-FROM docker.io/library/eclipse-temurin:27-jre
+# The JDK image, not the JRE: a Native Function is compiled by the server (ToolProvider.getSystemJavaCompiler), which a JRE does not have.
+FROM docker.io/library/eclipse-temurin:27-jdk
 
 ARG VERSION=unknown
 ARG REVISION=unknown

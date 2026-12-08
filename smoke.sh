@@ -3,7 +3,7 @@
 # "SMOKE OK" or "SMOKE FAILED: <what>". Needs: sudo buildah (vfs), curl, python3, node with the UI checked out and built.
 #   ./smoke.sh <local image ref> <modcron-ui directory with node_modules> [<image ref of the previous published image>]
 # Checks: a fresh volume starts; health answers; the example flows are there; the "Trigger by hand" example passes a message;
-# the UI's browser checks pass against this container's own server; stop is soft; a volume made by the previous image starts
+# the UI's browser checks pass against this container's own server; a Native Function deploys and runs (needs the JDK); stop is soft; a volume made by the previous image starts
 # under this one with its data and key; an unwritable /data is refused in one line.
 set -uo pipefail
 IMG=${1:?local image ref}; UI=${2:?the UI directory}; PREV=${3:-}
@@ -92,6 +92,43 @@ E2E="$T/e2e"; mkdir -p "$E2E"
 passed=$(sed -n 's/^ *\([0-9][0-9]*\) passed.*/\1/p' "$T/e2e.log" | tail -1); failed=$(sed -n 's/^ *\([0-9][0-9]*\) failed.*/\1/p' "$T/e2e.log" | tail -1)
 [ -n "${passed:-}" ] && [ "${failed:-0}" = 0 ] || fail "the UI browser checks: ${passed:-0} passed, ${failed:-?} failed ($(grep -m1 -E '✘|failed' "$T/e2e.log" | cut -c1-120))"
 echo "UI browser checks against the container: $passed passed"
+# 3b. a Native Function compiles and runs: deploy a flow with one and read its result (this needs a JDK in the image, not a JRE;
+# on a JRE the deploy is refused with "This server's Java runtime has no compiler")
+NFOUT=$(U="$U" KEY="$(key_of "$V1")" python3 - <<'PY' 2>&1
+import json, os, sys, time, urllib.request, urllib.error
+U, K = os.environ["U"], os.environ["KEY"]
+def call(m, p, b=None, h=None):
+    r = urllib.request.Request(U + p, data=None if b is None else json.dumps(b).encode(), method=m,
+                               headers={"Authorization": "Bearer " + K, "Content-Type": "application/json", **(h or {})})
+    try:
+        with urllib.request.urlopen(r, timeout=120) as x:
+            t = x.read(); return x.status, (json.loads(t) if t else None)
+    except urllib.error.HTTPError as e:
+        t = e.read().decode()
+        try: t = json.loads(t)
+        except Exception: pass
+        return e.code, t
+call("POST", "/draft/namespaces", {"id": "nf-smoke", "name": "nf smoke"})
+node = lambda i, t, x, cfg=None: {"id": i, "inboxId": i + "-in", "name": i, "type": t, "position": {"x": x, "y": 0}, **({"config": cfg} if cfg else {})}
+flow = {"namespaceId": "nf-smoke", "name": "nf", "nodes": [node("nf-m", "manual", 0),
+        node("nf-n", "native-function", 300, {"code": 'return message.withPayload(host.json().objectNode().put("answer", 6 * 7));'}),
+        node("nf-d", "debug", 600, {"path": "payload"})],
+        "connections": [{"id": "c1", "from": {"nodeId": "nf-m", "output": "out"}, "to": {"nodeId": "nf-n"}},
+                        {"id": "c2", "from": {"nodeId": "nf-n", "output": "out"}, "to": {"nodeId": "nf-d"}}]}
+s, d = call("PUT", "/draft/flows/nf", flow, {"If-Match": "*"})
+if s != 200: print("flow refused:", s, str(d)[:200]); sys.exit(1)
+s, d = call("POST", "/draft/deploy", {"namespaceIds": ["nf-smoke"]})
+if s != 200: print("deploy refused:", s, str(d)[:300]); sys.exit(1)
+time.sleep(1); call("POST", "/nodes/nf-m/trigger", {"payload": {}})
+for _ in range(20):
+    s, d = call("GET", "/log?namespaceId=nf-smoke&limit=20")
+    if isinstance(d, list) and any(e.get("nodeId") == "nf-d" and '"answer":42' in e.get("text", "") for e in d): print("ok"); sys.exit(0)
+    time.sleep(1)
+print("no result from the Native Function in the Debug log"); sys.exit(1)
+PY
+)
+[ "$NFOUT" = ok ] || fail "Native Function: $NFOUT"
+echo "Native Function: a flow with one deployed (compiled) and returned its result"
 # 4. a soft stop
 stopsrv
 KEY1=$(key_of "$V1" | sha256sum | cut -c1-12)
