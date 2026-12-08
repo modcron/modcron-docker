@@ -35,8 +35,10 @@ Works on amd64 and arm64 (`docker` picks the right one).
 **From another machine:** the two `-p 127.0.0.1:...` mappings (and the ones in `compose.yaml`) open the ports on this
 machine only. To reach the UI from another machine, publish them on the machine's own address (`-p 8080:8080 -p
 8081:8081`, or `127.0.0.1:` replaced by that address), or run the container with `--network host`, and set
-`MODCRON_PUBLIC_URL` to the address your browser uses (see Settings). Read "Not for the open internet" below first:
-anyone who can reach the ports can reach the server.
+`MODCRON_PUBLIC_URL` to the address your browser uses (see Settings). With `--network host` the server listens on every
+address of the machine unless you give `MODCRON_BIND_ADDRESS` (an IP address of the machine; `127.0.0.1` keeps both
+ports to the machine itself). Read "Not for the open internet" below first: anyone who can reach the ports can reach
+the server.
 
 ## Bleeding: the development image
 
@@ -79,6 +81,9 @@ SMB are not supported).
 
 - **`MODCRON_PUBLIC_URL`**: the address your browser uses for the server, if it isn't `http://localhost:8080`
   (another port, another machine, a reverse proxy). Set it, or the UI's changes are refused.
+- **`MODCRON_BIND_ADDRESS`**: the address of this machine that the UI and Server API port and the flows' HTTP port listen
+  on; without it, all addresses (`0.0.0.0`). It matters with `--network host` (with `-p`, Docker decides what the host
+  publishes). `MODCRON_BIND_ADDRESS=127.0.0.1` keeps both ports to the machine itself.
 - **`MODCRON_HEAP`**: the Java heap, such as `256m` or `1g` (at least `128m`). Without it the image picks one from the
   container's memory limit (the limit minus 450 MB, at least `128m`) and says which in its first log line
   (`docker logs modcron 2>&1 | grep 'modcron: heap'`); where it finds no memory limit it takes 512 MB (the first line
