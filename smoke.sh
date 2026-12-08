@@ -86,11 +86,22 @@ sys.exit(0 if any(e.get("nodeId")=="by-hand-debug" and "smoke" in e.get("text","
 [ -n "$ok" ] || fail "the Trigger by hand example did not pass its message to Debug"
 ue=$(api "$V1" server | python3 -c 'import sys,json;print(json.load(sys.stdin)["unhandledErrors"])' 2>/dev/null); [ "$ue" = 0 ] || fail "unhandled errors after the example message: $ue"
 echo "example flow: a message passed (0 unhandled errors) Trigger by hand -> Debug"
+# When the browser checks fail: what the server is doing (a thread dump with the virtual threads, and how long three
+# whole-configuration reads take), kept in $T for whoever reads the failure. Needs a JDK's jcmd on the host.
+dump_threads() {
+  local p P="" k; for p in $(pgrep -x java); do tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- "--server.port=$PORT" && P=$p; done
+  [ -n "$P" ] || return 0; k=$(key_of "$V1")
+  { for c in server draft running; do echo "GET /$c: $(curl -s -m 40 -o /dev/null -w '%{http_code} in %{time_total}s' -H "Authorization: Bearer $k" "$U/$c")"; done; } > "$T/after-failure.txt" 2>&1
+  local jc; jc=$(command -v jcmd || ls /opt/java/*/bin/jcmd 2>/dev/null | head -1); [ -n "$jc" ] || return 0
+  sudo "$jc" "$P" Thread.dump_to_file -format=text /tmp/smoke-threads.txt >/dev/null 2>&1 \
+    && sudo cp "/proc/$P/root/tmp/smoke-threads.txt" "$T/threads.txt" 2>/dev/null && sudo chmod 644 "$T/threads.txt"
+  echo "after the failure: $(tr '\n' ';' < "$T/after-failure.txt"); thread dump: $T/threads.txt" >&2
+}
 # 3. the UI's browser checks against this very server
 E2E="$T/e2e"; mkdir -p "$E2E"
 ( cd "$UI" && MODCRON_URL="http://127.0.0.1:$PORT" MODCRON_KEY="$(key_of "$V1")" MODCRON_E2E_OUT="$E2E" timeout 900 npm run e2e ) > "$T/e2e.log" 2>&1
 passed=$(sed -n 's/^ *\([0-9][0-9]*\) passed.*/\1/p' "$T/e2e.log" | tail -1); failed=$(sed -n 's/^ *\([0-9][0-9]*\) failed.*/\1/p' "$T/e2e.log" | tail -1)
-[ -n "${passed:-}" ] && [ "${failed:-0}" = 0 ] || fail "the UI browser checks: ${passed:-0} passed, ${failed:-?} failed ($(grep -m1 -E '✘|failed' "$T/e2e.log" | cut -c1-120))"
+[ -n "${passed:-}" ] && [ "${failed:-0}" = 0 ] || { dump_threads; fail "the UI browser checks: ${passed:-0} passed, ${failed:-?} failed ($(grep -m1 -E '✘|failed' "$T/e2e.log" | cut -c1-120))" ; }
 echo "UI browser checks against the container: $passed passed"
 # 3b. a Native Function compiles and runs: deploy a flow with one and read its result (this needs a JDK in the image, not a JRE;
 # on a JRE the deploy is refused with "This server's Java runtime has no compiler")
