@@ -91,7 +91,7 @@ choose_heap() {
     HEAP="-Xmx${mb}m"
   else
     HEAP="-Xmx$NO_LIMIT_HEAP"
-    WHY="no container memory limit found, default $NO_LIMIT_HEAP"
+    WHY="no container memory limit found; using a $NO_LIMIT_HEAP heap. Set MODCRON_HEAP, or see README: Raspberry Pi"
   fi
 }
 # end heap

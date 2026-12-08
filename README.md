@@ -24,12 +24,19 @@ Then:
 
 1. Open **http://localhost:8080/**.
 2. Sign in with the **first access key**: `docker exec modcron cat /data/first-access-key.txt`
-   (made at the first start; it can configure the whole server, so keep it to yourself).
+   (made at the first start; it can configure the whole server, so keep it to yourself). If `/data` is a folder of
+   the host (a bind mount), the file belongs to user id 10001 and your own user cannot read it there: use `docker exec`.
 3. A new server starts with three example flows already running, in the namespace **Examples**:
    *Every minute* (Schedule → Debug), *Change a message* (Schedule → Change → Debug, every 5 minutes) and
    *Trigger by hand* (Manual → Debug). Their Debug nodes write to the node log.
 
 Works on amd64 and arm64 (`docker` picks the right one).
+
+**From another machine:** the two `-p 127.0.0.1:...` mappings (and the ones in `compose.yaml`) open the ports on this
+machine only. To reach the UI from another machine, publish them on the machine's own address (`-p 8080:8080 -p
+8081:8081`, or `127.0.0.1:` replaced by that address), or run the container with `--network host`, and set
+`MODCRON_PUBLIC_URL` to the address your browser uses (see Settings). Read "Not for the open internet" below first:
+anyone who can reach the ports can reach the server.
 
 ## Bleeding: the development image
 
@@ -73,10 +80,13 @@ SMB are not supported).
 - **`MODCRON_PUBLIC_URL`**: the address your browser uses for the server, if it isn't `http://localhost:8080`
   (another port, another machine, a reverse proxy). Set it, or the UI's changes are refused.
 - **`MODCRON_HEAP`**: the Java heap, such as `256m` or `1g` (at least `128m`). Without it the image picks one from the
-  container's memory limit (the limit minus 450 MB, at least `128m`). The server itself says at start, and in Settings › About, when the container
-  is too small for its heap.
-  and says which in its first log line. How much memory Modcron needs is **still being
-  measured**: no guidance yet.
+  container's memory limit (the limit minus 450 MB, at least `128m`) and says which in its first log line
+  (`docker logs modcron 2>&1 | grep 'modcron: heap'`); where it finds no memory limit it takes 512 MB (the first line
+  says `no container memory limit found`; on a Raspberry Pi see the next section). The server itself says at start, and
+  in Settings › About, when the container is too small for its heap. How much memory Modcron needs is **still being
+  measured**. One figure so far: **idle** (the three example flows running, nothing else) on a Raspberry Pi 5 with a
+  128 MB heap, Modcron takes about 210 MiB resident (Docker's memory figure for the container: 209 MiB). Flows under load
+  need more.
 - **`MALLOC_ARENA_MAX`** is set to `2` in the image: it reduces the memory the server uses outside the Java heap. The server also returns memory it has freed outside the Java heap to the system every five seconds. Set it yourself with `-e MALLOC_ARENA_MAX=...` to change it.
 - **`HTTPS_PROXY` / `HTTP_PROXY` and `NO_PROXY`**: when set, the server's own outbound calls (the plugin catalogue and
   update checks, plugin downloads) go through that proxy, except to the addresses in `NO_PROXY`; or give
@@ -86,6 +96,23 @@ SMB are not supported).
 - **`MODCRON_PLUGINS_DOWNLOADS=false`**: the server fetches the plugin catalogue from github.com at start; this turns
   that, and every plugin download, off (for a machine that must not call out).
 - Anything after the image name is passed to the server, e.g. `... ghcr.io/modcron/modcron:edge --modcron.time-zone=Europe/London`.
+
+## On a Raspberry Pi
+
+Modcron's image runs on a Raspberry Pi 5 (64-bit Raspberry Pi OS, Debian 13, Docker 29, 2 GB): it pulled and was healthy in
+about 17 s. One thing to do first: **Raspberry Pi OS ignores memory limits** (`--memory`, `mem_limit:`) until memory
+control groups are switched on, and then Modcron cannot see its limit, logs `no container memory limit found` and takes a
+512 MB heap. To switch them on:
+
+1. Add `cgroup_enable=memory cgroup_memory=1` to the end of the single line in `/boot/firmware/cmdline.txt` (keep it
+   one line), and reboot.
+2. **Recreate** the container (a limit is read when the container is created, so `docker compose up -d --force-recreate`
+   or `docker rm` and `docker run` again).
+3. Check the first log line: `docker logs modcron 2>&1 | grep 'modcron: heap'`. With `--memory 512m` or `mem_limit: 512m`
+   it should say `heap -Xmx128m (container memory limit 512 MB minus 450 MB is below the minimum, so the minimum 128m)`.
+   If it still says `no container memory limit found`, step 1 did not take effect, or the container is older than it.
+
+Or skip the limit and give the heap yourself: `-e MODCRON_HEAP=128m` (at least `128m`).
 
 ## Stopping
 
