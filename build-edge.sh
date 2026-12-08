@@ -41,7 +41,7 @@ rm -rf "$DATA"
 UPD=""
 for pin in ${PINS:-}; do
   r=${pin%%=*}; c=${pin#*=}; d="$SRC/.build/$r"
-  [ -d "$d/.git" ] || { echo "PINS: $d does not exist yet: build once without PINS" >&2; exit 1; }
+  [ -d "$d/.git" ] || git clone -q "https://github.com/modcron/$r.git" "$d" || { echo "PINS: cannot clone $r" >&2; exit 1; }
   git -C "$d" fetch -q origin; git -C "$d" checkout -q --detach "$c"; UPD=--no-update
 done
 ( cd "$SRC" && MODCRON_PLUGINS="$PLUGINS" MODCRON_DATA_DIR="$DATA" MODCRON_PORT=18480 ./run.sh $UPD > "$WORK/run.log" 2>&1 ) &
@@ -62,6 +62,7 @@ DOCKER_REV=$(git -C "$HERE" rev-parse HEAD)
 rev() { git -C "$1" rev-parse HEAD; }
 B=$SRC/.build
 UI_REV=$(rev "$B/modcron-ui")
+NODE_API_REV=unknown; [ -d "$B/modcron-node-api/.git" ] && NODE_API_REV=$(rev "$B/modcron-node-api")
 PLUGIN_REVS=""; PLUGIN_REPOS=""
 for p in ${PLUGINS//,/ }; do r=$(repo_of "$p"); PLUGIN_REVS="$PLUGIN_REVS $r@$(rev "$B/$r")"; PLUGIN_REPOS="$PLUGIN_REPOS,$r"; done
 PLUGIN_REVS=${PLUGIN_REVS# }; PLUGIN_REPOS=${PLUGIN_REPOS#,}
@@ -128,7 +129,7 @@ say "build amd64 and arm64 (Docker format, so HEALTHCHECK is kept)"
 for a in ${ARCHS:-amd64 arm64}; do
   $S bud --format docker --isolation chroot --network host --platform linux/$a \
     --build-arg VERSION="$VERSION" --build-arg REVISION="$CORE_FULL" \
-    --build-arg UI_REVISION="$UI_REV" --build-arg PLUGIN_REVISIONS="$PLUGIN_REVS" \
+    --build-arg UI_REVISION="$UI_REV" --build-arg NODE_API_REVISION="$NODE_API_REV" --build-arg PLUGIN_REVISIONS="$PLUGIN_REVS" \
     --build-arg LICENSE_ID="$LICENSE_ID" --build-arg DOCKER_REVISION="$DOCKER_REV" --build-arg CHANNEL="$CHANNEL" \
     -t "$IMAGE:${TAGBASE:-edge-$CORE_SHORT}-$a" "$CTX"
 done
@@ -141,6 +142,7 @@ cat > "$WORK/build-info.txt" <<EOF
 core $CORE_FULL
 version $VERSION
 ui $UI_REV
+node-api $NODE_API_REV
 plugins $PLUGIN_REVS
 docker $DOCKER_REV
 image $IMAGE:$TB (manifest list; -amd64, -arm64)

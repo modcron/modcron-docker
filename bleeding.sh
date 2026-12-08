@@ -13,7 +13,7 @@ GH=https://github.com/modcron
 # Unset: nothing is pushed (built and tested only). BLEEDING_PUBLIC=1 when the package is public (then the pull is checked anonymously).
 REPO=${BLEEDING_REPO:-$(head -1 "$STATE/repo" 2>/dev/null)}; PUBLIC=${BLEEDING_PUBLIC:-$([ "$(sed -n 2p "$STATE/repo" 2>/dev/null)" = public ] && echo 1)}
 [ -n "$REPO" ] || { PUSH=0; echo "no BLEEDING_REPO: this build is tested but will not be pushed"; }
-REPOS="modcron-ui modcron-nodes modcron-nodes-microsoft modcron-nodes-google modcron-nodes-gowa"
+REPOS="modcron-ui modcron-nodes modcron-nodes-microsoft modcron-nodes-google modcron-nodes-gowa modcron-node-api"
 branch_of() { git ls-remote --exit-code --heads "$GH/$1.git" next >/dev/null 2>&1 && echo next || echo main; }
 head_of() { git ls-remote "$GH/$1.git" "refs/heads/$2" | cut -f1; }
 die() { n=$(( $(cat "$STATE/fails" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATE/fails"; echo "BLEEDING FAILED ($n in a row): $*"; exit 1; }

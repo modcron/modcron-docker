@@ -6,6 +6,7 @@ ARG VERSION=unknown
 ARG REVISION=unknown
 # The commits of everything inside (build.sh fills them in; the real build pins every repo)
 ARG UI_REVISION=unknown
+ARG NODE_API_REVISION=unknown
 # The plugins inside, as "<repo>@<commit> ..."
 ARG PLUGIN_REVISIONS=unknown
 # What Modcron itself is licensed under (SPDX id or LicenseRef-...); the text is in /opt/modcron/LICENSE
@@ -27,6 +28,7 @@ LABEL org.opencontainers.image.title="Modcron" \
       com.modcron.docker.revision="${DOCKER_REVISION}" \
       com.modcron.channel="${CHANNEL}" \
       com.modcron.ui.revision="${UI_REVISION}" \
+      com.modcron.node-api.revision="${NODE_API_REVISION}" \
       com.modcron.plugins.revisions="${PLUGIN_REVISIONS}"
 
 COPY modcron-server.jar /opt/modcron/modcron-server.jar
