@@ -37,6 +37,11 @@ echo "start-up: health 200 after $(python3 -c "import time;print(round(time.time
 [ "$(grep -c 'truffleattach' "$T/fresh.log")" = 0 ] || fail "the script engine's start-up warning (Truffle, 'truffleattach') is in the log: its cache folder is not writable"
 echo "start: $(grep -m1 '^modcron: heap' "$T/fresh.log" | cut -c1-120)"
 grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
+# a bundled plugin that reports a -SNAPSHOT version is allowed in a bleeding image, never in an edge image (the channel is in the image's label)
+CHAN=${SMOKE_CHANNEL:-$($S inspect "$IMG" | python3 -c 'import sys,json;d=json.load(sys.stdin);print((d.get("OCIv1",{}).get("config",{}).get("Labels") or d.get("Docker",{}).get("config",{}).get("Labels") or {}).get("com.modcron.channel",""))' 2>/dev/null)}
+SNAPS=$(api "$V1" plugins | python3 -c 'import sys,json;print(", ".join("%s %s" % (p["name"], p.get("version")) for p in json.load(sys.stdin) if "SNAPSHOT" in str(p.get("version")) and p.get("origin") == "bundled"))' 2>/dev/null)
+if [ "$CHAN" = edge ] && [ -n "$SNAPS" ]; then fail "an edge image must not bundle snapshot plugins: $SNAPS"; fi
+echo "bundled plugins: channel '$CHAN', snapshot versions: ${SNAPS:-none}"
 counts=$(api "$V1" server | python3 -c 'import sys,json;c=json.load(sys.stdin)["counts"];print(c["namespaces"],c["flows"],c["nodes"])' 2>/dev/null)
 [ "$counts" = "2 3 7" ] || fail "the example flows are not there (namespaces flows nodes: '$counts')"
 echo "fresh volume: healthy, examples there (2 namespaces, 3 flows, 7 nodes)"
