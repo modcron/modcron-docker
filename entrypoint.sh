@@ -178,8 +178,22 @@ for a in "$@"; do case "$a" in --server.port=*) PORT=${a#--server.port=};; esac;
 case "$PORT" in ''|*[!0-9]*) PORT=8080;; esac
 echo "$PORT" > /tmp/modcron-port 2>/dev/null || true
 
+# Native access for plugins: the flag is added when the setting modcron.plugins.native-access names at least one
+# plugin. Read as the server does: the environment, then a -D option, then the settings file in the data folder.
+NA=${MODCRON_PLUGINS_NATIVE_ACCESS:-}
+if [ -z "${MODCRON_PLUGINS_NATIVE_ACCESS+x}" ]; then
+  for a in ${JAVA_TOOL_OPTIONS:-} ${JDK_JAVA_OPTIONS:-} "$@"; do
+    case "$a" in -Dmodcron.plugins.native-access=*) NA=${a#-Dmodcron.plugins.native-access=};; --modcron.plugins.native-access=*) NA=${a#--modcron.plugins.native-access=};; esac
+  done
+  if [ -z "$NA" ] && [ -r "$DATA/modcron.properties" ]; then
+    NA=$(awk -F= '/^[ \t]*[#!]/ {next} { k=$1; gsub(/[ \t]/,"",k); if (k=="modcron.plugins.native-access") { v=substr($0, index($0,"=")+1); gsub(/\r/,"",v); r=v } } END { print r }' "$DATA/modcron.properties")
+  fi
+fi
+NATIVE_ARG=
+if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then NATIVE_ARG=--enable-native-access=ALL-UNNAMED; echo "modcron: native access allowed for: $(printf '%s' "$NA" | tr -d ' \t\r')"; fi
+
 # ${X:+...} keeps an empty value from becoming an empty argument.
-exec java "$HEAP" -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$APP/modcron-server.jar" \
+exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$APP/modcron-server.jar" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \
