@@ -36,7 +36,7 @@ counts=$(api "$V1" server | python3 -c 'import sys,json;c=json.load(sys.stdin)["
 [ "$counts" = "2 3 7" ] || fail "the example flows are not there (namespaces flows nodes: '$counts')"
 echo "fresh volume: healthy, examples there (2 namespaces, 3 flows, 7 nodes)"
 # 1b. the image's own HEALTHCHECK follows the port the server was given (this run: --server.port=$PORT, not 8080)
-HC=$($S inspect "$IMG" | python3 -c 'import sys,json;d=json.load(sys.stdin);t=(d.get("Docker",{}).get("Config",{}).get("Healthcheck") or d.get("OCIv1",{}).get("config",{}).get("Healthcheck") or {}).get("Test") or [];print(t[-1] if len(t)>1 and t[0]=="CMD" else "")' 2>/dev/null)
+HC=$($S inspect "$IMG" | python3 -c 'import sys,json;d=json.load(sys.stdin);t=(d.get("Docker",{}).get("config",{}).get("Healthcheck") or d.get("OCIv1",{}).get("config",{}).get("Healthcheck") or {}).get("Test") or [];print(t[-1] if len(t)>1 and t[0]=="CMD" else "")' 2>/dev/null)
 [ -n "$HC" ] || fail "the image has no HEALTHCHECK command to test"
 HCC=${CTRS[0]}
 $S run --isolation chroot --network host "$HCC" -- bash -c "$HC" >/dev/null 2>&1 || fail "the HEALTHCHECK fails against the server on port $PORT"
