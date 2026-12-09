@@ -31,6 +31,20 @@ for a in ${ARCHS:-amd64 arm64}; do
   sudo test -s "$m/tmp/cc/app.aotconf" || die "no AOT configuration written for $a"
   sudo $E chroot "$m" $Q $JAVA -Xmx128m $NA $NOCODE -XX:AOTMode=create -XX:AOTConfiguration=/tmp/cc/app.aotconf -XX:AOTCache=/opt/modcron/app/app.aot -cp $JAR 2>&1 | tail -1
   sudo test -s "$m/opt/modcron/app/app.aot" || die "no cache created for $a"
+  # Build check: the cache must be accepted by CPUs older than the one it was made on (so a JDK that ties another part of the cache to the CPU fails
+# this build, not a user's start). arm64: qemu's oldest and middle Raspberry Pi cores and the Pi 5's (Cortex-A53, A72, A76). x86: no CPU model to emulate here, so
+# the JVM's CPU features are masked down to plain SSE2 without AES/SHA (a stand-in for the oldest x86-64 we could meet), and AVX limited.
+  if [ "$a" = arm64 ]; then
+    for cpu in cortex-a53 cortex-a72 cortex-a76; do
+      sudo env QEMU_CPU=$cpu chroot "$m" $Q $JAVA -Xmx128m $NA -XX:AOTCache=/opt/modcron/app/app.aot -XX:AOTMode=on -Xlog:disable -cp $JAR -version >/dev/null 2>&1 \
+        || die "the $a cache is refused under the emulated CPU $cpu"; echo "  accepted under qemu CPU $cpu"
+    done
+  else
+    for mask in "-XX:UseAVX=0 -XX:UseSSE=2 -XX:-UseAES -XX:-UseSHA" "-XX:UseAVX=1"; do
+      sudo chroot "$m" $JAVA -Xmx128m $NA -XX:+UnlockDiagnosticVMOptions $mask -XX:AOTCache=/opt/modcron/app/app.aot -XX:AOTMode=on -Xlog:disable -cp $JAR -version >/dev/null 2>&1 \
+        || die "the $a cache is refused with the CPU features masked ($mask)"; echo "  accepted with CPU features masked: $mask"
+    done
+  fi
   sudo chmod a+r "$m/opt/modcron/app/app.aot"; sudo rm -rf "$m/tmp/cc" "$m/tmp/hsperfdata_root" "$m/usr/bin/qemu-aarch64-static"
   sudo ls -la "$m/opt/modcron/app/app.aot" | awk '{print "cache", $5, "bytes"}'
   $S umount "$c" >/dev/null 2>&1; $S commit --format docker "$c" "$IMAGE:$TB-$a" >/dev/null || die "commit failed for $a"; $S rm "$c" >/dev/null 2>&1
