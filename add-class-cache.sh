@@ -24,11 +24,11 @@ for a in ${ARCHS:-amd64 arm64}; do
   pid=; for q in $(ls /proc | grep -E '^[0-9]+$'); do tr '\0' ' ' < /proc/$q/cmdline 2>/dev/null | grep -q -- "AOTMode=record.*--server.port=$port" && ! tr '\0' ' ' < /proc/$q/cmdline | grep -q -- 'chroot\|sudo' && pid=$q; done
   [ -n "$pid" ] || die "cannot find the record run of $a"
   sudo kill -TERM "$pid"; for i in $(seq 1 300); do [ -d /proc/$pid ] || break; sleep 1; done
-  [ -s "$m/tmp/cc/app.aotconf" ] || die "no AOT configuration written for $a"
+  sudo test -s "$m/tmp/cc/app.aotconf" || die "no AOT configuration written for $a"
   sudo chroot "$m" $Q $JAVA -Xmx128m $NA -XX:AOTMode=create -XX:AOTConfiguration=/tmp/cc/app.aotconf -XX:AOTCache=/opt/modcron/app/app.aot -cp $JAR 2>&1 | tail -1
-  [ -s "$m/opt/modcron/app/app.aot" ] || die "no cache created for $a"
-  sudo chmod a+r "$m/opt/modcron/app/app.aot"; sudo rm -rf "$m/tmp/cc" "$m/usr/bin/qemu-aarch64-static"
-  ls -la "$m/opt/modcron/app/app.aot" | awk '{print "cache", $5, "bytes"}'
+  sudo test -s "$m/opt/modcron/app/app.aot" || die "no cache created for $a"
+  sudo chmod a+r "$m/opt/modcron/app/app.aot"; sudo rm -rf "$m/tmp/cc" "$m/tmp/hsperfdata_root" "$m/usr/bin/qemu-aarch64-static"
+  sudo ls -la "$m/opt/modcron/app/app.aot" | awk '{print "cache", $5, "bytes"}'
   $S umount "$c" >/dev/null 2>&1; $S commit --format docker "$c" "$IMAGE:$TB-$a" >/dev/null || die "commit failed for $a"; $S rm "$c" >/dev/null 2>&1
 done
 $S manifest rm "$IMAGE:$TB" 2>/dev/null || true
