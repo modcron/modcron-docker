@@ -30,6 +30,7 @@ V1=$T/fresh; mkdir -p "$V1"; chmod 777 "$V1"
 startctr "$IMG" "$V1" "$T/fresh.log"
 waitup || fail "the image did not answer health on a fresh volume (log: $(grep -m1 -E 'modcron: .*(not|refus)|ERROR' "$T/fresh.log" | cut -c1-150))"
 grep -q '^modcron: heap -Xmx' "$T/fresh.log" || fail "no heap line at start"
+[ "$(grep -c 'truffleattach' "$T/fresh.log")" = 0 ] || fail "the script engine's start-up warning (Truffle, 'truffleattach') is in the log: its cache folder is not writable"
 echo "start: $(grep -m1 '^modcron: heap' "$T/fresh.log" | cut -c1-120)"
 grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
 counts=$(api "$V1" server | python3 -c 'import sys,json;c=json.load(sys.stdin)["counts"];print(c["namespaces"],c["flows"],c["nodes"])' 2>/dev/null)

@@ -193,7 +193,8 @@ NATIVE_ARG=
 if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then NATIVE_ARG=--enable-native-access=ALL-UNNAMED; echo "modcron: native access allowed for: $(printf '%s' "$NA" | tr -d ' \t\r')"; fi
 
 # ${X:+...} keeps an empty value from becoming an empty argument.
-exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$APP/modcron-server.jar" \
+# The script engine unpacks a resource at start; it needs a writable cache, and /data is for data: /tmp (user 10001 can write there).
+exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$APP/modcron-server.jar" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \
