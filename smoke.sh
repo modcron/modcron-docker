@@ -33,7 +33,6 @@ T0=$(date +%s.%N)
 startctr "$IMG" "$V1" "$T/fresh.log"
 waitup || fail "the image did not answer health on a fresh volume (log: $(grep -m1 -E 'modcron: .*(not|refus)|ERROR' "$T/fresh.log" | cut -c1-150))"
 grep -q '^modcron: heap -Xmx' "$T/fresh.log" || fail "no heap line at start"
-! grep -a -q '^modcron: class cache' "$T/fresh.log" || fail "the class cache is on by default (it must be off unless MODCRON_CLASS_CACHE=true)"
 echo "start-up: health 200 after $(python3 -c "import time;print(round(time.time()-$T0,1))") s from the run command (this machine's load counts: compare runs, not machines); $(grep -a '^modcron: class cache' "$T/fresh.log" | sed 's/^modcron: class cache: //' | tr '\n' '|')"
 [ "$(grep -c 'truffleattach' "$T/fresh.log")" = 0 ] || fail "the script engine's start-up warning (Truffle, 'truffleattach') is in the log: its cache folder is not writable"
 echo "start: $(grep -m1 '^modcron: heap' "$T/fresh.log" | cut -c1-120)"
@@ -177,50 +176,33 @@ out=$(timeout 60 $S run --isolation chroot --network host --volume "$RO:/data:ro
 printf '%s\n' "$out" | grep -q 'is not writable by user' || fail "an unwritable /data was not refused in words"
 echo "unwritable /data: refused in words"
 fi
-# 7. the class cache: made on the first start of a container (by a short run of its own before the real server), kept in the container's
-#    layer, used by every later start of that container; a killed making and every mismatch still start the server
-runc() {  # <container> <log> [extra buildah run args]: a start in an existing container (its layer, and so its cache, is kept)
+# 7. the class cache (images made with CLASS_CACHE=1 carry /opt/modcron/app/app.aot): used when valid; every mismatch still starts the server with one plain line
+cc=$($S from "$IMG" | tail -1); mm=$($S mount "$cc"); HASCACHE=no; sudo test -f "$mm/opt/modcron/app/app.aot" && HASCACHE=yes; $S umount "$cc" >/dev/null 2>&1; $S rm "$cc" >/dev/null 2>&1
+runc() {  # <container> <log> [extra buildah run args]
   local cc=$1 log=$2; shift 2
-  ( timeout 900 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT --env MODCRON_CLASS_CACHE=true "$@" --volume "$VC:/data" "$cc" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
+  ( timeout 900 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "$@" --volume "$VC:/data" "$cc" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
 }
-timed_up() { local t0=$(date +%s.%N); waitup || return 1; python3 -c "import time;print(round(time.time()-$t0,1))"; }
-line() { grep -a -m1 "^modcron: class cache" "$1" | sed 's/^modcron: class cache: //'; }
-VC=$T/cc; sudo rm -rf "$VC"; mkdir -p "$VC"; chmod 777 "$VC"
-CA=$($S from "$IMG" | tail -1); CTRS+=("$CA")
-T0=$(date +%s.%N); runc "$CA" "$T/cc1.log"; waitup || fail "class cache: the first start (making the cache) did not come up"; T1=$(python3 -c "import time;print(round(time.time()-$T0,1))")
-grep -a -q '^modcron: class cache: being made' "$T/cc1.log" && grep -a -q '^modcron: class cache: in use' "$T/cc1.log" || fail "class cache: the first start did not say 'being made' and then 'in use' (got: $(grep -a 'class cache' "$T/cc1.log" | tr '\n' '|'))"
-! grep -a -q -i '\[aot\]\|\[cds\]\|restricted method' "$T/cc1.log" || fail "class cache: JVM lines in the first start's log"
-stopsrv; sleep 2
-runc "$CA" "$T/cc2.log"; T2=$(timed_up) || fail "class cache: the second start did not come up"
-[ "$(line "$T/cc2.log")" = "in use" ] && ! grep -a -q 'being made' "$T/cc2.log" || fail "class cache: the second start of the container did not just use it (got: $(line "$T/cc2.log"))"
-stopsrv; sleep 2
-runc "$CA" "$T/cc3.log" --env MODCRON_PLUGINS_NATIVE_ACCESS=ssh; waitup || fail "class cache: no start with a plugin named for native access"
-[ "$(line "$T/cc3.log")" = "in use" ] && grep -a -q '^modcron: native access allowed for: ssh' "$T/cc3.log" || fail "class cache: not in use when the native-access setting names a plugin (got: $(line "$T/cc3.log"))"
-stopsrv; sleep 2
-echo "class cache: made on the first start ($T1 s to health, the making included), used by the restart ($T2 s), still used with a plugin named for native access"
-# mismatch cases on the container that has a cache (its layer is changed from outside, as an image update or a damaged file would)
-CM=$($S mount "$CA")
-for cs in "truncated|truncate -s 50000000 cache/app.aot" "a lib jar altered|j=\$(ls app/lib/*.jar | head -1); cp \$j /tmp/x.jar; printf x >> /tmp/x.jar; cat /tmp/x.jar > \$j" "the server jar's time|touch -d 2030-01-01 app/modcron-server.jar"; do
-  name=${cs%%|*}; snip=${cs#*|}; sudo bash -c "cd $CM/opt/modcron && $snip" >/dev/null 2>&1
-  runc "$CA" "$T/cc4.log"; waitup || fail "class cache case '$name': the server did not start"
-  grep -a -q "^modcron: class cache: not used" "$T/cc4.log" || fail "class cache case '$name': no plain 'not used' line (got: $(line "$T/cc4.log"))"
-  ! grep -a -q -i '\[aot\]\|\[cds\]' "$T/cc4.log" || fail "class cache case '$name': the JVM's own [aot] lines are in the log"
+line() { grep -a "^modcron: class cache" "$1" | sed 's/^modcron: class cache: //' | tr '\n' '|'; }
+if [ "$HASCACHE" = yes ]; then
+  grep -q '^modcron: class cache: in use' "$T/fresh.log" || fail "the class cache of this image is not in use on a fresh start (got: $(line "$T/fresh.log"))"
+  ! grep -a -q -i '\[aot\]\|\[cds\]\|restricted method' "$T/fresh.log" || fail "JVM lines ([aot], [cds], restricted method) in the fresh start's log"
+  VC=$T/cc; sudo rm -rf "$VC"; mkdir -p "$VC"; chmod 777 "$VC"
+  CA=$($S from "$IMG" | tail -1); CTRS+=("$CA")
+  runc "$CA" "$T/cc1.log" --env MODCRON_PLUGINS_NATIVE_ACCESS=ssh; waitup || fail "class cache: no start with a plugin named for native access"
+  [ "$(line "$T/cc1.log" | cut -d'|' -f1)" = "in use" ] && grep -a -q '^modcron: native access allowed for: ssh' "$T/cc1.log" || fail "class cache: not in use when the native-access setting names a plugin (got: $(line "$T/cc1.log"))"
   stopsrv; sleep 2
-done
-sudo rm -f "$CM/opt/modcron/cache/app.aot"; runc "$CA" "$T/cc5.log"; waitup || fail "class cache case 'deleted': the server did not start"
-grep -a -q '^modcron: class cache: being made' "$T/cc5.log" || fail "class cache case 'deleted': it was not made again (got: $(line "$T/cc5.log"))"
-stopsrv; sleep 2
-# a container killed while the cache is being made: nothing usable is left, and the next start makes it again and starts fine
-VC=$T/cc2d; sudo rm -rf "$VC"; mkdir -p "$VC"; chmod 777 "$VC"; CK=$($S from "$IMG" | tail -1); CTRS+=("$CK")
-runc "$CK" "$T/cck1.log"
-for _ in $(seq 1 120); do grep -a -q 'being made' "$T/cck1.log" 2>/dev/null && break; sleep 0.5; done; sleep 4
-for p in $(pgrep -f '[A]OTCacheOutput'); do sudo kill -KILL "$p" 2>/dev/null; done
-for p in $(pgrep -f '[c]lass-cache.sh'); do sudo kill -KILL "$p" 2>/dev/null; done
-for p in $(pgrep -f '[o]pt/modcron/entrypoint.sh'); do sudo kill -KILL "$p" 2>/dev/null; done
-sleep 3
-runc "$CK" "$T/cck2.log"; waitup || fail "class cache: no start after a container was killed during the making"
-grep -a -q '^modcron: class cache: being made' "$T/cck2.log" && grep -a -q '^modcron: class cache: in use' "$T/cck2.log" || fail "class cache: after a killed making the next start did not make it again (got: $(grep -a 'class cache' "$T/cck2.log" | tr '\n' '|'))"
-stopsrv; sleep 2
-echo "class cache: a restart uses it; truncated file, altered lib jar and changed jar time are ignored in one plain line with a normal start; a deleted cache is made again; a container killed while making it starts fine next time"
-cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro "$T"/cc "$T"/cc2d
+  runc "$CA" "$T/cc2.log" --env MODCRON_CLASS_CACHE=false; waitup || fail "class cache: no start with MODCRON_CLASS_CACHE=false"
+  [ -z "$(line "$T/cc2.log")" ] || fail "class cache: MODCRON_CLASS_CACHE=false still says something (got: $(line "$T/cc2.log"))"
+  stopsrv; sleep 2
+  CM=$($S mount "$CA")
+  for cs in "truncated|truncate -s 50000000 app/app.aot" "a lib jar altered|j=\$(ls app/lib/*.jar | head -1); cp \$j /tmp/x.jar; printf x >> /tmp/x.jar; cat /tmp/x.jar > \$j" "the server jar's time|touch -d 2030-01-01 app/modcron-server.jar"; do
+    name=${cs%%|*}; snip=${cs#*|}; sudo bash -c "cd $CM/opt/modcron && $snip" >/dev/null 2>&1
+    runc "$CA" "$T/cc3.log"; waitup || fail "class cache case '$name': the server did not start"
+    grep -a -q "^modcron: class cache: not used" "$T/cc3.log" || fail "class cache case '$name': no plain 'not used' line (got: $(line "$T/cc3.log"))"
+    ! grep -a -q -i '\[aot\]\|\[cds\]' "$T/cc3.log" || fail "class cache case '$name': the JVM's own [aot] lines are in the log"
+    stopsrv; sleep 2
+  done
+  echo "class cache: in use on a fresh start and with a plugin named for native access; off with MODCRON_CLASS_CACHE=false; a truncated file, an altered lib jar and a changed jar time are ignored in one plain line with a normal start"
+else echo "class cache: none in this image"; fi
+cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro "$T"/cc
 echo "SMOKE OK"

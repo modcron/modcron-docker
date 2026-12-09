@@ -195,18 +195,15 @@ fi
 NATIVE_ARG=--enable-native-access=ALL-UNNAMED
 if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then echo "modcron: native access allowed for: $(printf '%s' "$NA" | tr -d ' \t\r')"; fi
 
-# The class cache (class-cache.sh, bash): makes it on the first start of the container, or checks the one there. Run in the background and
-# waited for, so that a stop during the making (SIGTERM reaches us as PID 1) ends it.
+# The class cache: the JDK's cache of the server's classes, made when the image was built (add-class-cache.sh), used when this JVM accepts it with
+# these options (it does not depend on the machine: the build check proves it is accepted by older CPUs). Otherwise the server starts without it
+# and the log says so in one plain line. MODCRON_CLASS_CACHE=false switches it off.
 JAR=$APP/app/modcron-server.jar; CACHE_ARG=; QUIET_ARG=-Xlog:aot=off,cds=off
-[ "${MODCRON_CLASS_CACHE_VERBOSE:-false}" = true ] && QUIET_ARG=
-CCOUT=$(mktemp /tmp/modcron-cc.XXXXXX)
-HEAP="$HEAP" NATIVE_ARG="$NATIVE_ARG" BUNDLED_ARG="${BUNDLED_ARG:-}" APP="$APP" JAR="$JAR" bash "$APP/class-cache.sh" > "$CCOUT" &
-CCPID=$!
-trap 'kill -TERM $CCPID 2>/dev/null; wait $CCPID 2>/dev/null; rm -f "$CCOUT"; exit 143' TERM INT
-wait $CCPID || true
-trap - TERM INT
-CACHE_FILE=$(cat "$CCOUT" 2>/dev/null || true); rm -f "$CCOUT"
-[ -n "$CACHE_FILE" ] && CACHE_ARG=-XX:AOTCache=$CACHE_FILE
+if [ "${MODCRON_CLASS_CACHE:-true}" != false ] && [ -f "$APP/app/app.aot" ]; then
+  if java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
+    CACHE_ARG=-XX:AOTCache=$APP/app/app.aot; echo "modcron: class cache: in use"
+  else echo "modcron: class cache: not used (it doesn't match this image or these settings)"; fi
+fi
 
 # ${X:+...} keeps an empty value from becoming an empty argument.
 exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$JAR" \

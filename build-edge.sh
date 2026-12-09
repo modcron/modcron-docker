@@ -77,7 +77,6 @@ SJAR=$(ls "$SRC"/modcron-server/target/modcron-server-*.jar | grep -v -E "origin
 mkdir -p "$WORK/unpack" && cp "$SJAR" "$WORK/unpack/modcron-server.jar"   # the thin jar keeps the name of the jar it comes from
 java -Djarmode=tools -jar "$WORK/unpack/modcron-server.jar" extract --destination "$CTX/app" > /dev/null || { echo "cannot unpack the server jar" >&2; exit 1; }
 [ -f "$CTX/app/modcron-server.jar" ] || { echo "the unpacked server has no modcron-server.jar" >&2; exit 1; }
-mkdir -p "$CTX/cache"
 cp -r "$B/modcron-ui/dist" "$CTX/ui"
 for jar in "$DATA"/plugins/*.jar; do
   id=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Id: //p')
@@ -90,7 +89,7 @@ done
 ( cat "$HERE/known-plugin-sha256.txt"; for j in "$CTX"/plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) \
   | sort -u > "$CTX/plugins/known-image-plugins.sha256"
 [ "$CHANNEL" != edge ] || cp "$CTX/plugins/known-image-plugins.sha256" "$HERE/known-plugin-sha256.txt"
-cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$HERE/class-cache.sh" "$CTX/"
+cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$CTX/"
 # Known issues: one source file (known-issues.txt); the image gets it as KNOWN-ISSUES.txt, with markdown bold removed.
 { echo "Known issues in this Modcron pre-release (${TAGBASE:-edge-$CORE_SHORT})"; echo; grep -v '^#' "$KNOWN_ISSUES_FILE" | grep -v '^$' | sed 's/\*\*//g; s/^/- /';
   [ "$CHANNEL" != bleeding ] || echo "- This is a bleeding build from the development branch: it may be broken."; } > "$CTX/KNOWN-ISSUES.txt"
@@ -142,6 +141,12 @@ TB=${TAGBASE:-edge-$CORE_SHORT}
 $S manifest rm "$IMAGE:$TB" 2>/dev/null || true
 $S manifest create "$IMAGE:$TB"
 for a in ${ARCHS:-amd64 arm64}; do $S manifest add "$IMAGE:$TB" "containers-storage:$IMAGE:$TB-$a"; done
+
+# The JDK class cache inside each image (CLASS_CACHE=1; see add-class-cache.sh: also its CPU build check). It rebuilds the manifest list.
+if [ "${CLASS_CACHE:-0}" = 1 ]; then
+  say "class cache for ${ARCHS:-amd64 arm64}"
+  IMAGE="$IMAGE" ARCHS="${ARCHS:-amd64 arm64}" "$HERE/add-class-cache.sh" "$TB" || { echo "the class cache step failed" >&2; exit 1; }
+fi
 
 cat > "$WORK/build-info.txt" <<EOF
 core $CORE_FULL
