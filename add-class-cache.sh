@@ -34,6 +34,11 @@ for a in ${ARCHS:-amd64 arm64}; do
   # Build check: the cache must be accepted by CPUs older than the one it was made on (so a JDK that ties another part of the cache to the CPU fails
 # this build, not a user's start). arm64: qemu's oldest and middle Raspberry Pi cores and the Pi 5's (Cortex-A53, A72, A76). x86: no CPU model to emulate here, so
 # the JVM's CPU features are masked down to plain SSE2 without AES/SHA (a stand-in for the oldest x86-64 we could meet), and AVX limited.
+  # The cache is made under the default collector (G1) and must serve the other ones too (the entrypoint picks Serial below a 256 MB heap):
+  for gc in -XX:+UseSerialGC -XX:+UseG1GC; do
+    sudo chroot "$m" $Q $JAVA -Xmx128m $gc $NA -XX:AOTCache=/opt/modcron/app/app.aot -XX:AOTMode=on -Xlog:disable -cp $JAR -version >/dev/null 2>&1 \
+      || die "the $a cache is refused under the collector $gc"; echo "  accepted under the collector $gc"
+  done
   if [ "$a" = arm64 ]; then
     for cpu in cortex-a53 cortex-a72 cortex-a76; do
       sudo env QEMU_CPU=$cpu chroot "$m" $Q $JAVA -Xmx128m $NA -XX:AOTCache=/opt/modcron/app/app.aot -XX:AOTMode=on -Xlog:disable -cp $JAR -version >/dev/null 2>&1 \
