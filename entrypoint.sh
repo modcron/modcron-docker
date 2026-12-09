@@ -115,10 +115,16 @@ choose_gc() {
     *) GC_WHY="MODCRON_GC='$2' is not serial or g1."; return 1 ;;
   esac
 }
+# user_gc: a collector the user chose with their own Java options (JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS): prints the flag, or returns 1
+user_gc() { for a in ${JAVA_TOOL_OPTIONS:-} ${JDK_JAVA_OPTIONS:-}; do case "$a" in -XX:+Use*GC) echo "$a"; return 0 ;; esac; done; return 1; }
 # end gc
-choose_gc "$HEAP" "${MODCRON_GC:-}" || die "$GC_WHY"
-echo "modcron: collector: $GC ($GC_WHY)"
-if [ "$GC" = serial ]; then GC_FLAG=-XX:+UseSerialGC; GC_ARGS=-XX:+UseSerialGC; else GC_FLAG=-XX:+UseG1GC; GC_ARGS="-XX:+UseG1GC -XX:G1PeriodicGCInterval=300000"; fi
+if UGC=$(user_gc); then   # the JVM refuses two collectors: the user's own choice wins, and the log says so
+  echo "modcron: collector: $UGC (from your Java options; the entrypoint chooses none)"; GC_FLAG=; GC_ARGS=
+else
+  choose_gc "$HEAP" "${MODCRON_GC:-}" || die "$GC_WHY"
+  echo "modcron: collector: $GC ($GC_WHY)"
+  if [ "$GC" = serial ]; then GC_FLAG=-XX:+UseSerialGC; GC_ARGS=-XX:+UseSerialGC; else GC_FLAG=-XX:+UseG1GC; GC_ARGS="-XX:+UseG1GC -XX:G1PeriodicGCInterval=300000"; fi
+fi
 
 # ---- bundled plugins (PROVISIONAL: to be replaced by a second, read-only plugins folder) --------
 # Copies each bundled jar into /data/plugins unless a jar of the same plugin is there already. The plugin id is the

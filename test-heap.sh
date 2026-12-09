@@ -37,4 +37,12 @@ gcheck "heap 1g"              -Xmx1g   ""       g1
 gcheck "heap 128m, MODCRON_GC=g1"      -Xmx128m g1      g1
 gcheck "heap 1g, MODCRON_GC=serial"    -Xmx1g   serial  serial
 gcheck "MODCRON_GC=shenandoah" -Xmx512m shenandoah REFUSE
+ucheck() {  # <name> <JAVA_TOOL_OPTIONS> <JDK_JAVA_OPTIONS> <expected output or NONE>
+  got=$( . "$tmp/gc.sh"; JAVA_TOOL_OPTIONS=$2 JDK_JAVA_OPTIONS=$3; if x=$(user_gc); then echo "$x"; else echo NONE; fi )
+  if [ "$got" = "$4" ]; then echo "ok   $1 -> $got"; else echo "FAIL $1: wanted $4, got $got"; fail=1; fi
+}
+ucheck "no Java options"                 ""                          ""                      NONE
+ucheck "an unrelated option"             "-Xss512k"                  ""                      NONE
+ucheck "ParallelGC in JAVA_TOOL_OPTIONS" "-XX:+UseParallelGC -Xss1m" ""                      -XX:+UseParallelGC
+ucheck "ZGC in JDK_JAVA_OPTIONS"         ""                          "-Dx=1 -XX:+UseZGC"     -XX:+UseZGC
 exit $fail
