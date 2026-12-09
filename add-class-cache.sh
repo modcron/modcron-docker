@@ -15,9 +15,11 @@ for a in ${ARCHS:-amd64 arm64}; do
   echo "== $a $(date -u +%T)"
   c=$($S from --platform linux/$a "$IMAGE:$TB-$a" | tail -1); m=$($S mount "$c") || die "cannot mount"
   sudo mkdir -p "$m/tmp/cc" && sudo chmod 777 "$m/tmp/cc"
-  if [ "$a" = arm64 ]; then sudo cp /usr/bin/qemu-aarch64-static "$m/usr/bin/"; Q=/usr/bin/qemu-aarch64-static; else Q=; fi
+  # the machine-code part of the cache is left out at record and at create time (see above); arm64 is trained under the plainest core qemu knows (Cortex-A53)
+  NOCODE="-XX:+UnlockDiagnosticVMOptions -XX:-AOTAdapterCaching -XX:-AOTStubCaching"
+  if [ "$a" = arm64 ]; then sudo cp /usr/bin/qemu-aarch64-static "$m/usr/bin/"; Q=/usr/bin/qemu-aarch64-static; E="env QEMU_CPU=cortex-a53"; else Q=; E=; fi
   port=$((30000 + RANDOM % 20000))
-  ( sudo chroot "$m" $Q $JAVA -Xmx128m $NA -XX:AOTMode=record -XX:AOTConfiguration=/tmp/cc/app.aotconf -Xlog:disable -jar $JAR \
+  ( sudo $E chroot "$m" $Q $JAVA -Xmx128m $NA $NOCODE -XX:AOTMode=record -XX:AOTConfiguration=/tmp/cc/app.aotconf -Xlog:disable -jar $JAR \
       --modcron.data-dir=/tmp/cc/d --modcron.ui-dir=/opt/modcron/ui --modcron.plugins.bundled-dir=/opt/modcron/plugins \
       --modcron.bundle=/opt/modcron/examples/examples.modcron-namespace.json --server.port=$port --modcron.flow-listener-port=$((port+1)) > /tmp/add-cc-$a.log 2>&1 & )
   up=0; for i in $(seq 1 600); do grep -q 'Started ModcronServerApplication' /tmp/add-cc-$a.log 2>/dev/null && { up=1; break; }; sleep 1; done
@@ -27,7 +29,7 @@ for a in ${ARCHS:-amd64 arm64}; do
   [ -n "$pid" ] || die "cannot find the record run of $a"
   sudo kill -TERM "$pid"; for i in $(seq 1 300); do [ -d /proc/$pid ] || break; sleep 1; done
   sudo test -s "$m/tmp/cc/app.aotconf" || die "no AOT configuration written for $a"
-  sudo chroot "$m" $Q $JAVA -Xmx128m $NA -XX:+UnlockDiagnosticVMOptions -XX:-AOTAdapterCaching -XX:-AOTStubCaching -XX:AOTMode=create -XX:AOTConfiguration=/tmp/cc/app.aotconf -XX:AOTCache=/opt/modcron/app/app.aot -cp $JAR 2>&1 | tail -1
+  sudo $E chroot "$m" $Q $JAVA -Xmx128m $NA $NOCODE -XX:AOTMode=create -XX:AOTConfiguration=/tmp/cc/app.aotconf -XX:AOTCache=/opt/modcron/app/app.aot -cp $JAR 2>&1 | tail -1
   sudo test -s "$m/opt/modcron/app/app.aot" || die "no cache created for $a"
   sudo chmod a+r "$m/opt/modcron/app/app.aot"; sudo rm -rf "$m/tmp/cc" "$m/tmp/hsperfdata_root" "$m/usr/bin/qemu-aarch64-static"
   sudo ls -la "$m/opt/modcron/app/app.aot" | awk '{print "cache", $5, "bytes"}'
