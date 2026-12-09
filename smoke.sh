@@ -95,6 +95,17 @@ P
   case "$res" in ok-*) ;; *) fail "GET /marketplace is neither 'nothing published yet, in words' nor a fetched catalogue ($res; $(head -c 160 "$T/marketplace.json"))" ;; esac
   echo "marketplace: $res"
   echo "marketplace answers 200 (${res%% *}), no catalogue alarm, no ERROR line"
+  # an edge image: no bundled plugin may have an update offered by the catalogue it was built with (its bundled jar must BE that release)
+  if [ "$CHAN" = edge ] && case "$res" in ok-published*) true ;; *) false ;; esac; then
+    UPD=$(python3 - "$T/marketplace.json" <<'P2'
+import sys,json
+d=json.load(open(sys.argv[1]))
+print(", ".join("%s %s (update %s offered)" % (p.get("id"), (p.get("installed") or {}).get("version"), p.get("updateAvailable") if not isinstance(p.get("updateAvailable"), bool) else "to a newer version") for p in d.get("plugins", []) if (p.get("installed") or {}).get("origin") == "bundled" and p.get("updateAvailable")))
+P2
+)
+    [ -z "$UPD" ] || fail "an edge image bundles a plugin the catalogue offers an update for: $UPD"
+    echo "bundled plugins: no update offered by the catalogue"
+  fi
 fi
 # 2. the example passes a message
 curl -s -o /dev/null -X POST -H "Authorization: Bearer $(key_of "$V1")" -H 'Content-Type: application/json' -d '{"payload":{"smoke":42}}' "$U/nodes/by-hand-manual/trigger"
