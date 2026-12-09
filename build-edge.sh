@@ -127,7 +127,9 @@ echo "context: $(du -sh "$CTX" | cut -f1)"; ls -la "$CTX" "$CTX/plugins" "$CTX/e
 
 say "build amd64 and arm64 (Docker format, so HEALTHCHECK is kept)"
 for a in ${ARCHS:-amd64 arm64}; do
-  $S bud --format docker --isolation chroot --network host --platform linux/$a \
+  # the class cache needs the server to run during the build: only where the build host can (amd64); arm64 ships the plain jar
+  AOT_STAGE=aot-off; [ "$a" = amd64 ] && [ "${AOT:-1}" = 1 ] && AOT_STAGE=aot-on
+  $S bud --format docker --isolation chroot --network host --platform linux/$a --build-arg AOT_STAGE=$AOT_STAGE \
     --build-arg VERSION="$VERSION" --build-arg REVISION="$CORE_FULL" \
     --build-arg UI_REVISION="$UI_REV" --build-arg NODE_API_REVISION="$NODE_API_REV" --build-arg PLUGIN_REVISIONS="$PLUGIN_REVS" \
     --build-arg LICENSE_ID="$LICENSE_ID" --build-arg DOCKER_REVISION="$DOCKER_REV" --build-arg CHANNEL="$CHANNEL" \

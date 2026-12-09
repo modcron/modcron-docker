@@ -1,7 +1,31 @@
-# Modcron server image. COPY-only (no RUN), so the arm64 variant needs no emulation to build.
+# Modcron server image. The final stage is COPY-only. On amd64 a first stage unpacks the server jar and makes the JDK's class cache with
+# one start of the server (the training start); on arm64 that stage is skipped (it cannot run here), so arm64 ships the plain jar, no cache.
 # Built by build-edge.sh from artefacts made outside the image: no token, settings.xml or .git ever enters a layer.
 # The JDK image, not the JRE: a Native Function is compiled by the server (ToolProvider.getSystemJavaCompiler), which a JRE does not have.
+# AOT_STAGE=aot-on (amd64) or aot-off (arm64): build-edge.sh sets it per architecture.
+ARG AOT_STAGE=aot-on
+
+# Stage aot-on: the cache must come from this exact JDK, jar and path, so it is made here: one start of the server, stopped cleanly.
+FROM docker.io/library/eclipse-temurin:27-jdk AS aot-on
+COPY modcron-server.jar /tmp/modcron-server.jar
+COPY ui/ /opt/modcron/ui/
+COPY plugins/ /opt/modcron/plugins/
+COPY examples/ /opt/modcron/examples/
+RUN mkdir -p /out && java -Djarmode=tools -jar /tmp/modcron-server.jar extract --destination /out/app \
+ && ( java -Xmx256m -XX:AOTCacheOutput=/out/app/app.aot -jar /out/app/modcron-server.jar \
+      --modcron.data-dir=/tmp/train --modcron.ui-dir=/opt/modcron/ui --modcron.plugins.bundled-dir=/opt/modcron/plugins \
+      --modcron.bundle=/opt/modcron/examples/examples.modcron-namespace.json --server.port=18080 --modcron.flow-listener-port=18081 > /tmp/train.log 2>&1 & echo $! > /tmp/train.pid ) \
+ && for i in $(seq 1 180); do (exec 3<>/dev/tcp/127.0.0.1/18080 && printf 'GET /api/v1/health HTTP/1.0\r\n\r\n' >&3 && read -r l <&3 && case "$l" in *' 200'*) exit 0;; esac; exit 1) 2>/dev/null && break; sleep 1; done \
+ && kill -TERM $(cat /tmp/train.pid) && for i in $(seq 1 120); do kill -0 $(cat /tmp/train.pid) 2>/dev/null || break; sleep 1; done \
+ && test -s /out/app/app.aot && chmod -R a+rX /out/app
+
+# Stage aot-off: the plain jar, as before.
+FROM scratch AS aot-off
+COPY modcron-server.jar /out/modcron-server.jar
+
+# The final image
 FROM docker.io/library/eclipse-temurin:27-jdk
+ARG AOT_STAGE
 
 ARG VERSION=unknown
 ARG REVISION=unknown
@@ -32,7 +56,8 @@ LABEL org.opencontainers.image.title="Modcron" \
       com.modcron.node-api.revision="${NODE_API_REVISION}" \
       com.modcron.plugins.revisions="${PLUGIN_REVISIONS}"
 
-COPY modcron-server.jar /opt/modcron/modcron-server.jar
+# amd64: /opt/modcron/app/ (thin jar, lib/, app.aot); arm64: /opt/modcron/modcron-server.jar
+COPY --from=${AOT_STAGE} /out/ /opt/modcron/
 COPY ui/ /opt/modcron/ui/
 COPY plugins/ /opt/modcron/plugins/
 COPY entrypoint.sh /opt/modcron/entrypoint.sh

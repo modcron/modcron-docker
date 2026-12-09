@@ -192,9 +192,18 @@ fi
 NATIVE_ARG=
 if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then NATIVE_ARG=--enable-native-access=ALL-UNNAMED; echo "modcron: native access allowed for: $(printf '%s' "$NA" | tr -d ' \t\r')"; fi
 
+# The class cache (amd64 images): the JDK's cache of the server's classes, made when the image was built. It is used only if this
+# JVM accepts it with these options; otherwise the server starts without it and the log says so in one plain line.
+JAR=$APP/modcron-server.jar; CACHE_ARG=; QUIET_ARG=
+if [ -f "$APP/app/modcron-server.jar" ]; then
+  JAR=$APP/app/modcron-server.jar; QUIET_ARG=-Xlog:aot=off,cds=off
+  if [ -f "$APP/app/app.aot" ] && java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
+    CACHE_ARG=-XX:AOTCache=$APP/app/app.aot; echo "modcron: class cache: in use"
+  else echo "modcron: class cache: not used (it doesn't match this image)"; fi
+fi
+
 # ${X:+...} keeps an empty value from becoming an empty argument.
-# The script engine unpacks a resource at start; it needs a writable cache, and /data is for data: /tmp (user 10001 can write there).
-exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$APP/modcron-server.jar" \
+exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$JAR" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \
