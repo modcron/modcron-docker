@@ -226,6 +226,12 @@ gc_case "heap 128m" serial --env MODCRON_HEAP=128m
 gc_case "heap 256m" g1 --env MODCRON_HEAP=256m
 gc_case "128m with MODCRON_GC=g1" g1 --env MODCRON_HEAP=128m --env MODCRON_GC=g1
 gc_case "512m with MODCRON_GC=serial" serial --env MODCRON_HEAP=512m --env MODCRON_GC=serial
+# a collector the user chose in their own Java options wins; the entrypoint adds none (the JVM refuses two)
+VC=$T/gc; sudo rm -rf "$VC"; mkdir -p "$VC"; chmod 777 "$VC"
+startctr "$IMG" "$VC" "$T/gc.log" --env MODCRON_HEAP=128m --env JDK_JAVA_OPTIONS=-XX:+UseParallelGC; waitup || fail "a collector given in JDK_JAVA_OPTIONS: the server did not start"
+grep -a -q '^modcron: collector: -XX:+UseParallelGC (from your Java options' "$T/gc.log" || fail "a collector given in JDK_JAVA_OPTIONS: the log line is missing (got: $(grep -a '^modcron: collector' "$T/gc.log"))"
+case "$(jcmd)" in *UseSerialGC*|*UseG1GC*) fail "the entrypoint added a collector beside the user's own" ;; esac
+stopsrv; sleep 2
 cb=$($S from "$IMG" | tail -1); CTRS+=("$cb"); out=$(timeout 60 $S run --isolation chroot --network host --env MODCRON_GC=shenandoah --volume "$T/gc:/data" "$cb" -- /opt/modcron/entrypoint.sh 2>&1)
 printf '%s\n' "$out" | grep -q "MODCRON_GC='shenandoah' is not serial or g1" || fail "a wrong MODCRON_GC was not refused in words"
 echo "collector: Serial under a 256 MB heap, G1 from 256 MB, MODCRON_GC overrides both ways, a wrong value is refused; the class cache is in use under both"
