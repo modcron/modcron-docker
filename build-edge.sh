@@ -74,7 +74,9 @@ say "stage the build context"
 rm -rf "$CTX"; mkdir -p "$CTX/plugins" "$CTX/data" "$CTX/examples"
 SJAR=$(ls "$SRC"/modcron-server/target/modcron-server-*.jar | grep -v -E "original|sources|javadoc|tests" | head -1)
 # unpacked here (the unpacking does not depend on the architecture): the thin jar and lib/, which the class cache needs at a fixed path
-java -Djarmode=tools -jar "$SJAR" extract --destination "$CTX/app" > /dev/null || { echo "cannot unpack the server jar" >&2; exit 1; }
+mkdir -p "$WORK/unpack" && cp "$SJAR" "$WORK/unpack/modcron-server.jar"   # the thin jar keeps the name of the jar it comes from
+java -Djarmode=tools -jar "$WORK/unpack/modcron-server.jar" extract --destination "$CTX/app" > /dev/null || { echo "cannot unpack the server jar" >&2; exit 1; }
+[ -f "$CTX/app/modcron-server.jar" ] || { echo "the unpacked server has no modcron-server.jar" >&2; exit 1; }
 mkdir -p "$CTX/cache"
 cp -r "$B/modcron-ui/dist" "$CTX/ui"
 for jar in "$DATA"/plugins/*.jar; do
