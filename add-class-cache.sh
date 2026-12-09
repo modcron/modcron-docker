@@ -25,7 +25,7 @@ for a in ${ARCHS:-amd64 arm64}; do
   up=0; for i in $(seq 1 600); do grep -q 'Started ModcronServerApplication' /tmp/add-cc-$a.log 2>/dev/null && { up=1; break; }; sleep 1; done
   [ $up = 1 ] || { tail -5 /tmp/add-cc-$a.log; die "the record run of $a did not start"; }
   sleep 3
-  pid=; for q in $(ls /proc | grep -E '^[0-9]+$'); do tr '\0' ' ' < /proc/$q/cmdline 2>/dev/null | grep -q -- "AOTMode=record.*--server.port=$port" && ! tr '\0' ' ' < /proc/$q/cmdline | grep -q -- 'chroot\|sudo' && pid=$q; done
+  pid=; for q in $(ls /proc | grep -E '^[0-9]+$'); do tr '\0' ' ' < /proc/$q/cmdline 2>/dev/null | grep -q -- "AOTMode=record.*--server.port=$port" && ! tr '\0' ' ' < /proc/$q/cmdline 2>/dev/null | grep -q -- 'chroot\|sudo' && pid=$q; done 2>/dev/null
   [ -n "$pid" ] || die "cannot find the record run of $a"
   sudo kill -TERM "$pid"; for i in $(seq 1 300); do [ -d /proc/$pid ] || break; sleep 1; done
   sudo test -s "$m/tmp/cc/app.aotconf" || die "no AOT configuration written for $a"

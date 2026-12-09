@@ -143,7 +143,7 @@ $S manifest create "$IMAGE:$TB"
 for a in ${ARCHS:-amd64 arm64}; do $S manifest add "$IMAGE:$TB" "containers-storage:$IMAGE:$TB-$a"; done
 
 # The JDK class cache inside each image (CLASS_CACHE=1; see add-class-cache.sh: also its CPU build check). It rebuilds the manifest list.
-if [ "${CLASS_CACHE:-0}" = 1 ]; then
+if [ "${CLASS_CACHE:-1}" = 1 ]; then
   say "class cache for ${ARCHS:-amd64 arm64}"
   IMAGE="$IMAGE" ARCHS="${ARCHS:-amd64 arm64}" "$HERE/add-class-cache.sh" "$TB" || { echo "the class cache step failed" >&2; exit 1; }
 fi
