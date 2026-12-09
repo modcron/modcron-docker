@@ -72,7 +72,10 @@ VERSION=${VERSION_LABEL:-$VERSION}   # e.g. VERSION_LABEL=0.3.0-rc1: the version
 
 say "stage the build context"
 rm -rf "$CTX"; mkdir -p "$CTX/plugins" "$CTX/data" "$CTX/examples"
-cp "$SRC"/modcron-server/target/modcron-server-*.jar "$CTX/modcron-server.jar"
+SJAR=$(ls "$SRC"/modcron-server/target/modcron-server-*.jar | grep -v -E "original|sources|javadoc|tests" | head -1)
+# unpacked here (the unpacking does not depend on the architecture): the thin jar and lib/, which the class cache needs at a fixed path
+java -Djarmode=tools -jar "$SJAR" extract --destination "$CTX/app" > /dev/null || { echo "cannot unpack the server jar" >&2; exit 1; }
+mkdir -p "$CTX/cache"
 cp -r "$B/modcron-ui/dist" "$CTX/ui"
 for jar in "$DATA"/plugins/*.jar; do
   id=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Id: //p')
@@ -85,7 +88,7 @@ done
 ( cat "$HERE/known-plugin-sha256.txt"; for j in "$CTX"/plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) \
   | sort -u > "$CTX/plugins/known-image-plugins.sha256"
 [ "$CHANNEL" != edge ] || cp "$CTX/plugins/known-image-plugins.sha256" "$HERE/known-plugin-sha256.txt"
-cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$CTX/"
+cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$HERE/class-cache.sh" "$CTX/"
 # Known issues: one source file (known-issues.txt); the image gets it as KNOWN-ISSUES.txt, with markdown bold removed.
 { echo "Known issues in this Modcron pre-release (${TAGBASE:-edge-$CORE_SHORT})"; echo; grep -v '^#' "$KNOWN_ISSUES_FILE" | grep -v '^$' | sed 's/\*\*//g; s/^/- /';
   [ "$CHANNEL" != bleeding ] || echo "- This is a bleeding build from the development branch: it may be broken."; } > "$CTX/KNOWN-ISSUES.txt"
@@ -120,16 +123,14 @@ bad=$(find "$CTX" \( -name .git -o -name 'settings.xml' -o -name '*.key' -o -nam
 [ -z "$bad" ] || { echo "private files in context: $bad" >&2; exit 1; }
 # token-shaped strings in any file, jars and the UI included
 if grep -rIl -E 'gh[opsu]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}' "$CTX" 2>/dev/null; then echo "token-shaped string found" >&2; exit 1; fi
-for j in "$CTX"/modcron-server.jar "$CTX"/plugins/*.jar; do
+for j in "$CTX"/app/modcron-server.jar "$CTX"/app/lib/*.jar "$CTX"/plugins/*.jar; do
   if unzip -p "$j" 2>/dev/null | grep -a -q -E 'gh[opsu]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}'; then echo "token-shaped string in $j" >&2; exit 1; fi
 done
 echo "context: $(du -sh "$CTX" | cut -f1)"; ls -la "$CTX" "$CTX/plugins" "$CTX/examples"
 
 say "build amd64 and arm64 (Docker format, so HEALTHCHECK is kept)"
 for a in ${ARCHS:-amd64 arm64}; do
-  # the class cache needs the server to run during the build: only where the build host can (amd64); arm64 ships the plain jar
-  AOT_STAGE=aot-off; [ "$a" = amd64 ] && [ "${AOT:-1}" = 1 ] && AOT_STAGE=aot-on
-  $S bud --format docker --isolation chroot --network host --platform linux/$a --build-arg AOT_STAGE=$AOT_STAGE \
+  $S bud --format docker --isolation chroot --network host --platform linux/$a \
     --build-arg VERSION="$VERSION" --build-arg REVISION="$CORE_FULL" \
     --build-arg UI_REVISION="$UI_REV" --build-arg NODE_API_REVISION="$NODE_API_REV" --build-arg PLUGIN_REVISIONS="$PLUGIN_REVS" \
     --build-arg LICENSE_ID="$LICENSE_ID" --build-arg DOCKER_REVISION="$DOCKER_REV" --build-arg CHANNEL="$CHANNEL" \
