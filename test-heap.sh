@@ -23,4 +23,18 @@ check "MODCRON_HEAP=1g"      536870912 - 1g    -Xmx1g
 check "MODCRON_HEAP=64m"     536870912 - 64m   REFUSE
 check "MODCRON_HEAP=127m"    536870912 - 127m  REFUSE
 check "MODCRON_HEAP=lots"    536870912 - lots  REFUSE
+# the collector rule
+sed -n '/^# begin gc/,/^# end gc/p' "$here/entrypoint.sh" > "$tmp/gc.sh"
+gcheck() {  # <name> <-Xmx flag> <MODCRON_GC|""> <expected: "serial", "g1" or REFUSE>
+  got=$( . "$tmp/gc.sh"; if choose_gc "$2" "$3"; then echo "$GC"; else echo REFUSE; fi )
+  if [ "$got" = "$4" ]; then echo "ok   $1 -> $got"; else echo "FAIL $1: wanted $4, got $got"; fail=1; fi
+}
+gcheck "heap 128m"            -Xmx128m ""       serial
+gcheck "heap 255m"            -Xmx255m ""       serial
+gcheck "heap 256m"            -Xmx256m ""       g1
+gcheck "heap 512m"            -Xmx512m ""       g1
+gcheck "heap 1g"              -Xmx1g   ""       g1
+gcheck "heap 128m, MODCRON_GC=g1"      -Xmx128m g1      g1
+gcheck "heap 1g, MODCRON_GC=serial"    -Xmx1g   serial  serial
+gcheck "MODCRON_GC=shenandoah" -Xmx512m shenandoah REFUSE
 exit $fail

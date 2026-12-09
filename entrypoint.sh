@@ -101,6 +101,25 @@ echo "modcron: heap $HEAP ($WHY)"
 # Where the heap comes from, for the server to show (the server reads MODCRON_HEAP_SOURCE).
 export MODCRON_HEAP_SOURCE="$WHY"
 
+# The garbage collector, by the heap: Serial below 256 MB (less memory and CPU, no exits at the large-message climb in the measurements of
+# 9 Dec; pauses a little longer), G1 from 256 MB up. MODCRON_GC=serial|g1 decides it.
+# begin gc (test-heap.sh extracts this block)
+# choose_gc <the -Xmx flag> <MODCRON_GC value or empty>: sets GC (serial or g1) and GC_WHY, or returns 1 with the reason in GC_WHY.
+choose_gc() {
+  v=${1#-Xmx}; num=${v%?}
+  case "$v" in *[gG]) mb=$((num * 1024)) ;; *) mb=$num ;; esac
+  case "$2" in
+    serial) GC=serial; GC_WHY="MODCRON_GC=serial" ;;
+    g1) GC=g1; GC_WHY="MODCRON_GC=g1" ;;
+    '') if [ "$mb" -lt 256 ]; then GC=serial; GC_WHY="heap $mb MB; set MODCRON_GC=g1 to change"; else GC=g1; GC_WHY="heap $mb MB; set MODCRON_GC=serial to change"; fi ;;
+    *) GC_WHY="MODCRON_GC='$2' is not serial or g1."; return 1 ;;
+  esac
+}
+# end gc
+choose_gc "$HEAP" "${MODCRON_GC:-}" || die "$GC_WHY"
+echo "modcron: collector: $GC ($GC_WHY)"
+if [ "$GC" = serial ]; then GC_FLAG=-XX:+UseSerialGC; GC_ARGS=-XX:+UseSerialGC; else GC_FLAG=-XX:+UseG1GC; GC_ARGS="-XX:+UseG1GC -XX:G1PeriodicGCInterval=300000"; fi
+
 # ---- bundled plugins (PROVISIONAL: to be replaced by a second, read-only plugins folder) --------
 # Copies each bundled jar into /data/plugins unless a jar of the same plugin is there already. The plugin id is the
 # jar's file name without ".jar" and without a version suffix (GitHub installs are <id>.jar).
@@ -158,7 +177,7 @@ for a in "$@"; do
 done
 
 # -XX:TrimNativeHeapInterval=5000: the JVM hands freed C-allocator memory back to the system every 5 s (from fill measurements
-# with the heap filled to its limits). -XX:G1PeriodicGCInterval=300000: an idle server collects its heap garbage every 5 minutes, so its
+# with the heap filled to its limits). (G1 only, heaps from 256 MB) -XX:G1PeriodicGCInterval=300000: an idle server collects its heap garbage every 5 minutes, so its
 # heap in use stops climbing (from an idle-server measurement; it does not fire under load). The only JVM options
 # besides the heap and exit-on-out-of-memory.
 # Extra certificate authorities: a folder "certificates" in the data volume is trusted besides Java's own (the server reads its
@@ -200,13 +219,13 @@ if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then echo "modcron: native ac
 # and the log says so in one plain line. MODCRON_CLASS_CACHE=false switches it off.
 JAR=$APP/app/modcron-server.jar; CACHE_ARG=; QUIET_ARG=-Xlog:aot=off,cds=off
 if [ "${MODCRON_CLASS_CACHE:-true}" != false ] && [ -f "$APP/app/app.aot" ]; then
-  if java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
+  if java "$HEAP" $GC_FLAG ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
     CACHE_ARG=-XX:AOTCache=$APP/app/app.aot; echo "modcron: class cache: in use"
   else echo "modcron: class cache: not used (it doesn't match this image or these settings)"; fi
 fi
 
 # ${X:+...} keeps an empty value from becoming an empty argument.
-exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$JAR" \
+exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 $GC_ARGS -jar "$JAR" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \

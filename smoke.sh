@@ -204,5 +204,30 @@ if [ "$HASCACHE" = yes ]; then
   done
   echo "class cache: in use on a fresh start and with a plugin named for native access; off with MODCRON_CLASS_CACHE=false; a truncated file, an altered lib jar and a changed jar time are ignored in one plain line with a normal start"
 else echo "class cache: none in this image"; fi
+# 8. the collector: Serial below a 256 MB heap, G1 from 256 MB, MODCRON_GC overrides, a wrong value is refused; the class cache is in use under both
+jcmd() { local p; for p in $(pgrep -x java); do tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- "--server.port=$PORT" && { tr '\0' ' ' < /proc/$p/cmdline; return; }; done; }
+gc_case() {  # <name> <expected collector> <extra env as --env args...>
+  local name=$1 want=$2; shift 2
+  VC=$T/gc; sudo rm -rf "$VC"; mkdir -p "$VC"; chmod 777 "$VC"
+  startctr "$IMG" "$VC" "$T/gc.log" "$@"; waitup || fail "collector case '$name': the server did not start"
+  grep -a -q "^modcron: collector: $want (" "$T/gc.log" || fail "collector case '$name': expected 'collector: $want' (got: $(grep -a '^modcron: collector' "$T/gc.log"))"
+  local jc; jc=$(jcmd)
+  if [ "$want" = serial ]; then
+    case "$jc" in *UseSerialGC*) ;; *) fail "collector case '$name': the JVM has no -XX:+UseSerialGC" ;; esac
+    case "$jc" in *G1PeriodicGCInterval*) fail "collector case '$name': a G1-only flag under Serial" ;; esac
+  else
+    case "$jc" in *UseG1GC*G1PeriodicGCInterval*) ;; *) fail "collector case '$name': the JVM has not G1 with its periodic collection" ;; esac
+    case "$jc" in *UseSerialGC*) fail "collector case '$name': Serial under G1" ;; esac
+  fi
+  [ "$HASCACHE" != yes ] || grep -a -q '^modcron: class cache: in use' "$T/gc.log" || fail "collector case '$name': the class cache is not in use under $want"
+  stopsrv; sleep 2
+}
+gc_case "heap 128m" serial --env MODCRON_HEAP=128m
+gc_case "heap 256m" g1 --env MODCRON_HEAP=256m
+gc_case "128m with MODCRON_GC=g1" g1 --env MODCRON_HEAP=128m --env MODCRON_GC=g1
+gc_case "512m with MODCRON_GC=serial" serial --env MODCRON_HEAP=512m --env MODCRON_GC=serial
+cb=$($S from "$IMG" | tail -1); CTRS+=("$cb"); out=$(timeout 60 $S run --isolation chroot --network host --env MODCRON_GC=shenandoah --volume "$T/gc:/data" "$cb" -- /opt/modcron/entrypoint.sh 2>&1)
+printf '%s\n' "$out" | grep -q "MODCRON_GC='shenandoah' is not serial or g1" || fail "a wrong MODCRON_GC was not refused in words"
+echo "collector: Serial under a 256 MB heap, G1 from 256 MB, MODCRON_GC overrides both ways, a wrong value is refused; the class cache is in use under both"
 cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro "$T"/cc
 echo "SMOKE OK"
