@@ -189,8 +189,11 @@ if [ -z "${MODCRON_PLUGINS_NATIVE_ACCESS+x}" ]; then
     NA=$(awk -F= '/^[ \t]*[#!]/ {next} { k=$1; gsub(/[ \t]/,"",k); if (k=="modcron.plugins.native-access") { v=substr($0, index($0,"=")+1); gsub(/\r/,"",v); r=v } } END { print r }' "$DATA/modcron.properties")
   fi
 fi
-NATIVE_ARG=
-if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then NATIVE_ARG=--enable-native-access=ALL-UNNAMED; echo "modcron: native access allowed for: $(printf '%s' "$NA" | tr -d ' \t\r')"; fi
+# Java always starts with its native-access switch on (the class cache is made with it, so it must be on in every run, and it silences the JDK's
+# warning about the server's own libraries). It grants nothing the server does not check: whether a plugin may use native code is
+# the setting above, which the server enforces itself (an unlisted plugin's nodes do not start).
+NATIVE_ARG=--enable-native-access=ALL-UNNAMED
+if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then echo "modcron: native access allowed for: $(printf '%s' "$NA" | tr -d ' \t\r')"; fi
 
 # The class cache (amd64 images): the JDK's cache of the server's classes, made when the image was built. It is used only if this
 # JVM accepts it with these options; otherwise the server starts without it and the log says so in one plain line.

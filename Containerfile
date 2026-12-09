@@ -12,7 +12,7 @@ COPY ui/ /opt/modcron/ui/
 COPY plugins/ /opt/modcron/plugins/
 COPY examples/ /opt/modcron/examples/
 RUN mkdir -p /out && java -Djarmode=tools -jar /tmp/modcron-server.jar extract --destination /out/app \
- && ( java -Xmx256m -XX:AOTCacheOutput=/out/app/app.aot -jar /out/app/modcron-server.jar \
+ && ( java -Xmx256m --enable-native-access=ALL-UNNAMED -XX:AOTCacheOutput=/out/app/app.aot -jar /out/app/modcron-server.jar \
       --modcron.data-dir=/tmp/train --modcron.ui-dir=/opt/modcron/ui --modcron.plugins.bundled-dir=/opt/modcron/plugins \
       --modcron.bundle=/opt/modcron/examples/examples.modcron-namespace.json --server.port=18080 --modcron.flow-listener-port=18081 > /tmp/train.log 2>&1 & echo $! > /tmp/train.pid ) \
  && for i in $(seq 1 180); do (exec 3<>/dev/tcp/127.0.0.1/18080 && printf 'GET /api/v1/health HTTP/1.0\r\n\r\n' >&3 && read -r l <&3 && case "$l" in *' 200'*) exit 0;; esac; exit 1) 2>/dev/null && break; sleep 1; done \
