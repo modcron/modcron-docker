@@ -11,6 +11,14 @@ S="sudo buildah --storage-driver vfs"
 T=${SMOKE_DIR:-$HOME/build/smoke}; PORT=${SMOKE_PORT:-18750}; FLOW=$((PORT+1))
 U=http://127.0.0.1:$PORT/api/v1
 sudo rm -rf "$T"; mkdir -p "$T"
+# Nothing a test starts calls out: a dead proxy catches any call to the network, and the plugin catalogue is read from a copy handed in as a file (the real
+# catalogue's files, fetched here by this script, not by the server under test; the server's built-in key checks them). No copy: the catalogue checks are skipped.
+TESTENV=(--env HTTPS_PROXY=http://127.0.0.1:9 --env NO_PROXY=localhost,127.0.0.1)
+CATD=${SMOKE_CATALOGUE:-$HOME/build/catreal}; mkdir -p "$CATD"
+for f in catalogue.json catalogue.json.sig; do curl -sfL -m 60 -o "$CATD/$f.new" "https://github.com/modcron/marketplace/releases/download/catalogue/$f" 2>/dev/null && mv -f "$CATD/$f.new" "$CATD/$f"; done
+if [ -s "$CATD/catalogue.json" ] && [ -s "$CATD/catalogue.json.sig" ]; then
+  HAVECAT=1; TESTENV+=(--env MODCRON_PLUGINS_CATALOGUE_URL=file:///catalogue/ --volume "$CATD:/catalogue:ro")
+else HAVECAT=0; echo "catalogue copy: none (the catalogue checks are skipped)"; fi
 fail() { echo "SMOKE FAILED: $*"; cleanup; exit 1; }
 CTRS=()
 cleanup() { stopsrv; for c in "${CTRS[@]:-}"; do [ -n "$c" ] && $S rm "$c" >/dev/null 2>&1; done; return 0; }
@@ -22,7 +30,7 @@ startctr() {  # <image> <volume dir> <log> [extra env...]
   local c; c=$($S from "$image" | tail -1); CTRS+=("$c")
   # MUTATE='<shell>' changes the files of the class-cache test cases (run inside /opt/modcron/app of this container)
   if [ -n "${MUTATE:-}" ]; then local m; m=$($S mount "$c"); sudo bash -c "cd $m/opt/modcron/app && $MUTATE" >/dev/null 2>&1; fi
-  ( timeout 1500 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "$@" --volume "$vol:/data" "$c" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
+  ( timeout 1500 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "${TESTENV[@]}" "$@" --volume "$vol:/data" "$c" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
 }
 key_of() { sudo cat "$1/first-access-key.txt" | tr -d '\n'; }
 api() { curl -s -H "Authorization: Bearer $(key_of "$1")" "$U/$2"; }
@@ -64,7 +72,8 @@ bad=[a for a in d if any(w in json.dumps(a) for w in ("plugin-not-loaded","plugi
 print(len(bad), json.dumps(bad)[:200] if bad else "")' 2>/dev/null)
 [ "${al%% *}" = 0 ] || fail "a plugin or catalogue alarm at start: $al"
 mk=$(curl -s -o "$T/marketplace.json" -w '%{http_code}' -H "Authorization: Bearer $(key_of "$V1")" "$U/marketplace")
-if [ "$mk" = 404 ]; then echo "marketplace: not in this build (404), skipped"
+if [ "$HAVECAT" != 1 ]; then echo "marketplace: no catalogue copy, skipped"
+elif [ "$mk" = 404 ]; then echo "marketplace: not in this build (404), skipped"
 else
   # Either nothing is published yet (200, no plugins, the error in words) or the catalogue was fetched (a time of fetching, no
   # error, a list of plugins). The fetch runs just after the start, so wait a little for the one or the other.
@@ -196,7 +205,7 @@ fi
 cc=$($S from "$IMG" | tail -1); mm=$($S mount "$cc"); HASCACHE=no; sudo test -f "$mm/opt/modcron/app/app.aot" && HASCACHE=yes; $S umount "$cc" >/dev/null 2>&1; $S rm "$cc" >/dev/null 2>&1
 runc() {  # <container> <log> [extra buildah run args]
   local cc=$1 log=$2; shift 2
-  ( timeout 900 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "$@" --volume "$VC:/data" "$cc" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
+  ( timeout 900 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "${TESTENV[@]}" "$@" --volume "$VC:/data" "$cc" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
 }
 line() { grep -a "^modcron: class cache" "$1" | sed 's/^modcron: class cache: //' | tr '\n' '|'; }
 if [ "$HASCACHE" = yes ]; then
