@@ -40,7 +40,8 @@ if [ -f "$FILE" ]; then
 else
   # Making needs about 1.1 GB of memory at its peak (the JDK writes the cache from a second JVM while the first is still there). A container
   # with a smaller memory limit is not asked to: it starts normally and says why. No limit found: go ahead.
-  LIM=; for f in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes; do [ -r "$f" ] && { LIM=$(cat "$f" 2>/dev/null); break; }; done
+  LIM=; for f in ${MODCRON_CLASS_CACHE_LIMIT_FILE:-} /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes; do   # (the first one is for the smoke test)
+  [ -n "$f" ] || continue; [ -r "$f" ] && { LIM=$(cat "$f" 2>/dev/null); break; }; done
   case "$LIM" in ''|*[!0-9]*) LIM= ;; esac
   if [ -n "$LIM" ] && [ "$LIM" -lt 1099511627776 ] && [ "$LIM" -lt $(( ${MODCRON_CLASS_CACHE_MIN_MB:-1536} * 1048576 )) ]; then
     say "not made (this container has too little memory to make it)"; exit 0
