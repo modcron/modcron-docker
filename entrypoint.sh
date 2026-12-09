@@ -199,7 +199,7 @@ if [ -f "$APP/app/modcron-server.jar" ]; then
   JAR=$APP/app/modcron-server.jar; QUIET_ARG=-Xlog:aot=off,cds=off
   if [ -f "$APP/app/app.aot" ] && java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
     CACHE_ARG=-XX:AOTCache=$APP/app/app.aot; echo "modcron: class cache: in use"
-  else echo "modcron: class cache: not used (it doesn't match this image)"; fi
+  else echo "modcron: class cache: not used (it doesn't match this image or these settings)"; fi
 fi
 
 # ${X:+...} keeps an empty value from becoming an empty argument.

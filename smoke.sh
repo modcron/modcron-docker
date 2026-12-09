@@ -20,6 +20,8 @@ waitup() { for _ in $(seq 1 100); do [ "$(curl -s -o /dev/null -w '%{http_code}'
 startctr() {  # <image> <volume dir> <log> [extra env...]
   local image=$1 vol=$2 log=$3; shift 3
   local c; c=$($S from "$image" | tail -1); CTRS+=("$c")
+  # MUTATE='<shell>' changes the files of the class-cache test cases (run inside /opt/modcron/app of this container)
+  if [ -n "${MUTATE:-}" ]; then local m; m=$($S mount "$c"); sudo bash -c "cd $m/opt/modcron/app && $MUTATE" >/dev/null 2>&1; fi
   ( timeout 1500 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "$@" --volume "$vol:/data" "$c" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
 }
 key_of() { sudo cat "$1/first-access-key.txt" | tr -d '\n'; }
@@ -27,9 +29,11 @@ api() { curl -s -H "Authorization: Bearer $(key_of "$1")" "$U/$2"; }
 
 # 1. a fresh volume
 V1=$T/fresh; mkdir -p "$V1"; chmod 777 "$V1"
+T0=$(date +%s.%N)
 startctr "$IMG" "$V1" "$T/fresh.log"
 waitup || fail "the image did not answer health on a fresh volume (log: $(grep -m1 -E 'modcron: .*(not|refus)|ERROR' "$T/fresh.log" | cut -c1-150))"
 grep -q '^modcron: heap -Xmx' "$T/fresh.log" || fail "no heap line at start"
+echo "start-up: health 200 after $(python3 -c "import time;print(round(time.time()-$T0,1))") s from the run command (this machine's load counts: compare runs, not machines); $(grep -a -m1 '^modcron: class cache' "$T/fresh.log" || echo 'no class cache in this image')"
 [ "$(grep -c 'truffleattach' "$T/fresh.log")" = 0 ] || fail "the script engine's start-up warning (Truffle, 'truffleattach') is in the log: its cache folder is not writable"
 echo "start: $(grep -m1 '^modcron: heap' "$T/fresh.log" | cut -c1-120)"
 grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
@@ -172,5 +176,26 @@ out=$(timeout 60 $S run --isolation chroot --network host --volume "$RO:/data:ro
 printf '%s\n' "$out" | grep -q 'is not writable by user' || fail "an unwritable /data was not refused in words"
 echo "unwritable /data: refused in words"
 fi
-cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro
+# 7. the class cache (amd64 images carry one; arm64 images none): it is used when valid, and every mismatch still starts the server, says one plain line,
+#    and leaves no [aot]/[cds] line of the JVM in the log
+cc=$($S from "$IMG" | tail -1); mm=$($S mount "$cc"); HASCACHE=no; sudo test -f "$mm/opt/modcron/app/app.aot" && HASCACHE=yes; $S umount "$cc" >/dev/null 2>&1; $S rm "$cc" >/dev/null 2>&1
+if [ "$HASCACHE" = yes ]; then
+  grep -q '^modcron: class cache: in use' "$T/fresh.log" || fail "the class cache of this image is not in use on a fresh start"
+  CASES=(
+    "deleted|rm -f app.aot"
+    "truncated|truncate -s 50000000 app.aot"
+    "lib jar altered|j=\$(ls lib/*.jar | head -1); cp \$j /tmp/x.jar; printf x >> /tmp/x.jar; cat /tmp/x.jar > \$j"
+    "server jar touched|touch -d 2030-01-01 modcron-server.jar"
+    "lib jar touched|touch -d 2030-01-01 \$(ls lib/*.jar | head -1)"
+  )
+  for cs in "${CASES[@]}"; do
+    name=${cs%%|*}; snip=${cs#*|}; VC=$T/cc; sudo rm -rf "$VC"; mkdir -p "$VC"; chmod 777 "$VC"
+    MUTATE="$snip" startctr "$IMG" "$VC" "$T/cc.log"; waitup || fail "class cache case '$name': the server did not start"
+    grep -q "^modcron: class cache: not used" "$T/cc.log" || fail "class cache case '$name': no plain 'not used' line (got: $(grep -a -m1 'class cache' "$T/cc.log"))"
+    ! grep -a -q -i '\[aot\]\|\[cds\]' "$T/cc.log" || fail "class cache case '$name': the JVM's own [aot] lines are in the log"
+    stopsrv
+  done
+  echo "class cache: in use on a fresh start; five mismatch cases (deleted, truncated, a lib jar altered, the server jar's time, a lib jar's time) all start the server with one plain line and no [aot] lines"
+else echo "class cache: none in this image (arm64 or AOT off)"; fi
+cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro "$T"/cc
 echo "SMOKE OK"
