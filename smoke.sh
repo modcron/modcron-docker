@@ -33,6 +33,7 @@ T0=$(date +%s.%N)
 startctr "$IMG" "$V1" "$T/fresh.log"
 waitup || fail "the image did not answer health on a fresh volume (log: $(grep -m1 -E 'modcron: .*(not|refus)|ERROR' "$T/fresh.log" | cut -c1-150))"
 grep -q '^modcron: heap -Xmx' "$T/fresh.log" || fail "no heap line at start"
+! grep -a -q '^modcron: class cache' "$T/fresh.log" || fail "the class cache is on by default (it must be off unless MODCRON_CLASS_CACHE=true)"
 echo "start-up: health 200 after $(python3 -c "import time;print(round(time.time()-$T0,1))") s from the run command (this machine's load counts: compare runs, not machines); $(grep -a '^modcron: class cache' "$T/fresh.log" | sed 's/^modcron: class cache: //' | tr '\n' '|')"
 [ "$(grep -c 'truffleattach' "$T/fresh.log")" = 0 ] || fail "the script engine's start-up warning (Truffle, 'truffleattach') is in the log: its cache folder is not writable"
 echo "start: $(grep -m1 '^modcron: heap' "$T/fresh.log" | cut -c1-120)"
@@ -180,7 +181,7 @@ fi
 #    layer, used by every later start of that container; a killed making and every mismatch still start the server
 runc() {  # <container> <log> [extra buildah run args]: a start in an existing container (its layer, and so its cache, is kept)
   local cc=$1 log=$2; shift 2
-  ( timeout 900 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "$@" --volume "$VC:/data" "$cc" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
+  ( timeout 900 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT --env MODCRON_CLASS_CACHE=true "$@" --volume "$VC:/data" "$cc" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
 }
 timed_up() { local t0=$(date +%s.%N); waitup || return 1; python3 -c "import time;print(round(time.time()-$t0,1))"; }
 line() { grep -a -m1 "^modcron: class cache" "$1" | sed 's/^modcron: class cache: //'; }

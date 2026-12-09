@@ -5,7 +5,7 @@
 # the server of its own BEFORE the real server starts (never two servers at once), and kept in the container's own writable layer
 # (/opt/modcron/cache; else /tmp): it survives a restart and a reboot, goes away with the container (an image update is a new container),
 # and never lands in /data. A killed making leaves nothing usable and the next start tries again; a cache that does not fit this JVM
-# and these options is ignored, in one plain line. MODCRON_CLASS_CACHE=false switches it off.
+# and these options is ignored, in one plain line. Off unless MODCRON_CLASS_CACHE=true.
 say() { echo "modcron: class cache: $*" >&2; }
 cache_ok() { java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:AOTCache="$1" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; }
 make_cache() {   # make_cache <cache file>: one run of the server on a loopback port of its own, stopped by us, then an atomic rename
@@ -29,7 +29,7 @@ make_cache() {   # make_cache <cache file>: one run of the server on a loopback 
   if [ $up = 1 ] && [ -s "$tmp" ] && cache_ok "$tmp"; then mv -f "$tmp" "$out"; return 0; fi
   rm -f "$tmp"; return 1
 }
-[ "${MODCRON_CLASS_CACHE:-true}" = false ] && exit 0
+[ "${MODCRON_CLASS_CACHE:-false}" = true ] || exit 0   # off by default: a host without a memory limit is not a host with memory to spare
 DIR=
 for d in "$APP/cache" /tmp/modcron-class-cache; do mkdir -p "$d" 2>/dev/null && [ -w "$d" ] && { DIR=$d; break; }; done
 [ -n "$DIR" ] || exit 0
