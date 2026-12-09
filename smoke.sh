@@ -195,7 +195,14 @@ if [ "$HASCACHE" = yes ]; then
     ! grep -a -q -i '\[aot\]\|\[cds\]' "$T/cc.log" || fail "class cache case '$name': the JVM's own [aot] lines are in the log"
     stopsrv
   done
-  echo "class cache: in use on a fresh start; five mismatch cases (deleted, truncated, a lib jar altered, the server jar's time, a lib jar's time) all start the server with one plain line and no [aot] lines"
+  # the setting that names a plugin for native access must not cost the cache (Java always starts with its switch on)
+  VC=$T/cc; sudo rm -rf "$VC"; mkdir -p "$VC"; chmod 777 "$VC"
+  startctr "$IMG" "$VC" "$T/cc.log" --env MODCRON_PLUGINS_NATIVE_ACCESS=ssh; waitup || fail "class cache: the server did not start with a plugin named for native access"
+  grep -q '^modcron: class cache: in use' "$T/cc.log" || fail "class cache: not in use when the native-access setting names a plugin (got: $(grep -a -m1 'class cache' "$T/cc.log"))"
+  grep -q '^modcron: native access allowed for: ssh' "$T/cc.log" || fail "the native-access line is missing when the setting names a plugin"
+  stopsrv
+  ! grep -a -q 'restricted method' "$T/fresh.log" || fail "the JDK's restricted-method warning is in the start log (Java should start with its native-access switch on)"
+  echo "class cache: in use on a fresh start; in use too when the native-access setting names a plugin; five mismatch cases (deleted, truncated, a lib jar altered, the server jar's time, a lib jar's time) all start the server with one plain line and no [aot] lines"
 else echo "class cache: none in this image (arm64 or AOT off)"; fi
 cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro "$T"/cc
 echo "SMOKE OK"
