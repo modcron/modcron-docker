@@ -3,6 +3,8 @@
 #   ./add-class-cache.sh <local tag base, as built by build-edge.sh, e.g. test-aotimg-f31b476>
 # For each of amd64 and arm64: mount the image, run the server once in record mode (stopped by us, which writes a configuration), run a separate JVM
 # to create the cache from it, write it to /opt/modcron/app/app.aot, commit the container back to the same local tag, and rebuild the manifest list.
+# The create step turns off the cache of generated machine code (adapters, stubs): that part records the CPU features of the machine that made it and the
+# JVM refuses the whole cache on a CPU without them (a Pi 5 refused one made under qemu's emulated CPU: 9 Dec). The class data is portable.
 # arm64 cannot run natively here: qemu-user is called explicitly in the chroot (no binfmt needed). The record run needs about 600 MB and the create
 # step about 500 MB, one after the other, on THIS host only; the cache is only read when the image runs. Pushes nothing.
 set -uo pipefail
@@ -25,7 +27,7 @@ for a in ${ARCHS:-amd64 arm64}; do
   [ -n "$pid" ] || die "cannot find the record run of $a"
   sudo kill -TERM "$pid"; for i in $(seq 1 300); do [ -d /proc/$pid ] || break; sleep 1; done
   sudo test -s "$m/tmp/cc/app.aotconf" || die "no AOT configuration written for $a"
-  sudo chroot "$m" $Q $JAVA -Xmx128m $NA -XX:AOTMode=create -XX:AOTConfiguration=/tmp/cc/app.aotconf -XX:AOTCache=/opt/modcron/app/app.aot -cp $JAR 2>&1 | tail -1
+  sudo chroot "$m" $Q $JAVA -Xmx128m $NA -XX:+UnlockDiagnosticVMOptions -XX:-AOTAdapterCaching -XX:-AOTStubCaching -XX:AOTMode=create -XX:AOTConfiguration=/tmp/cc/app.aotconf -XX:AOTCache=/opt/modcron/app/app.aot -cp $JAR 2>&1 | tail -1
   sudo test -s "$m/opt/modcron/app/app.aot" || die "no cache created for $a"
   sudo chmod a+r "$m/opt/modcron/app/app.aot"; sudo rm -rf "$m/tmp/cc" "$m/tmp/hsperfdata_root" "$m/usr/bin/qemu-aarch64-static"
   sudo ls -la "$m/opt/modcron/app/app.aot" | awk '{print "cache", $5, "bytes"}'
