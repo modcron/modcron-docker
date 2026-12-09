@@ -12,10 +12,11 @@ COPY ui/ /opt/modcron/ui/
 COPY plugins/ /opt/modcron/plugins/
 COPY examples/ /opt/modcron/examples/
 RUN mkdir -p /out && java -Djarmode=tools -jar /tmp/modcron-server.jar extract --destination /out/app \
- && ( java -Xmx256m --enable-native-access=ALL-UNNAMED -XX:AOTCacheOutput=/out/app/app.aot -jar /out/app/modcron-server.jar \
+ && P=$((30000 + $$ % 20000)) && ( java -Xmx256m --enable-native-access=ALL-UNNAMED -XX:AOTCacheOutput=/out/app/app.aot -jar /out/app/modcron-server.jar \
       --modcron.data-dir=/tmp/train --modcron.ui-dir=/opt/modcron/ui --modcron.plugins.bundled-dir=/opt/modcron/plugins \
-      --modcron.bundle=/opt/modcron/examples/examples.modcron-namespace.json --server.port=18080 --modcron.flow-listener-port=18081 > /tmp/train.log 2>&1 & echo $! > /tmp/train.pid ) \
- && for i in $(seq 1 180); do (exec 3<>/dev/tcp/127.0.0.1/18080 && printf 'GET /api/v1/health HTTP/1.0\r\n\r\n' >&3 && read -r l <&3 && case "$l" in *' 200'*) exit 0;; esac; exit 1) 2>/dev/null && break; sleep 1; done \
+      --modcron.bundle=/opt/modcron/examples/examples.modcron-namespace.json --server.port=$P --modcron.flow-listener-port=$((P+1)) > /tmp/train.log 2>&1 & echo $! > /tmp/train.pid ) \
+ && { up=0; for i in $(seq 1 180); do kill -0 $(cat /tmp/train.pid) 2>/dev/null || break; (exec 3<>/dev/tcp/127.0.0.1/$P && printf 'GET /api/v1/health HTTP/1.0\r\n\r\n' >&3 && read -r l <&3 && case "$l" in *' 200'*) exit 0;; esac; exit 1) 2>/dev/null && { up=1; break; }; sleep 1; done; \
+      [ $up = 1 ] || { echo "the training start did not come up:"; tail -30 /tmp/train.log; exit 1; }; } \
  && kill -TERM $(cat /tmp/train.pid) && for i in $(seq 1 120); do kill -0 $(cat /tmp/train.pid) 2>/dev/null || break; sleep 1; done \
  && test -s /out/app/app.aot && chmod -R a+rX /out/app
 
