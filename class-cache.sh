@@ -29,6 +29,17 @@ make_cache() {   # make_cache <cache file>: one run of the server on a loopback 
   if [ $up = 1 ] && [ -s "$tmp" ] && cache_ok "$tmp"; then mv -f "$tmp" "$out"; return 0; fi
   rm -f "$tmp"; return 1
 }
+# A cache made when the image was built (/opt/modcron/app/app.aot): used whenever the JVM accepts it; never made here.
+IMG_FILE=$APP/app/app.aot
+if [ -f "$IMG_FILE" ]; then
+  if cache_ok "$IMG_FILE"; then say "in use"; echo "$IMG_FILE"
+  else
+    say "not used (it doesn't match this image or these settings)"
+    # MODCRON_CLASS_CACHE_VERBOSE=true: say what the JVM said (for a report; the entrypoint passes the JVM's own [aot] lines on in that case)
+    [ "${MODCRON_CLASS_CACHE_VERBOSE:-false}" = true ] && java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:AOTCache="$IMG_FILE" -XX:AOTMode=on -Xlog:aot*=info,cds*=info:stderr -cp "$JAR" -version 2>&1 >/dev/null | sed 's/^/modcron: class cache (JVM): /' >&2
+  fi
+  exit 0
+fi
 [ "${MODCRON_CLASS_CACHE:-false}" = true ] || exit 0   # off by default: a host without a memory limit is not a host with memory to spare
 DIR=
 for d in "$APP/cache" /tmp/modcron-class-cache; do mkdir -p "$d" 2>/dev/null && [ -w "$d" ] && { DIR=$d; break; }; done

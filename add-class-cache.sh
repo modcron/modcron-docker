@@ -1,0 +1,37 @@
+#!/bin/bash
+# Puts the JDK's class cache INSIDE each architecture's image (so a start can use it at any memory limit):
+#   ./add-class-cache.sh <local tag base, as built by build-edge.sh, e.g. test-aotimg-f31b476>
+# For each of amd64 and arm64: mount the image, run the server once in record mode (stopped by us, which writes a configuration), run a separate JVM
+# to create the cache from it, write it to /opt/modcron/app/app.aot, commit the container back to the same local tag, and rebuild the manifest list.
+# arm64 cannot run natively here: qemu-user is called explicitly in the chroot (no binfmt needed). The record run needs about 600 MB and the create
+# step about 500 MB, one after the other, on THIS host only; the cache is only read when the image runs. Pushes nothing.
+set -uo pipefail
+TB=${1:?local tag base}; S="sudo buildah --storage-driver vfs"; IMAGE=${IMAGE:-localhost/modcron}
+JAVA=/opt/java/openjdk/bin/java; JAR=/opt/modcron/app/modcron-server.jar; NA=--enable-native-access=ALL-UNNAMED
+die() { echo "add-class-cache: $*" >&2; exit 1; }
+for a in ${ARCHS:-amd64 arm64}; do
+  echo "== $a $(date -u +%T)"
+  c=$($S from --platform linux/$a "$IMAGE:$TB-$a" | tail -1); m=$($S mount "$c") || die "cannot mount"
+  sudo mkdir -p "$m/tmp/cc" && sudo chmod 777 "$m/tmp/cc"
+  if [ "$a" = arm64 ]; then sudo cp /usr/bin/qemu-aarch64-static "$m/usr/bin/"; Q=/usr/bin/qemu-aarch64-static; else Q=; fi
+  port=$((30000 + RANDOM % 20000))
+  ( sudo chroot "$m" $Q $JAVA -Xmx128m $NA -XX:AOTMode=record -XX:AOTConfiguration=/tmp/cc/app.aotconf -Xlog:disable -jar $JAR \
+      --modcron.data-dir=/tmp/cc/d --modcron.ui-dir=/opt/modcron/ui --modcron.plugins.bundled-dir=/opt/modcron/plugins \
+      --modcron.bundle=/opt/modcron/examples/examples.modcron-namespace.json --server.port=$port --modcron.flow-listener-port=$((port+1)) > /tmp/add-cc-$a.log 2>&1 & )
+  up=0; for i in $(seq 1 600); do grep -q 'Started ModcronServerApplication' /tmp/add-cc-$a.log 2>/dev/null && { up=1; break; }; sleep 1; done
+  [ $up = 1 ] || { tail -5 /tmp/add-cc-$a.log; die "the record run of $a did not start"; }
+  sleep 3
+  pid=; for q in $(ls /proc | grep -E '^[0-9]+$'); do tr '\0' ' ' < /proc/$q/cmdline 2>/dev/null | grep -q -- "AOTMode=record.*--server.port=$port" && ! tr '\0' ' ' < /proc/$q/cmdline | grep -q -- 'chroot\|sudo' && pid=$q; done
+  [ -n "$pid" ] || die "cannot find the record run of $a"
+  sudo kill -TERM "$pid"; for i in $(seq 1 300); do [ -d /proc/$pid ] || break; sleep 1; done
+  [ -s "$m/tmp/cc/app.aotconf" ] || die "no AOT configuration written for $a"
+  sudo chroot "$m" $Q $JAVA -Xmx128m $NA -XX:AOTMode=create -XX:AOTConfiguration=/tmp/cc/app.aotconf -XX:AOTCache=/opt/modcron/app/app.aot -cp $JAR 2>&1 | tail -1
+  [ -s "$m/opt/modcron/app/app.aot" ] || die "no cache created for $a"
+  sudo chmod a+r "$m/opt/modcron/app/app.aot"; sudo rm -rf "$m/tmp/cc" "$m/usr/bin/qemu-aarch64-static"
+  ls -la "$m/opt/modcron/app/app.aot" | awk '{print "cache", $5, "bytes"}'
+  $S umount "$c" >/dev/null 2>&1; $S commit --format docker "$c" "$IMAGE:$TB-$a" >/dev/null || die "commit failed for $a"; $S rm "$c" >/dev/null 2>&1
+done
+$S manifest rm "$IMAGE:$TB" 2>/dev/null || true
+$S manifest create "$IMAGE:$TB" >/dev/null
+for a in ${ARCHS:-amd64 arm64}; do $S manifest add "$IMAGE:$TB" "containers-storage:$IMAGE:$TB-$a" >/dev/null; done
+echo "class cache added: $IMAGE:$TB ($(date -u +%T))"

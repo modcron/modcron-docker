@@ -198,6 +198,7 @@ if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then echo "modcron: native ac
 # The class cache (class-cache.sh, bash): makes it on the first start of the container, or checks the one there. Run in the background and
 # waited for, so that a stop during the making (SIGTERM reaches us as PID 1) ends it.
 JAR=$APP/app/modcron-server.jar; CACHE_ARG=; QUIET_ARG=-Xlog:aot=off,cds=off
+[ "${MODCRON_CLASS_CACHE_VERBOSE:-false}" = true ] && QUIET_ARG=
 CCOUT=$(mktemp /tmp/modcron-cc.XXXXXX)
 HEAP="$HEAP" NATIVE_ARG="$NATIVE_ARG" BUNDLED_ARG="${BUNDLED_ARG:-}" APP="$APP" JAR="$JAR" bash "$APP/class-cache.sh" > "$CCOUT" &
 CCPID=$!
