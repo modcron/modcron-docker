@@ -84,6 +84,28 @@ for jar in "$DATA"/plugins/*.jar; do
   [ ! -e "$CTX/plugins/$id.jar" ] || { echo "two plugin jars with the plugin id $id: the image must hold one jar per plugin" >&2; exit 1; }
   cp "$jar" "$CTX/plugins/$id.jar"          # file name = plugin id (the entrypoint's copy rule goes by name)
 done
+# Release jars: where a plugin has a tagged release whose code is the tree this build ships (only pom.xml may differ), the image bundles the
+# RELEASE jar (downloaded, its sha256 checked against bundled-releases.txt, its descriptor checked) instead of the snapshot build; otherwise it keeps
+# the snapshot and says so. bundled-releases.txt: "<repo> <tag> <asset file> <sha256>" per line, given by the plugin maintainer with each release.
+RELEASE_NOTE=""
+if [ -s "$HERE/bundled-releases.txt" ]; then
+  while read -r rrepo rtag rasset rsha; do
+    case "$rrepo" in ''|'#'*) continue ;; esac
+    rd="$B/$rrepo"; [ -d "$rd/.git" ] || continue
+    git -C "$rd" fetch -q --tags origin 2>/dev/null || true
+    git -C "$rd" rev-parse -q --verify "refs/tags/$rtag^{commit}" >/dev/null || continue
+    other=$(git -C "$rd" diff --name-only "$rtag" HEAD 2>/dev/null | grep -v '^pom.xml$' | head -3)
+    if [ -n "$other" ]; then echo "release $rrepo $rtag: not bundled, this build's code differs from the tag ($other): the image has the snapshot build"; continue; fi
+    rf="$WORK/release-$rtag-$rasset"
+    curl -sSL -m 300 -o "$rf" "https://github.com/modcron/$rrepo/releases/download/$rtag/$rasset" || { echo "release $rrepo $rtag: download failed: the image has the snapshot build" >&2; continue; }
+    [ "$(sha256sum "$rf" | cut -d' ' -f1)" = "$rsha" ] || { echo "release $rrepo $rtag: sha256 differs from bundled-releases.txt: NOT bundled (the image has the snapshot build)" >&2; continue; }
+    rid=$(unzip -p "$rf" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Id: //p'); rver=$(unzip -p "$rf" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Version: //p')
+    [ "$rver" = "${rtag#v}" ] && [ -f "$CTX/plugins/$rid.jar" ] || { echo "release $rrepo $rtag: descriptor ($rid $rver) does not fit: NOT bundled" >&2; continue; }
+    cp "$rf" "$CTX/plugins/$rid.jar"; RELEASE_NOTE="$RELEASE_NOTE $rrepo=$rtag"
+    echo "release $rrepo $rtag: the image bundles the RELEASE jar ($rasset, sha256 $rsha) in place of the snapshot build"
+  done < "$HERE/bundled-releases.txt"
+fi
+PLUGIN_REVS="$PLUGIN_REVS${RELEASE_NOTE:+ (release jars:$RELEASE_NOTE)}"
 # Every plugin jar an edge image has shipped (so the entrypoint can tell an image's copy from a user's): the list in
 # the repo plus this build's, written back to the repo for the next build.
 ( cat "$HERE/known-plugin-sha256.txt"; for j in "$CTX"/plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) \
