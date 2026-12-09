@@ -66,6 +66,6 @@ STOPSIGNAL SIGTERM
 # stopping. The base has no curl or wget, so bash's /dev/tcp. (Kept only in the Docker image format: build with
 # --format docker.)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
-  CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/v1/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r l <&3 && case \"$l\" in 'HTTP/1.'?' 200'*) exit 0;; esac; exit 1"]
+  CMD ["bash", "-c", "p=$(cat /tmp/modcron-port 2>/dev/null); exec 3<>/dev/tcp/127.0.0.1/${p:-8080} && printf 'GET /api/v1/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r l <&3 && case \"$l\" in 'HTTP/1.'?' 200'*) exit 0;; esac; exit 1"]
 
 ENTRYPOINT ["/opt/modcron/entrypoint.sh"]

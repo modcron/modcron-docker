@@ -35,6 +35,15 @@ grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
 counts=$(api "$V1" server | python3 -c 'import sys,json;c=json.load(sys.stdin)["counts"];print(c["namespaces"],c["flows"],c["nodes"])' 2>/dev/null)
 [ "$counts" = "2 3 7" ] || fail "the example flows are not there (namespaces flows nodes: '$counts')"
 echo "fresh volume: healthy, examples there (2 namespaces, 3 flows, 7 nodes)"
+# 1b. the image's own HEALTHCHECK follows the port the server was given (this run: --server.port=$PORT, not 8080)
+HC=$($S inspect "$IMG" | python3 -c 'import sys,json;d=json.load(sys.stdin);t=(d.get("Docker",{}).get("Config",{}).get("Healthcheck") or d.get("OCIv1",{}).get("config",{}).get("Healthcheck") or {}).get("Test") or [];print(t[-1] if len(t)>1 and t[0]=="CMD" else "")' 2>/dev/null)
+[ -n "$HC" ] || fail "the image has no HEALTHCHECK command to test"
+HCC=${CTRS[0]}
+$S run --isolation chroot --network host "$HCC" -- bash -c "$HC" >/dev/null 2>&1 || fail "the HEALTHCHECK fails against the server on port $PORT"
+[ "$($S run --isolation chroot "$HCC" -- cat /tmp/modcron-port 2>/dev/null | tr -d '\r\n')" = "$PORT" ] || fail "the entrypoint did not record port $PORT for the health check"
+$S run --isolation chroot --network host "$HCC" -- bash -c "echo 9 > /tmp/modcron-port; $HC" >/dev/null 2>&1 && fail "the HEALTHCHECK passed with a dead port (it does not read the recorded port)"
+$S run --isolation chroot "$HCC" -- bash -c "echo $PORT > /tmp/modcron-port" >/dev/null 2>&1
+echo "healthcheck: follows the server's port ($PORT), asks /api/v1/health, fails on a dead port"
 code=$(curl -s -o "$T/index.html" -w '%{http_code}' "http://127.0.0.1:$PORT/"); [ "$code" = 200 ] && grep -qi '<html' "$T/index.html" || fail "the UI index does not load (HTTP $code)"
 echo "UI index loads"
 # the plugin catalogue is private/missing for now: the server must start clean without it

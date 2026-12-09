@@ -170,6 +170,14 @@ if [ -z "${MODCRON_TLS_EXTRA_CERTIFICATES:-}" ] && [ -d "$DATA/certificates" ]; 
   if [ -z "$skip" ]; then export MODCRON_TLS_EXTRA_CERTIFICATES="$DATA/certificates"; echo "modcron: certificate authorities folder: $DATA/certificates"; fi
 fi
 
+# The port the Server API listens on, for the health check (same order as the server: a command-line
+# argument, then a Java system property, then the environment, then 8080).
+PORT=${SERVER_PORT:-8080}
+for a in ${JAVA_TOOL_OPTIONS:-} ${JDK_JAVA_OPTIONS:-}; do case "$a" in -Dserver.port=*) PORT=${a#-Dserver.port=};; esac; done
+for a in "$@"; do case "$a" in --server.port=*) PORT=${a#--server.port=};; esac; done
+case "$PORT" in ''|*[!0-9]*) PORT=8080;; esac
+echo "$PORT" > /tmp/modcron-port 2>/dev/null || true
+
 # ${X:+...} keeps an empty value from becoming an empty argument.
 exec java "$HEAP" -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 -XX:G1PeriodicGCInterval=300000 -jar "$APP/modcron-server.jar" \
   --modcron.data-dir="$DATA" \
