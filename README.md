@@ -70,6 +70,8 @@ Its address is `http://localhost:8090`; its first access key is in the volume (`
 | `/data/files` | The one **file area** the image gives flows (called `files`): File Read, File Write, File Watch and CSV reach files only in areas the operator names. Put files for flows here, or mount a folder there. |
 | `/data/certificates` | Optional: your own certificate authorities (`.pem`, `.crt` or `.cer` files). When the folder exists the server trusts them, besides Java's own, for the TLS calls it and its flows make; the start says how many it found. An empty folder changes nothing; a file in it that isn't a certificate stops the start in one line that names the file. |
 
+The container's health check asks the server's own health address on the port the server was given (`--server.port=...` after the image name, or `SERVER_PORT`), not only on 8080.
+
 The examples are added only to a server that has never deployed anything. If you delete the Examples namespace they
 don't come back by themselves; start with `-e MODCRON_EXAMPLES=false` to begin without them.
 
@@ -100,6 +102,14 @@ SMB are not supported).
   your platform sets for itself reaches the server too.
 - **`MODCRON_PLUGINS_DOWNLOADS=false`**: the server fetches the plugin catalogue from github.com at start; this turns
   that, and every plugin download, off (for a machine that must not call out).
+- **`MODCRON_PLUGINS_NATIVE_ACCESS`**: a comma-separated list of plugin ids that may use native code (a plugin that talks
+  to hardware, say). Empty or unset: none, and a plugin that needs it does not run its nodes. The same setting can be
+  written as `modcron.plugins.native-access` in `/data/modcron.properties`. When it names a plugin, the image starts the
+  server with Java's native-access switch on and says so in its log (`modcron: native access allowed for: ...`).
+- **Scripts folders**: give flows' script nodes a folder of your own scripts with a read-only mount and one setting, for
+  example `-v /srv/scripts:/scripts:ro` with `-e MODCRON_SCRIPTS_FOLDERS_TOOLS_PATH=/scripts` (a folder called `tools`).
+  A folder that Modcron could write to is refused unless `MODCRON_SCRIPTS_ALLOW_WRITABLE_FOLDERS=true`. Scripts run as
+  Modcron's own user (id 10001), with what that user can reach.
 - Anything after the image name is passed to the server, e.g. `... ghcr.io/modcron/modcron:edge --modcron.time-zone=Europe/London`.
 
 ## On a Raspberry Pi
@@ -153,49 +163,76 @@ it must be reached from outside.
 
 What is known to be wrong in this `edge` (each build lists its own):
 
-- Large files: CSV and File Read (lines, chunks) read one page of a file, and refuse a larger file in words instead of
-  cutting it. On the smallest server a page is about 4 MiB as the inboxes count it: roughly 3,700 short CSV rows with
-  one message per row (the Limit field says 10,000, the page binds first), 1,000 lines, or 16 MiB in chunks. Reading
-  large files as a stream is being built and is not in this build.
-- Removing a namespace and making a new one with the same id: the new namespace can read the removed one's secrets,
-  which stay kept under the id. Until this is fixed, delete a namespace's secrets before deleting it, or do not reuse
-  its id.
-- JS Function on a small server: two JS Function nodes that each build a very large value at the same moment (for
-  example reversing a 1 MB text) can run a 128 MB server out of memory, and it exits. 0.3.0-rc1 has the same limit. A
-  fix that stops such a script in words is being built; until then give a small server more memory if scripts handle
-  large payloads.
-- Not in this build yet: TCP In and UDP In, and listening on a port a node chooses itself. XML, YAML, Zip, Date/Time,
-  HTML Extract and Schedule's sun mode are new in this build. A flow's description has no length limit of its own yet.
-- HTML Extract: it needs a lot of working memory for a page (about 15 times the page's size). On the smallest server
-  (128 MB heap) one page of up to about 4 MiB works alone and two at once only up to about half a MiB each; larger
-  ones are refused in words, and the words can say "try again" for a page that will never fit there. A lighter version
-  is in the next build.
+- New in this build, and so the least proven parts of it: workers (several copies of one node), streams (File Read and
+  File Write as streams, Stream Buffer, the Stream node and its Collect mode, HTTP Request's answer and body as
+  streams, HTTP Stream In with a streamed answer), the reply connector on HTTP In, wildcard paths (/api/*), labels on
+  flows and namespaces, removing a namespace by deploy, TCP In and UDP In and choosing a port, Execute Script, the
+  Regex, File and Sign nodes, "Start disabled" (through the Server API; the tick box in the editor follows), plugins
+  that bring libraries of their own, and Native Function working in the image (it is now built on a full JDK). Tell us
+  what you see.
+- JS Function, a change you may notice: a script can no longer set a global or change a built-in. A name used without
+  `let`, `const` or `var` is now an error in words on that message, with a warning in Configure before you deploy;
+  keep values between messages in context.flow or context.node. In return a call costs about a tenth of what it did.
+  The first message after a start, or after a minute idle, takes up to about half a second longer.
+- JS Function and Native Function on a small server: scripts that handle large messages can still run a 128 MB server
+  out of memory, and it exits. Measured: two flows at once, each with one JS Function doubling a 1 MiB text for six
+  senders, end it in about one run in four; at 2 MiB almost every time; one such flow alone does not. A JS Function
+  set to several workers does it more readily. The 8 December build behaves the same. Give a small server more memory
+  if scripts handle messages of a megabyte or more, and keep Workers at 1 on such nodes. A fix that makes scripts wait
+  for memory instead is being tested.
+- Answering many large web requests at once on a small server: with answers of several MiB built by a script and a
+  dozen callers at once at a 128 MB heap, some callers get 504 or 503 in words while others are served. Nothing is
+  lost silently and the server stays up; a larger heap removes it.
+- A small server given more work than it can take: besides answering 503 at the door, it can refuse a message one step
+  later, after HTTP In has already answered "accepted"; that message leaves by the error output of the node that was
+  sending it, in words. Connect error outputs on flows where that matters. In the same state a node's own refusal of a
+  message carrying a large attachment can fail to reach its error output (the node's log has it). At a load the server
+  carries neither happens.
+- A request body made of very many small JSON values (tens of thousands of small objects) takes several times the
+  memory the server sets aside for it. On a 128 MB server keep such bodies under about 1 MiB, or raise the heap.
+- Streams: a stream that nothing moves on for 2 minutes is ended (Engine settings, "stream idle", per node). Stream in
+  Collect mode: its `ended` message does not yet say which rule closed the stream (the node's log does); on a server
+  too busy to start a stream within 10 seconds a collected stream can fail, in words. The Stream node runs with one
+  worker. HTTP Stream In waits 30 seconds for the first byte of an answer and HTTP Request 30 seconds for the
+  upstream's status: raise both for slow upstreams such as language models.
+- File Write: a stream holds the file it writes until it ends; a second stream, or a message write, to the same file
+  fails in words naming the writer. The hold is inside one server: two servers sharing a folder are not protected from
+  each other. Reading a file while it is being appended to gives what has been written so far.
+- The File node (rename, move, copy, delete) does not offer "replace" for move and copy in this build; an existing
+  target fails or gets a numbered name.
+- HTTP In on the reply connector, going back: 0.3.0-rc1 and the 8 December `edge` do not know stream connections,
+  reply connections or labels. Started on this build's data they run the flows without them, answer 202 on an HTTP In
+  that expected its answer by the connector, and drop those lines from a flow they save. Export before going back.
+- Plugins: Settings › Browse plugins lists the public catalogue. The Microsoft, Google and WhatsApp plugins that come
+  with this image are newer than the catalogue's 0.4.0 although they show a lower version text; "Update to 0.4.0"
+  would replace them with the older release, which works but loses a few small fixes. Leave them until 0.4.1 is
+  listed. Plugins built for a newer Node API than a server has are refused in words ("Update Modcron to use it"); this
+  build has Node API 0.7. A plugin that talks to hardware or native code (none is listed yet) runs its nodes only
+  after you allow it in `modcron.plugins.native-access` and restart.
+- Large files without streams: CSV and File Read (lines, chunks) read one page of a file, and refuse a larger file in
+  words instead of cutting it. For large files use File Read's stream output.
+- HTML Extract needs about 15 times a page's size in working memory; its default page limit is 2 MiB. On a bigger
+  server raise "Largest HTML".
+- Schedule: a cron expression that combines a "nearest weekday" day (such as 1W) with a list of weekdays is worked out
+  differently from some other cron tools. If you use that combination, check when it actually runs.
 - Files: flows reach files only in areas the operator names; the image gives one, `files`, at /data/files. With
-  MODCRON_FILES_ALLOW_ANY_PATH=true file nodes also take a whole path, anywhere but Modcron's own data. File Write to
-  a path taken from a message is your flow's choice; the draft warns when a webhook or other outside input can reach
-  such a node.
+  MODCRON_FILES_ALLOW_ANY_PATH=true file nodes also take a whole path, anywhere but Modcron's own data.
 - Certificates: "Don't check the server's certificate" is on HTTP Request, the MQTT broker service, WebSocket In (when
-  it connects out), TCP Out and TCP Request. It is not on the product plugins (Microsoft, Google, WhatsApp).
-- Proxy: the server's own calls and HTTP Request use modcron.proxy.* or HTTPS_PROXY, with sign-in. The product plugins
-  do not yet take the proxy's sign-in from those settings.
-- Plugins: the copies of the Microsoft, Google and WhatsApp plugins in the image are newer than the ones in the public
-  catalogue; nothing needs doing. Plugins built for this build's Node API (0.5) do not load on 0.3.0-rc1.
-- Clones: a clone's settings are its primary's. Exports made by this build can be imported by 0.3.0-rc1.
-- Going back to 0.3.0-rc1 on the same data works. Secrets that nodes and services made themselves (none of the built-
-  in nodes make any) are dropped by rc1 at its next change to secrets.
-- Going back to an image from before 6 December on the same data: the draft is shown as what is running (changes not
-  yet deployed are hidden), and editing the draft there discards them when you come forward again. Deploy, or export
-  the draft, before going back.
-- Very large configurations: a deploy or a start the server cannot hold is refused in words, and the server stays up.
-  One case left: on a server with Native Functions, after deploying a much smaller version than a very large earlier
-  one, tidying old versions can still read them whole (seen only above about 20,000 nodes at a 128 MB heap).
-- A small server accepts fewer WebSocket and TCP connections at once than a large one, because they are counted
-  against memory: about 40 inbound WebSockets at a 128 MB heap, about 280 in a 1 GB container.
+  it connects out), TCP Out and TCP Request. It is not on the Microsoft, Google and WhatsApp plugins.
+- Proxy: the server's own calls and HTTP Request use modcron.proxy.* or HTTPS_PROXY, with sign-in. The Microsoft,
+  Google and WhatsApp plugins and the LLM node do not yet take the proxy's sign-in from those settings.
+- Raspberry Pi: Raspberry Pi OS ignores Docker memory limits until memory cgroups are switched on (README, "On a
+  Raspberry Pi"); without that the server takes a 512 MB heap. Checked on a Pi 5 with 2 GB, on the previous build: 50
+  nodes for an hour at a 128 MB heap, about 265 MB in use.
+- A small server accepts fewer WebSocket and TCP connections and fewer streams at once than a large one, because they
+  are counted against memory: about 40 inbound WebSockets and about 27 streams at a 128 MB heap.
   modcron.connections.memory raises it.
+- Very large configurations: a deploy or a start the server cannot hold is refused in words, and the server stays up.
 - Settings › Server can change server settings, but most take effect only after a restart of the container; the tab
   says which.
-- Not checked: real ARM hardware (Raspberry Pi), runs longer than 24 hours, real Microsoft, Google or WhatsApp
-  accounts, a real company proxy, Docker itself and host networking (our checks use podman). Tell us what you see.
+- Not checked: runs longer than 24 hours; real Microsoft, Google, WhatsApp, Telegram or SOAR accounts; a real company
+  proxy; a TLS upstream behind HTTP Stream In; this exact image on ARM (a test build of nearly the same code started
+  and ran scripts on a Pi 5). Tell us what you see.
 
 ## Plugins included
 
@@ -230,18 +267,19 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## This build
 
-`edge-fdb8aa8`, built 8 December 2026 from:
+`edge-f31b476`, built 9 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `fdb8aa8ad09b68a1b7d9f826fb00af65325588c9` |
-| modcron-ui | `72c1170f20c60eba8d23ad04ee399f6b997d8d68` |
-| modcron-nodes | `a165b7846634972756f792637df50f92c447117b` |
-| modcron-nodes-microsoft | `c2e455e38af4139a068ba3f57ceb84a2889c9843` |
-| modcron-nodes-google | `10e0a92af6a546adc08b8b333a693d0ca62400f2` |
-| modcron-nodes-gowa | `90776834f82d9a74048e5a87f2022e752d933b7e` |
-| modcron-docker | `97612629b895d0e30003a7c8d63d3256c13c2468` |
+| modcron-core | `f31b476ab38e7711346ddd350ffd4dab1f169a79` |
+| modcron-node-api | `4a1193e52db7cc25cd1e0344bd1cacdb51cf90e3` (Node API 0.7.0) |
+| modcron-ui | `45f980f72ae374650fe7154963690b280c93e960` |
+| modcron-nodes | `e4b1654e726f75668db8d50dddcda42c7ee87fe9` |
+| modcron-nodes-microsoft | `2dad39c0039cb52b932831eeafc95232cd7140db` |
+| modcron-nodes-google | `2befd134345c98a59fd35d2e634fc0eb082db7f3` |
+| modcron-nodes-gowa | `b39be35726064a56c1c506ddc7431b884e86fcb1` |
+| modcron-docker | `b5550f7b77fa3d11d01e44b10740a621d5e5bb31` |
 
-Digest `sha256:01fd924a6374887fcb5a1da51776f6bdb16b4272ad64e7cfe75084278983c681` (manifest list, amd64 and arm64).
+Digest `sha256:db2607da9e7e1d6fe5f8cd4678267896979ccda49d383afb8d3600b1e1c6ca09` (manifest list, amd64 and arm64).
 The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
-Earlier: `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Earlier: `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
