@@ -94,7 +94,7 @@ if [ -s "$HERE/bundled-releases.txt" ]; then
     rd="$B/$rrepo"; [ -d "$rd/.git" ] || continue
     git -C "$rd" fetch -q --tags origin 2>/dev/null || true
     git -C "$rd" rev-parse -q --verify "refs/tags/$rtag^{commit}" >/dev/null || continue
-    other=$(git -C "$rd" diff --name-only "$rtag" HEAD 2>/dev/null | grep -v '^pom.xml$' | head -3)
+    other=$(git -C "$rd" diff --name-only "$rtag" HEAD 2>/dev/null | { grep -v '^pom.xml$' || true; } | head -3)
     if [ -n "$other" ]; then echo "release $rrepo $rtag: not bundled, this build's code differs from the tag ($other): the image has the snapshot build"; continue; fi
     rf="$WORK/release-$rtag-$rasset"
     curl -sSL -m 300 -o "$rf" "https://github.com/modcron/$rrepo/releases/download/$rtag/$rasset" || { echo "release $rrepo $rtag: download failed: the image has the snapshot build" >&2; continue; }
