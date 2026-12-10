@@ -1,6 +1,7 @@
 #!/bin/sh
 # Modcron container entrypoint. POSIX sh, no tools beyond the base image's.
-# Starts the server as PID 1 (exec), so that `docker stop` (SIGTERM) is a soft stop.
+# Runs the server as its child and forwards SIGTERM/SIGINT to it, so that `docker stop` is a soft stop; the server exits 75 to ask for a restart
+# (Settings: Restart), and then this script runs again from the top, reading the environment and /data/modcron.properties anew.
 set -eu
 
 DATA=/data
@@ -232,9 +233,27 @@ elif [ "${MODCRON_CLASS_CACHE:-true}" = false ]; then echo "modcron: class cache
 fi
 
 # ${X:+...} keeps an empty value from becoming an empty argument.
-exec java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 $GC_ARGS -jar "$JAR" \
+# SIGTERM/SIGINT go to the server; after one, an exit 75 is not a request to restart. The server runs as a child because of the restart.
+STOPPING=0; SPID=
+trap 'STOPPING=1; [ -z "$SPID" ] || kill -TERM "$SPID" 2>/dev/null' TERM INT
+[ "$STOPPING" = 0 ] || exit 143
+T0=$(date +%s)
+java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 $GC_ARGS -jar "$JAR" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \
   ${BUNDLED_ARG:+"$BUNDLED_ARG"} \
-  "$@"
+  "$@" &
+SPID=$!
+[ "$STOPPING" = 0 ] || kill -TERM "$SPID" 2>/dev/null || true
+RC=0
+while :; do
+  wait "$SPID" && RC=0 || RC=$?
+  kill -0 "$SPID" 2>/dev/null || break   # a signal ends `wait` early; the server is still there
+done
+if [ "$RC" = 75 ] && [ "$STOPPING" = 0 ]; then
+  if [ $(( $(date +%s) - T0 )) -lt 2 ]; then echo "modcron: the server asked for a restart within 2 seconds of starting: not looping (exit 75)" >&2; exit 75; fi
+  echo "modcron: the server asked for a restart (exit 75): starting it again"
+  exec "$0" "$@"
+fi
+exit "$RC"
