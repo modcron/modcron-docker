@@ -217,7 +217,7 @@ if [ "$HASCACHE" = yes ]; then
   [ "$(line "$T/cc1.log" | cut -d'|' -f1)" = "in use" ] && grep -a -q '^modcron: native access allowed for: ssh' "$T/cc1.log" || fail "class cache: not in use when the native-access setting names a plugin (got: $(line "$T/cc1.log"))"
   stopsrv; sleep 2
   runc "$CA" "$T/cc2.log" --env MODCRON_CLASS_CACHE=false; waitup || fail "class cache: no start with MODCRON_CLASS_CACHE=false"
-  [ -z "$(line "$T/cc2.log")" ] || fail "class cache: MODCRON_CLASS_CACHE=false still says something (got: $(line "$T/cc2.log"))"
+  [ "$(line "$T/cc2.log")" = "off (MODCRON_CLASS_CACHE=false)|" ] || fail "class cache: MODCRON_CLASS_CACHE=false does not say 'off (MODCRON_CLASS_CACHE=false)' (got: $(line "$T/cc2.log"))"
   stopsrv; sleep 2
   CM=$($S mount "$CA")
   for cs in "truncated|truncate -s 50000000 app/app.aot" "a lib jar altered|j=\$(ls app/lib/*.jar | head -1); cp \$j /tmp/x.jar; printf x >> /tmp/x.jar; cat /tmp/x.jar > \$j" "the server jar's time|touch -d 2030-01-01 app/modcron-server.jar"; do
