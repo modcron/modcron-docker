@@ -91,7 +91,7 @@ done
 [ "$CHANNEL" != edge ] || cp "$CTX/plugins/known-image-plugins.sha256" "$HERE/known-plugin-sha256.txt"
 cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$CTX/"
 # Known issues: one source file (known-issues.txt); the image gets it as KNOWN-ISSUES.txt, with markdown bold removed.
-{ echo "Known issues in this Modcron pre-release (${TAGBASE:-edge-$CORE_SHORT})"; echo; grep -v '^#' "$KNOWN_ISSUES_FILE" | grep -v '^$' | sed 's/\*\*//g; s/^/- /';
+{ echo "Known issues in this Modcron pre-release (${TAGBASE:-edge-$CORE_SHORT})"; echo; grep -v '^#' "$KNOWN_ISSUES_FILE" | grep -v '^$' | grep -v '^Known issues in this build' | sed 's/\*\*//g; s/^/- /';
   [ "$CHANNEL" != bleeding ] || echo "- This is a bleeding build from the development branch: it may be broken."; } > "$CTX/KNOWN-ISSUES.txt"
 echo "$CHANNEL" > "$CTX/CHANNEL"
 # The bundled plugins folder: the image's plugins are loaded from /opt/modcron/plugins, not copied.
