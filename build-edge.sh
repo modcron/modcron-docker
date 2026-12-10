@@ -81,6 +81,23 @@ SJAR=$(ls "$SRC"/modcron-server/target/modcron-server-*.jar | grep -v -E "origin
 mkdir -p "$WORK/unpack" && cp "$SJAR" "$WORK/unpack/modcron-server.jar"   # the thin jar keeps the name of the jar it comes from
 java -Djarmode=tools -jar "$WORK/unpack/modcron-server.jar" extract --destination "$CTX/app" > /dev/null || { echo "cannot unpack the server jar" >&2; exit 1; }
 [ -f "$CTX/app/modcron-server.jar" ] || { echo "the unpacked server has no modcron-server.jar" >&2; exit 1; }
+# Installation statistics: the ID key goes into the server jar as a resource (edge and bleeding images; not in a build without the key file, nor in a core
+# that does not have the feature: the server is then keyless, "mc0-" IDs that are never sent). The key is read from a file in the builder's home (never a
+# repository or a shared folder), mode 600; it is not printed anywhere. Done BEFORE the class cache is made (the cache is tied to the jar's size and time).
+STATS_KEY_FILE=${STATS_KEY_FILE:-$HOME/.modcron-installation-key}; STATS_RES=META-INF/modcron/installation-statistics.properties
+if ! unzip -l "$CTX/app/modcron-server.jar" 2>/dev/null | grep -q 'com/modcron/server/statistics/InstallationStatistics.class'; then
+  echo "installation statistics: not in this core: no key resource"; STATS=no-feature
+elif [ "$CHANNEL" != edge ] && [ "$CHANNEL" != bleeding ] && [ "$CHANNEL" != release ]; then echo "installation statistics: channel '$CHANNEL' gets no key"; STATS=no-channel
+elif [ ! -f "$STATS_KEY_FILE" ]; then echo "installation statistics: no key file: the server stays keyless (mc0- IDs, never sent)"; STATS=no-key
+else
+  [ "$(stat -c %a "$STATS_KEY_FILE")" = 600 ] || { echo "the installation statistics key file must have mode 600" >&2; exit 1; }
+  KEYB64=$(head -1 "$STATS_KEY_FILE" | tr -d ' \r\n'); [ "$(printf '%s' "$KEYB64" | base64 -d 2>/dev/null | wc -c)" = 32 ] || { echo "the installation statistics key file must hold 32 bytes as base64 on its first line" >&2; exit 1; }
+  SR=$(mktemp -d "$WORK/stats.XXXXXX"); mkdir -p "$SR/META-INF/modcron"
+  ( umask 077; printf 'key.1=%s\nchannel=%s\n' "$KEYB64" "${STATS_CHANNEL:-$CHANNEL}" > "$SR/$STATS_RES" )
+  ( cd "$SR" && jar uf "$CTX/app/modcron-server.jar" "$STATS_RES" ) || { echo "cannot add the installation statistics key to the server jar" >&2; rm -rf "$SR"; exit 1; }
+  rm -rf "$SR"; unset KEYB64; STATS=key; echo "installation statistics: key resource added to the server jar (channel ${STATS_CHANNEL:-$CHANNEL})"
+fi
+echo "$STATS" > "$WORK/stats-state"
 cp -r "$B/modcron-ui/dist" "$CTX/ui"
 for jar in "$DATA"/plugins/*.jar; do
   id=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Id: //p')

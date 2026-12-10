@@ -17,7 +17,7 @@ REPOS="modcron-ui modcron-nodes modcron-nodes-microsoft modcron-nodes-google mod
 branch_of() { git ls-remote --exit-code --heads "$GH/$1.git" next >/dev/null 2>&1 && echo next || echo main; }
 head_of() { git ls-remote "$GH/$1.git" "refs/heads/$2" | cut -f1; }
 die() { n=$(( $(cat "$STATE/fails" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATE/fails"; echo "BLEEDING FAILED ($n in a row): $*"; exit 1; }
-cb=$(branch_of modcron-core); CORE=$(head_of modcron-core "$cb"); [ -n "$CORE" ] || die "cannot read modcron-core"
+cb=${CORE_BRANCH:-$(branch_of modcron-core)}; CORE=$(head_of modcron-core "$cb")   # CORE_BRANCH: a test build of another core branch (with its own BLEEDING_WORK, PUSH=0); [ -n "$CORE" ] || die "cannot read modcron-core"
 HEADS="core@$cb:$CORE"; PINS=""
 for r in $REPOS; do b=$(branch_of $r); h=$(head_of $r $b); [ -n "$h" ] || die "cannot read $r"; HEADS="$HEADS $r@$b:$h"; PINS="$PINS $r=$h"; done
 if [ "${FORCE:-0}" != 1 ] && [ "$(cat "$STATE/last-heads" 2>/dev/null)" = "$HEADS" ]; then echo "BLEEDING skipped: no repository head moved since the last build"; exit 0; fi

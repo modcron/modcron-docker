@@ -58,6 +58,26 @@ HC=$($S inspect "$IMG" | python3 -c 'import sys,json;d=json.load(sys.stdin);t=(d
 [ -n "$HC" ] || fail "the image has no HEALTHCHECK command to test"
 HCC=${CTRS[0]}
 $S run --isolation chroot --network host "$HCC" -- bash -c "$HC" >/dev/null 2>&1 || fail "the HEALTHCHECK fails against the server on port $PORT"
+# 1c. installation statistics (a core that has them): this fresh server was started as a user's would be (setting on; the dead proxy catches any call), so it
+# must say it would report: the key is in the image (an ID starting mc1-), the channel is the image's. Every server started after this one has statistics off.
+M0=$($S mount "${CTRS[0]}" 2>/dev/null); SJ="$M0/opt/modcron/app/modcron-server.jar"
+if sudo unzip -l "$SJ" 2>/dev/null | grep -q 'com/modcron/server/statistics/InstallationStatistics.class'; then
+  HASKEY=0; sudo unzip -l "$SJ" 2>/dev/null | grep -q 'META-INF/modcron/installation-statistics.properties' && HASKEY=1
+  [ "${SMOKE_EXPECT_STATS_KEY:-0}" != 1 ] || [ $HASKEY = 1 ] || fail "this build was to carry the installation statistics key, and the server jar has none"
+  SJN=$(api "$V1" installation-statistics)
+  STATSOUT=$(printf '%s' "$SJN" | python3 -c '
+import sys,json,re
+d=json.load(sys.stdin); i=d.get("installationId") or ""
+print("sending=%s id=%s channel=%s nextAt=%s last=%s" % (d.get("sending"), ("mc1" if re.fullmatch(r"mc1-[0-9a-hjkmnp-tv-z]{20}-[0-9a-hjkmnp-tv-z]{8}", i) else i[:4]), ((d.get("now") or {}).get("modcron") or {}).get("channel"), "set" if d.get("nextAt") else None, d.get("last")))' 2>/dev/null)
+  if [ $HASKEY = 1 ]; then
+    [ "$STATSOUT" = "sending=True id=mc1 channel=$CHAN nextAt=set last=None" ] || fail "installation statistics on a normally started server: wanted 'sending=True id=mc1 channel=$CHAN nextAt=set last=None', got '$STATSOUT'"
+    echo "installation statistics: a normally started server would report (setting on, key present, an mc1- ID, channel $CHAN); nothing was sent (dead proxy, first report not due yet)"
+  else
+    echo "installation statistics: this image has no key: keyless ($STATSOUT); nothing is sent"
+  fi
+  TESTENV+=(--env MODCRON_INSTALLATION_STATISTICS_NEVER=true)
+else echo "installation statistics: not in this core: skipped"; fi
+$S umount "${CTRS[0]}" >/dev/null 2>&1
 [ "$($S run --isolation chroot "$HCC" -- cat /tmp/modcron-port 2>/dev/null | tr -d '\r\n')" = "$PORT" ] || fail "the entrypoint did not record port $PORT for the health check"
 $S run --isolation chroot --network host "$HCC" -- bash -c "echo 9 > /tmp/modcron-port; $HC" >/dev/null 2>&1 && fail "the HEALTHCHECK passed with a dead port (it does not read the recorded port)"
 $S run --isolation chroot "$HCC" -- bash -c "echo $PORT > /tmp/modcron-port" >/dev/null 2>&1
