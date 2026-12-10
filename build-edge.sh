@@ -70,6 +70,10 @@ VERSION=$(unzip -p "$SRC"/modcron-server/target/modcron-server-*.jar META-INF/MA
 VERSION=${VERSION:-$(cd "$SRC" && mvn -q -DforceStdout help:evaluate -Dexpression=project.version 2>/dev/null)}
 VERSION=${VERSION_LABEL:-$VERSION}   # e.g. VERSION_LABEL=0.3.0-rc1: the version the image label shows (the server jar is not rebuilt)
 
+say "the collector rule: entrypoint against the test servers' ServerJvm"
+NTJ=$(ls "$SRC"/modcron-node-testing/target/modcron-node-testing-*.jar 2>/dev/null | grep -v -E 'sources|tests|javadoc' | head -1)
+if [ -n "$NTJ" ]; then "$HERE/check-server-jvm.sh" "$NTJ" || { rc=$?; [ $rc = 3 ] || { echo "the entrypoint's collector options differ from com.modcron.testing.ServerJvm (see above)" >&2; exit 1; }; }
+else echo "check-server-jvm: no node-testing jar in the build: skipped"; fi
 say "stage the build context"
 rm -rf "$CTX"; mkdir -p "$CTX/plugins" "$CTX/data" "$CTX/examples"
 SJAR=$(ls "$SRC"/modcron-server/target/modcron-server-*.jar | grep -v -E "original|sources|javadoc|tests" | head -1)

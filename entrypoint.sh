@@ -116,6 +116,8 @@ choose_gc() {
     *) GC_WHY="MODCRON_GC='$2' is not serial or g1."; return 1 ;;
   esac
 }
+# gc_args: after choose_gc, the collector's options: GC_FLAG (the flag the class-cache check uses) and GC_ARGS (those the server starts with)
+gc_args() { if [ "$GC" = serial ]; then GC_FLAG=-XX:+UseSerialGC; GC_ARGS=-XX:+UseSerialGC; else GC_FLAG=-XX:+UseG1GC; GC_ARGS="-XX:+UseG1GC -XX:G1PeriodicGCInterval=300000"; fi; }
 # user_gc: a collector the user chose with their own Java options (JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS): prints the flag, or returns 1
 user_gc() { for a in ${JAVA_TOOL_OPTIONS:-} ${JDK_JAVA_OPTIONS:-}; do case "$a" in -XX:+Use*GC) echo "$a"; return 0 ;; esac; done; return 1; }
 # end gc
@@ -124,7 +126,7 @@ if UGC=$(user_gc); then   # the JVM refuses two collectors: the user's own choic
 else
   choose_gc "$HEAP" "${MODCRON_GC:-}" || die "$GC_WHY"
   echo "modcron: collector: $GC ($GC_WHY)"
-  if [ "$GC" = serial ]; then GC_FLAG=-XX:+UseSerialGC; GC_ARGS=-XX:+UseSerialGC; else GC_FLAG=-XX:+UseG1GC; GC_ARGS="-XX:+UseG1GC -XX:G1PeriodicGCInterval=300000"; fi
+  gc_args
 fi
 
 # ---- bundled plugins (PROVISIONAL: to be replaced by a second, read-only plugins folder) --------
