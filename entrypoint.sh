@@ -240,7 +240,7 @@ STOPPING=0; SPID=
 trap 'STOPPING=1; [ -z "$SPID" ] || kill -TERM "$SPID" 2>/dev/null' TERM INT
 [ "$STOPPING" = 0 ] || exit 143
 T0=$(date +%s)
-java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=5000 $GC_ARGS -jar "$JAR" \
+java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError "-XX:OnOutOfMemoryError=touch $DATA/out-of-memory.marker" -XX:TrimNativeHeapInterval=5000 $GC_ARGS -jar "$JAR" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \
