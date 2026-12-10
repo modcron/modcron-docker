@@ -256,4 +256,6 @@ if [ "$RC" = 75 ] && [ "$STOPPING" = 0 ]; then
   echo "modcron: the server asked for a restart (exit 75): starting it again"
   exec "$0" "$@"
 fi
+# a stop (SIGTERM/SIGINT) that met a restart already under way: it is still a stop, whatever the server's exit code says
+[ "$RC" != 75 ] || [ "$STOPPING" = 0 ] || RC=143
 exit "$RC"
