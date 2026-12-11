@@ -294,7 +294,13 @@ ci_case() {  # <name> <expect: two|none|user> <env args...>
   local jc; jc=$(jcmd)
   case "$want" in
     two) grep -a -q '^modcron: compiler threads: 2 (small heap' "$T/gc.log" || fail "compiler threads case '$name': the log line is missing"
-         case "$jc" in *CICompilerCount=2*) ;; *) fail "compiler threads case '$name': the JVM has no -XX:CICompilerCount=2" ;; esac ;;
+         case "$jc" in *CICompilerCount=2*) ;; *) fail "compiler threads case '$name': the JVM has no -XX:CICompilerCount=2" ;; esac
+         # the start line's smallest container follows the JVM's compiler-thread count (core 54eb091b on): at a 128 MB heap with two threads it says about 400 MB
+         if [ "$name" = "heap 128m" ]; then
+           sc=$(grep -a -o 'Smallest container for this heap: about [0-9]* MB' "$T/gc.log" | head -1 | sed 's/[^0-9]//g')
+           if [ -n "$sc" ]; then [ "$sc" = 400 ] || fail "compiler threads case '$name': the start line says the smallest container is about $sc MB, expected about 400 MB with two compiler threads"; echo "smallest container at 128m with two compiler threads: about $sc MB (the start line)"
+           else echo "smallest container line: not in this core (skipped)"; fi
+         fi ;;
     none) grep -a -q '^modcron: compiler threads' "$T/gc.log" && fail "compiler threads case '$name': a line (and a setting) where the heap is above 256 MB"
          case "$jc" in *CICompilerCount*) fail "compiler threads case '$name': -XX:CICompilerCount added above 256 MB" ;; esac ;;
     user) grep -a -q '^modcron: compiler threads: 4 (from your Java options' "$T/gc.log" || fail "compiler threads case '$name': the user's own setting is not said in the log"
