@@ -157,7 +157,12 @@ dump_threads() {
     && sudo cp "/proc/$P/root/tmp/smoke-threads.txt" "$T/threads.txt" 2>/dev/null && sudo chmod 644 "$T/threads.txt"
   echo "after the failure: $(tr '\n' ';' < "$T/after-failure.txt"); thread dump: $T/threads.txt" >&2
 }
-# 3. the UI's browser checks against this very server
+# 3. the UI's browser checks. With installation statistics on, the UI shows its terms notice (a third paragraph) and waits for "I understand", which the
+# browser checks do not press: they run on this volume's server started again with statistics off (as the nightly runs them).
+stopsrv; sleep 2
+startctr "$IMG" "$V1" "$T/fresh-e2e.log"
+waitup || fail "the image did not answer health when started again on the same volume for the browser checks"
+#    the UI's browser checks against this server
 E2E="$T/e2e"; mkdir -p "$E2E"
 ( cd "$UI" && MODCRON_URL="http://127.0.0.1:$PORT" MODCRON_KEY="$(key_of "$V1")" MODCRON_E2E_OUT="$E2E" timeout 900 npm run e2e ) > "$T/e2e.log" 2>&1
 passed=$(sed -n 's/^ *\([0-9][0-9]*\) passed.*/\1/p' "$T/e2e.log" | tail -1); failed=$(sed -n 's/^ *\([0-9][0-9]*\) failed.*/\1/p' "$T/e2e.log" | tail -1)
