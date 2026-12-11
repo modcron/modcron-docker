@@ -45,6 +45,7 @@ sudo buildah --storage-driver vfs rm "$c" >/dev/null 2>&1
 [ -z "$bad" ] && [ "$tok" = 0 ] || die "a private file or a token-shaped string is in the image ($bad)"
 # the previous published bleeding image (else edge), for the upgrade start
 PREV=${REPO:+$REPO:bleeding}; { [ -n "$PREV" ] && sudo skopeo inspect --raw "docker://$PREV" >/dev/null 2>&1; } || PREV=ghcr.io/modcron/modcron:edge
+[ -f "$HOME/.modcron-installation-key.go" ] && export SMOKE_EXPECT_STATS_KEY=1   # a core that has installation statistics must then carry the key (smoke 1c)
 OUT=$("$HERE/smoke.sh" localhost/modcron:$TAGBASE-amd64 "$B/modcron-core/.build/modcron-ui" "$PREV" 2>&1); echo "$OUT" | tail -12
 echo "$OUT" | grep -q '^SMOKE OK' || die "the smoke test: $(echo "$OUT" | grep -m1 'SMOKE FAILED' | cut -c14-200)"
 if [ "${PUSH:-1}" = 0 ]; then echo "BLEEDING built and tested, not pushed: $TAGBASE"; exit 0; fi

@@ -86,7 +86,9 @@ java -Djarmode=tools -jar "$WORK/unpack/modcron-server.jar" extract --destinatio
 # repository or a shared folder), mode 600; it is not printed anywhere. Done BEFORE the class cache is made (the cache is tied to the jar's size and time).
 # The real key (~/.modcron-installation-key) is used only after the go-ahead: the file ~/.modcron-installation-key.go exists (dev-lead says when the feature may land);
 # a STATS_KEY_FILE given in the environment (a test key) is used as it is.
-if [ -z "${STATS_KEY_FILE:-}" ]; then STATS_KEY_FILE=$HOME/.modcron-installation-key; [ -f "$HOME/.modcron-installation-key.go" ] || STATS_KEY_FILE=/nonexistent; fi
+# Bleeding gets it from the go-ahead of 11 Dec (dev-lead/Tim, stats-client's commit daf378d3 on next); `edge` only with STATS_EDGE=1 (from the nightly of 12 Dec on, dev-lead's word).
+if [ -z "${STATS_KEY_FILE:-}" ]; then STATS_KEY_FILE=$HOME/.modcron-installation-key; [ -f "$HOME/.modcron-installation-key.go" ] || STATS_KEY_FILE=/nonexistent
+  [ "$CHANNEL" = bleeding ] || [ "${STATS_EDGE:-0}" = 1 ] || STATS_KEY_FILE=/nonexistent; fi
 STATS_RES=META-INF/modcron/installation-statistics.properties
 JARLIST=$(unzip -l "$CTX/app/modcron-server.jar" 2>/dev/null)   # (a pipe into grep -q would fail under pipefail: unzip is cut off)
 if ! grep -q 'com/modcron/server/statistics/InstallationStatistics.class' <<< "$JARLIST"; then
