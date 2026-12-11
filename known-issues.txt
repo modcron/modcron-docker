@@ -1,42 +1,58 @@
-Known issues in this build (edge-4bb7219, 10 December 2026). One per paragraph, plain words.
+Known issues in this build (edge-da61507, 11 December 2026). One per paragraph, plain words.
 
-New in this build, and so the least proven parts of it: hints in Configure (quiet suggestions you can dismiss), components (a group of nodes used in several places; "Make component", values, export and import with a choice when the other server already has one), the Template node, Debug's "Text", Compress and Encrypt, the File node's "replace", Stream Buffer's "Mark the end", plugin update notices in Settings (a count, an "Update to" button, the notes of every version in between), restoring or discarding saved inboxes after a restart, "Start disabled" as a tick box, hidden unconnected connectors and the folding counter grid in Operate and Monitor, and two changes under the bonnet: a class cache that makes the server start about 40% faster, and a different memory collector on small servers (below). Tell us what you see.
+New in this build, and so the least proven parts of it: Link In and Link Out (flows handing messages to each other, also across namespaces), the Gate node, the Watchdog node, "Trigger now" from a Control node, "Clear and reset" for a flow, a namespace or the whole server, "Restart" in Settings › Server, `{{json path}}` in templates, HTTP Request's "While a stream is open" setting, Schedule's "Run once at start", error details on the error card, and under the bonnet: the hop limit now counts since a message last rested, and a message carries its origin and its latest 100 history entries. Tell us what you see.
 
-If a flow uses the LLM node: it is no longer part of the standard nodes; it is now the LLM plugin. After updating, install "LLM" from Settings › Browse plugins. Until you do, that node does not start ("node type 'llm' is not installed") and every deploy is refused in words. Other flows keep running meanwhile.
+Small servers refuse more, and end less: on the default 128 MB heap, work that would not fit is now refused in words where earlier builds could stop the server. Measured on this build, one node at a time: no case in our grid of standard nodes at their limits ends the server. The price is lower limits at 128 MB than before; more memory lifts every one of them. The ones you are most likely to meet:
+ - JSON made of very many small values, parsed by HTTP Request or Transform: up to about 1 MB; 2 MB is refused.
+ - XML and YAML parse, and CSV read whole as rows: up to about 0.5 to 1 MiB (read CSV in pages or by lines).
+ - A text file in a non-Latin script read whole: up to about 10 MiB (plain ASCII or Latin text: 16 MiB, the node's limit). Read larger files as lines or as a stream.
+ - Sign, Compress, Encrypt and Transform's base64 and text operations on text: about 8 MiB; on attachments about 12 to 16 MiB.
+ - Unzip and gunzip: a result over about 28 MiB is refused (the node's own limit stays 32 MiB).
+ - Encrypt and Decrypt with a passphrase use 32 MiB for the passphrase step itself, so attachments of about 8 MiB or more are refused; with a key there is no such cost.
+ - JS Function: a text over about 6 MiB (non-Latin) or 8 MiB (plain) is refused; and a script that builds and returns a text of a few MiB in a non-Latin script may be refused too ("the script ran … too big"): that last one is too strict and is put right in the next build.
+ - Two texts of about 8 MiB held together (a Batch or Join of two) are refused.
 
-Small servers use a different memory collector: below a 256 MB heap (the image's default is 128 MB) the server now runs the Serial collector, from 256 MB the G1 collector as before. On a small server this survives large messages far better; the price is pauses of up to about 0.2 seconds, and answers of several MiB are slower to build. MODCRON_GC=g1 or MODCRON_GC=serial chooses it yourself.
+Still able to stop a small server: scripts that build very large values. Two cases are known. A JS Function or Native Function set to several workers, each building values of a megabyte or more at the same moment, can run a 128 MB server out of memory, and it exits: keep Workers at 1 on such nodes, or give the server more memory; a change that closes this is in review. A JS script that itself builds tens of megabytes of objects (measured: 20,000 objects of 2 KiB) ends a 128 MB server, where half that is refused in words. And a JS script that returns a very large message (over about 16 million characters of JSON, built from a small input) can stop the server instead of being refused; that one is put right in the next build.
 
-Start-up: the image carries a class cache, so the server starts in about 2.5 seconds on a PC and about 5.6 on a Raspberry Pi 5 (was 3.9 and 9.5). The download is about 30 MB larger. MODCRON_CLASS_CACHE=false turns it off.
+If you chose the G1 collector at a 128 MB heap yourself (MODCRON_GC=g1, or your own Java options; the image's default there is Serial): parsing about 2 MiB of XML or YAML made of many small elements can stop the server.
 
-JSON answers count for more memory: a node that reads a JSON answer into a message (plugins built on the plugin kit, and Template with a JSON result) now sets aside about twice the memory for it that it did, because that is what it really takes. Measured on a 128 MB server with one such node: the largest answer it reads is about 7 MB (was 10), and a larger one is refused in words. The previous build could be ended by a 10 MB answer passed on whole; this one refuses it and stays up.
+Encrypt, if you used it on yesterday's build: about one in 24 of the armored (text) files it made could not be decrypted again by the node ("The ASCII armor is not valid"). The files were sound; this build reads them. Not checked against the standalone `age` tool.
 
-JS Function and Native Function on a small server: scripts that handle large messages can still run a 128 MB server out of memory, and it exits. Measured on this build: one JS Function given a 15 MiB text ends it; two flows at once each doubling 2 MiB texts with Workers at 4 end it in about two runs in five (five in five on the previous build under the same conditions); with Workers at 1 it held in five of five. Give a small server more memory if scripts handle messages of a megabyte or more, keep Workers at 1 on such nodes, and mind what feeds a script: Compress and File Read will hand on up to 16 MiB. A change that makes scripts refuse in words instead is in review.
+If a flow uses the old LLM node: install "LLM and speech" from Settings › Browse plugins; flows made with the built-in LLM node then run unchanged. A node of a type that has been replaced shows a hint naming its replacement.
 
-Schedule: a run that falls due while the server is short of memory now waits (up to a minute, or half the period) and then runs, or is counted as missed with an alarm; before this build it could be skipped silently. Still silent in this build: a run that falls due while the next node's own inbox limit is reached is neither run nor counted.
+Small servers use a different memory collector: below a 256 MB heap the server runs the Serial collector, from 256 MB the G1 collector. MODCRON_GC=g1 or MODCRON_GC=serial chooses it yourself. Pauses of up to about 0.2 seconds are normal on a small server.
+
+Loops: a loop that waits a second or more each round (a Delay, a timed Batch) now runs for as long as you like. A loop with no wait in it is still stopped at 1,000 hops. A loop closed by a Control node's "Trigger now" starts a new message each round and may run at most ten rounds a second: a faster one is not slowed, it is stopped (the round over the limit leaves by the Control node's error output and the loop ends there); put a Delay in such a loop. The draft check names it.
+
+Gate: on Hold, messages wait in the Gate's own inbox, so its inbox limit, or else the server's memory for inboxes, bounds how much it can hold; when that is reached, senders' messages are refused to their error outputs. Going back to an older build forgets each Gate's state.
+
+Link In and Link Out: streams do not cross a link. If the node after a Link In has no room, the message leaves by the Link Out's error output, as a connection's would.
+
+Clear and reset discards waiting and in-flight messages for good; it shows the numbers first. Restart needs the container image or `run.sh` to start the server again; started by a bare `java -jar` the server simply exits with code 75.
 
 Answering many large web requests at once on a small server: with answers of several MiB built by a script and a dozen callers at once at a 128 MB heap, some callers get 504 or 503 in words while others are served. Nothing is lost silently and the server stays up; a larger heap removes it.
 
 A small server given more work than it can take: besides answering 503 at the door, it can refuse a message one step later, after HTTP In has already answered "accepted"; that message leaves by the error output of the node that was sending it, in words. Connect error outputs on flows where that matters.
 
-A request body made of very many small JSON values (tens of thousands of small objects) takes several times the memory the server sets aside for it. On a 128 MB server keep such bodies under about 1 MiB, or raise the heap.
+Waiting messages live in memory: a clean stop or restart saves them and brings them back; a crash or a power cut loses what was waiting in inboxes. An option to keep a node's waiting messages on disk is being built.
 
-Loops that run for a long time: every trip round a loop adds to the message's history, and a message past 1,000 steps is stopped ("Hop limit of 1000 exceeded"), even when the loop waits between trips, as a reconnect loop does. A change that counts only since the message last waited is being built; so is a way to start each trip as a new message (Control's "Trigger now", in the next build).
+Streams: a stream that nothing moves on for 2 minutes is ended (Engine settings, "stream idle", per node; the smaller value of the nodes on it counts). When a stream breaks, everything already received is delivered first, then the failure; Stream Buffer sends the piece it was holding. Stream in Collect mode: its `ended` message does not yet say which rule closed the stream (the node's log does). HTTP Stream In waits 30 seconds for the first byte of an answer and HTTP Request 30 seconds for the upstream's status: raise both for slow upstreams such as language models.
 
-Streams: a stream that nothing moves on for 2 minutes is ended (Engine settings, "stream idle", per node; the smaller value of the nodes on it counts). Stream Buffer with "Mark the end" on "the last piece" holds each piece until the next one arrives, and if the stream breaks the piece being held is not sent; new Stream Buffer nodes start on "empty message after", which holds nothing back, and nodes you already have keep their setting. Stream in Collect mode: its `ended` message does not yet say which rule closed the stream (the node's log does). HTTP Request with a streamed answer: when the answer breaks off, the message on the error output carries the answer's status and headers, not the message that asked. HTTP Stream In waits 30 seconds for the first byte of an answer and HTTP Request 30 seconds for the upstream's status: raise both for slow upstreams such as language models.
+HTTP Request: a GET or HEAD whose connection drops may be sent again by the runtime (up to five times within milliseconds); requests that change something (POST, PUT, PATCH, DELETE) are sent once. Do not use GET for something that must not happen twice. Outbound requests now say `User-Agent: Modcron/<version>` unless you set one (`modcron.http.user-agent` changes it).
 
-Components: connecting stream and reply connectors of a component in the editor, and reordering its connectors, are not there yet. Export and import of a component take JSON, not a zip. A server older than this build drops components from a draft it saves: export before going back.
+Components: connecting stream and reply connectors of a component in the editor, and reordering its connectors, are not there yet. Export and import of a component take JSON, not a zip.
 
-File Write: a stream holds the file it writes until it ends; a second stream, or a message write, to the same file fails in words naming the writer. The hold is inside one server: two servers sharing a folder are not protected from each other. Reading a file while it is being appended to gives what has been written so far.
+File Write: a stream holds the file it writes until it ends; a second stream, or a message write, to the same file fails in words naming the writer. The hold is inside one server: two servers sharing a folder are not protected from each other.
 
-Going back to an older build: 0.3.0-rc1 and the 8 December `edge` do not know stream connections, reply connections, labels or components. Started on this build's data they run the flows without them, answer 202 on an HTTP In that expected its answer by the connector, and drop those parts from a flow they save. An attachment that a node removed from a message is no longer readable from that message's history. Export before going back.
+Going back to an older build: builds before 9 December do not know stream connections, reply connections, labels or components; builds before today do not know Link, Gate or Watchdog nodes and refuse to deploy flows that use them. Export before going back.
 
-Plugins: Settings › Browse plugins lists the public catalogue. Plugins built for a newer Node API than a server has are refused in words ("Update Modcron to use it"); this build has Node API 0.8. A plugin that talks to hardware or native code runs its nodes only after you allow it in `modcron.plugins.native-access` and restart. The newer plugins in the catalogue are marked beta: they have been run against stand-ins, not against the real services.
+Plugins: Settings › Browse plugins lists the public catalogue. Plugins built for a newer Node API than a server has are refused in words ("Update Modcron to use it"); this build has Node API 0.9. A plugin that talks to hardware or native code runs its nodes only after you allow it in `modcron.plugins.native-access` and restart. The newer plugins in the catalogue are marked beta: they have been run against stand-ins, not against the real services.
 
-Microsoft and Google mail: "send" answers ok when the service has accepted the mail for sending, which is not yet delivery; the answer now says which mailbox and how many recipients. An address that comes from the message must be one address or a list; text holding several addresses is refused in words.
+LLM and speech plugin 0.1.0: under memory pressure, Speech to Text can lose a transcript after uploading the recording (the error says so); fixed in 0.2.0.
 
-HTTP Request: a GET or HEAD whose connection drops may be sent again by the runtime (up to five times within milliseconds); requests that change something (POST, PUT, PATCH, DELETE) are sent once. Do not use GET for something that must not happen twice.
+Microsoft and Google mail: "send" answers ok when the service has accepted the mail for sending, which is not yet delivery. An address that comes from the message must be one address or a list; text holding several addresses is refused in words.
 
-Large files without streams: CSV and File Read (lines, chunks) read one page of a file, and refuse a larger file in words instead of cutting it. For large files use File Read's stream output.
+Large files without streams: File Read (lines, chunks) and CSV read one page of a file, and refuse a larger file in words instead of cutting it. For large files use File Read's stream output.
 
 HTML Extract needs about 15 times a page's size in working memory; its default page limit is 2 MiB. On a bigger server raise "Largest HTML".
 
@@ -44,16 +60,14 @@ Schedule, cron: an expression that combines a "nearest weekday" day (such as 1W)
 
 Files: flows reach files only in areas the operator names; the image gives one, `files`, at /data/files. With MODCRON_FILES_ALLOW_ANY_PATH=true file nodes also take a whole path, anywhere but Modcron's own data.
 
-Certificates: "Don't check the server's certificate" is on HTTP Request, the MQTT broker service, WebSocket In (when it connects out), TCP Out and TCP Request. It is not on the Microsoft, Google and WhatsApp plugins.
+Certificates: "Don't check the server's certificate" is on HTTP Request, the MQTT broker service, WebSocket In (when it connects out), TCP Out and TCP Request, and on the WhatsApp plugin. It is not on the Microsoft and Google plugins.
 
-Proxy: the server's own calls and HTTP Request use modcron.proxy.* or HTTPS_PROXY, with sign-in. The Microsoft, Google and WhatsApp plugins do not yet take the proxy's sign-in from those settings.
-
-Raspberry Pi: Raspberry Pi OS ignores Docker memory limits until memory cgroups are switched on (README, "On a Raspberry Pi"); without that the server takes a 512 MB heap. Checked on a Pi 5 with 2 GB on the previous build: 50 nodes for an hour at a 128 MB heap, about 265 MB in use.
+Raspberry Pi: Raspberry Pi OS ignores Docker memory limits until memory cgroups are switched on (README, "On a Raspberry Pi"); without that the server takes a 512 MB heap. Checked on a Pi 5 with 2 GB on yesterday's build: starts in about 5.5 seconds; 50 nodes for an hour at a 128 MB heap, about 300 MB in use.
 
 A small server accepts fewer WebSocket and TCP connections and fewer streams at once than a large one, because they are counted against memory: about 40 inbound WebSockets and about 27 streams at a 128 MB heap. modcron.connections.memory raises it.
 
-Very large configurations: a deploy or a start the server cannot hold is refused in words, and the server stays up.
+Settings › Server can change server settings, but most take effect only after a restart; the tab says which, and "Restart now" is beside them.
 
-Settings › Server can change server settings, but most take effect only after a restart of the container; the tab says which.
+Not checked: runs longer than 24 hours; real Microsoft, Google, WhatsApp, Telegram or other provider accounts; a real company proxy; a TLS upstream behind HTTP Stream In; the limits above with two large jobs at once (they were measured one node at a time); this build on a Raspberry Pi before it was published (yesterday's was). Tell us what you see.
 
-Not checked: runs longer than 24 hours; real Microsoft, Google, WhatsApp, Telegram or other provider accounts; a real company proxy; a TLS upstream behind HTTP Stream In; components inside components beyond the automated tests; this build on a Raspberry Pi before it was published (the previous one was). Tell us what you see.
+HTTP Request with "While a stream is open: is ignored": a caller held by an HTTP In whose request was ignored is not answered at once; it waits for the HTTP In's own time limit (504). Use "waits" where a caller is held; whether an ignored caller should be answered at once is open.
