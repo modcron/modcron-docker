@@ -5,7 +5,11 @@ cd "$(dirname "$0")"
 python3 - <<'PY'
 import textwrap
 items=[l.rstrip('\n') for l in open('known-issues.txt') if l.strip() and not l.startswith('#') and not l.startswith('Known issues in this build')]
-sec="## Known issues in this pre-release\n\nWhat is known to be wrong in this `edge` (each build lists its own):\n\n"+"".join(textwrap.fill(x,118,initial_indent='- ',subsequent_indent='  ')+"\n" for x in items)+"\n"
+def fmt(x):
+    # a line that starts with a space and a dash is a sub-item of the item before it: shown indented, not a numbered issue
+    if x.startswith(' -') or x.startswith('\t-'): return textwrap.fill(x.strip()[1:].strip(),114,initial_indent='  - ',subsequent_indent='    ')+"\n"
+    return textwrap.fill(x,118,initial_indent='- ',subsequent_indent='  ')+"\n"
+sec="## Known issues in this pre-release\n\nWhat is known to be wrong in this `edge` (each build lists its own):\n\n"+"".join(fmt(x) for x in items)+"\n"
 s=open('README.md').read(); i=s.index('## Known issues'); j=s.index('## Plugins included')
 open('README.md','w').write(s[:i]+sec+s[j:])
 PY

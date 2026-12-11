@@ -189,19 +189,19 @@ What is known to be wrong in this `edge` (each build lists its own):
   where earlier builds could stop the server. Measured on this build, one node at a time: no case in our grid of
   standard nodes at their limits ends the server. The price is lower limits at 128 MB than before; more memory lifts
   every one of them. The ones you are most likely to meet:
--  - JSON made of very many small values, parsed by HTTP Request or Transform: up to about 1 MB; 2 MB is refused.
--  - XML and YAML parse, and CSV read whole as rows: up to about 0.5 to 1 MiB (read CSV in pages or by lines).
--  - A text file in a non-Latin script read whole: up to about 10 MiB (plain ASCII or Latin text: 16 MiB, the node's
-  limit). Read larger files as lines or as a stream.
--  - Sign, Compress, Encrypt and Transform's base64 and text operations on text: about 8 MiB; on attachments about 12
-  to 16 MiB.
--  - Unzip and gunzip: a result over about 28 MiB is refused (the node's own limit stays 32 MiB).
--  - Encrypt and Decrypt with a passphrase use 32 MiB for the passphrase step itself, so attachments of about 8 MiB or
-  more are refused; with a key there is no such cost.
--  - JS Function: a text over about 6 MiB (non-Latin) or 8 MiB (plain) is refused; and a script that builds and
-  returns a text of a few MiB in a non-Latin script may be refused too ("the script ran … too big"): that last one is
-  too strict and is put right in the next build.
--  - Two texts of about 8 MiB held together (a Batch or Join of two) are refused.
+  - JSON made of very many small values, parsed by HTTP Request or Transform: up to about 1 MB; 2 MB is refused.
+  - XML and YAML parse, and CSV read whole as rows: up to about 0.5 to 1 MiB (read CSV in pages or by lines).
+  - A text file in a non-Latin script read whole: up to about 10 MiB (plain ASCII or Latin text: 16 MiB, the
+    node's limit). Read larger files as lines or as a stream.
+  - Sign, Compress, Encrypt and Transform's base64 and text operations on text: about 8 MiB; on attachments about
+    12 to 16 MiB.
+  - Unzip and gunzip: a result over about 28 MiB is refused (the node's own limit stays 32 MiB).
+  - Encrypt and Decrypt with a passphrase use 32 MiB for the passphrase step itself, so attachments of about 8 MiB
+    or more are refused; with a key there is no such cost.
+  - JS Function: a text over about 6 MiB (non-Latin) or 8 MiB (plain) is refused; and a script that builds and
+    returns a text of a few MiB in a non-Latin script may be refused too ("the script ran … too big"): that last
+    one is too strict and is put right in the next build.
+  - Two texts of about 8 MiB held together (a Batch or Join of two) are refused.
 - Still able to stop a small server: scripts that build very large values. Two cases are known. A JS Function or
   Native Function set to several workers, each building values of a megabyte or more at the same moment, can run a 128
   MB server out of memory, and it exits: keep Workers at 1 on such nodes, or give the server more memory; a change
