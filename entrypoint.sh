@@ -129,6 +129,15 @@ else
   gc_args
 fi
 
+# JIT compiler threads on a small heap (dev-lead 11 Dec; figures: container-memory.md): the memory peak outside the heap at start comes from the JIT compiler threads (about 13
+# on 20 CPUs); at a heap of 256 MB or less two threads give the same start and warm-up for about 70-100 MB less. Compiling only waits, it can end nothing. The user's own
+# -XX:CICompilerCount (JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS: read first, the command line would override them) wins, so then none is added. (Outside the gc block: ServerJvm does not know it.)
+CI_ARGS=
+hv=${HEAP#-Xmx}; hn=${hv%?}; case "$hv" in *[gG]) hmb=$((hn * 1024)) ;; *) hmb=$hn ;; esac
+UCI=""; for a in ${JAVA_TOOL_OPTIONS:-} ${JDK_JAVA_OPTIONS:-}; do case "$a" in -XX:CICompilerCount=*) UCI=$a ;; esac; done
+if [ -n "$UCI" ]; then echo "modcron: compiler threads: ${UCI#-XX:CICompilerCount=} (from your Java options; the entrypoint sets none)"
+elif [ "$hmb" -le 256 ]; then CI_ARGS=-XX:CICompilerCount=2; echo "modcron: compiler threads: 2 (small heap, $hmb MB; set -XX:CICompilerCount in your Java options to change)"; fi
+
 # ---- bundled plugins (PROVISIONAL: to be replaced by a second, read-only plugins folder) --------
 # Copies each bundled jar into /data/plugins unless a jar of the same plugin is there already. The plugin id is the
 # jar's file name without ".jar" and without a version suffix (GitHub installs are <id>.jar).
@@ -240,7 +249,7 @@ STOPPING=0; SPID=
 trap 'STOPPING=1; [ -z "$SPID" ] || kill -TERM "$SPID" 2>/dev/null' TERM INT
 [ "$STOPPING" = 0 ] || exit 143
 T0=$(date +%s)
-java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError "-XX:OnOutOfMemoryError=touch $DATA/out-of-memory.marker" -XX:TrimNativeHeapInterval=5000 $GC_ARGS -jar "$JAR" \
+java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError "-XX:OnOutOfMemoryError=touch $DATA/out-of-memory.marker" -XX:TrimNativeHeapInterval=5000 $GC_ARGS ${CI_ARGS:+"$CI_ARGS"} -jar "$JAR" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \

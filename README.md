@@ -151,6 +151,8 @@ started (the flow shows it in words) and deploys that include it are refused.
 current message and saving the messages waiting in inboxes for the next start. Docker's default of 10 s may cut that
 short.
 
+**Finding the Java process.** The image's start script runs the server as its child (so that a restart from Settings can start it again with the same container): the process with ID 1 in the container is that script, not Java. To watch the server's memory or CPU, look at the `java` process: `docker top modcron`, or `docker exec modcron pgrep -x java`. A stop signal sent to the container reaches the server.
+
 ## Not for the open internet
 
 Don't expose either port to the internet directly. The HTTP listener for flows has not finished its security review.

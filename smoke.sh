@@ -286,5 +286,26 @@ stopsrv; sleep 2
 cb=$($S from "$IMG" | tail -1); CTRS+=("$cb"); out=$(timeout 60 $S run --isolation chroot --network host --env MODCRON_GC=shenandoah --volume "$T/gc:/data" "$cb" -- /opt/modcron/entrypoint.sh 2>&1)
 printf '%s\n' "$out" | grep -q "MODCRON_GC='shenandoah' is not serial or g1" || fail "a wrong MODCRON_GC was not refused in words"
 echo "collector: Serial under a 256 MB heap, G1 from 256 MB, MODCRON_GC overrides both ways, a wrong value is refused; the class cache is in use under both"
+# 8b. JIT compiler threads on a small heap (dev-lead 11 Dec): two at a heap of 256 MB or less, none added above, the user's own -XX:CICompilerCount wins
+ci_case() {  # <name> <expect: two|none|user> <env args...>
+  local name=$1 want=$2; shift 2
+  VC=$T/gc; sudo rm -rf "$VC"; mkdir -p "$VC"; chmod 777 "$VC"
+  startctr "$IMG" "$VC" "$T/gc.log" "$@"; waitup || fail "compiler threads case '$name': the server did not start"
+  local jc; jc=$(jcmd)
+  case "$want" in
+    two) grep -a -q '^modcron: compiler threads: 2 (small heap' "$T/gc.log" || fail "compiler threads case '$name': the log line is missing"
+         case "$jc" in *CICompilerCount=2*) ;; *) fail "compiler threads case '$name': the JVM has no -XX:CICompilerCount=2" ;; esac ;;
+    none) grep -a -q '^modcron: compiler threads' "$T/gc.log" && fail "compiler threads case '$name': a line (and a setting) where the heap is above 256 MB"
+         case "$jc" in *CICompilerCount*) fail "compiler threads case '$name': -XX:CICompilerCount added above 256 MB" ;; esac ;;
+    user) grep -a -q '^modcron: compiler threads: 4 (from your Java options' "$T/gc.log" || fail "compiler threads case '$name': the user's own setting is not said in the log"
+         case "$jc" in *CICompilerCount*) fail "compiler threads case '$name': the entrypoint added its own beside the user's" ;; esac ;;
+  esac
+  stopsrv; sleep 2
+}
+ci_case "heap 128m" two --env MODCRON_HEAP=128m
+ci_case "heap 256m" two --env MODCRON_HEAP=256m
+ci_case "heap 512m" none --env MODCRON_HEAP=512m
+ci_case "128m, the user's own count" user --env MODCRON_HEAP=128m --env JDK_JAVA_OPTIONS=-XX:CICompilerCount=4
+echo "compiler threads: 2 at a heap of 256 MB or less, none added above, the user's own -XX:CICompilerCount kept"
 cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro "$T"/cc
 echo "SMOKE OK"
