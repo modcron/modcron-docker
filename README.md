@@ -326,19 +326,19 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## This build
 
-`edge-4bb7219`, built 10 December 2026 from:
+`edge-da61507`, built 11 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `4bb721967a15d18f1bf53aa12944d911b8187071` |
-| modcron-node-api | `42708571cfb22538eb13a1fa62ead09ff9d8fbfe` (Node API 0.8.0) |
-| modcron-ui | `794b8fa94adc6f569986e854abfc6736cc743e1a` |
-| modcron-nodes | `67482bd232232d47b7f74461f71ac1c622afb205` (0.5.0) |
-| modcron-nodes-microsoft | `6423ccbf12e31ed02e30580d081a89e784c313e8` (0.5.0) |
-| modcron-nodes-google | `a0634f700a70484d15a029e979822dcbafd8ba33` (0.5.0) |
-| modcron-nodes-gowa | `85a101e1884de47ca1ba788c4093a2d28d7de69a` (0.5.0) |
-| modcron-docker | `63a67662f1c433cbf7b5dcadd0f3ea345f2c95ed` |
+| modcron-core | `da61507f605b62425ab46d625604a2437c7222fd` |
+| modcron-node-api | `9dee96e34da863b09974f689e234c44ccf7d056f` (Node API 0.9.0) |
+| modcron-ui | `7200263ae084f8cffac2008b2800bda6acb4e0dc` |
+| modcron-nodes | `2f7de40744184c7197104ec13a05d6658c034494` (0.6.0) |
+| modcron-nodes-microsoft | `c2255ab290e126c2a616dcbdb277942f6d3ff0fb` (0.5.1) |
+| modcron-nodes-google | `77788d2b7a29ecebf558ff8abe09e28a112d3042` (0.5.1) |
+| modcron-nodes-gowa | `4fcdb0275554314fb835adfe24b795253ed5bae6` (0.5.1) |
+| modcron-docker | `5485a961b9c278d743c7ebbb0a895c30fc252051` |
 
-Digest `sha256:a98591a4c2e8001c0d269f69495db1af37f9b4f50f098a439ebe1372a0de91d4` (manifest list, amd64 and arm64).
+Digest `sha256:cf27ac530d18db7a9baeccaac5a3ca34c6982a7dca35148368b0268034791788` (manifest list, amd64 and arm64).
 The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
-Earlier: `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Earlier: `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
