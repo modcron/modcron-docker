@@ -85,7 +85,8 @@ java -Djarmode=tools -jar "$WORK/unpack/modcron-server.jar" extract --destinatio
 # that does not have the feature: the server is then keyless, "mc0-" IDs that are never sent). The key is read from a file in the builder's home (never a
 # repository or a shared folder), mode 600; it is not printed anywhere. Done BEFORE the class cache is made (the cache is tied to the jar's size and time).
 STATS_KEY_FILE=${STATS_KEY_FILE:-$HOME/.modcron-installation-key}; STATS_RES=META-INF/modcron/installation-statistics.properties
-if ! unzip -l "$CTX/app/modcron-server.jar" 2>/dev/null | grep -q 'com/modcron/server/statistics/InstallationStatistics.class'; then
+JARLIST=$(unzip -l "$CTX/app/modcron-server.jar" 2>/dev/null)   # (a pipe into grep -q would fail under pipefail: unzip is cut off)
+if ! grep -q 'com/modcron/server/statistics/InstallationStatistics.class' <<< "$JARLIST"; then
   echo "installation statistics: not in this core: no key resource"; STATS=no-feature
 elif [ "$CHANNEL" != edge ] && [ "$CHANNEL" != bleeding ] && [ "$CHANNEL" != release ]; then echo "installation statistics: channel '$CHANNEL' gets no key"; STATS=no-channel
 elif [ ! -f "$STATS_KEY_FILE" ]; then echo "installation statistics: no key file: the server stays keyless (mc0- IDs, never sent)"; STATS=no-key

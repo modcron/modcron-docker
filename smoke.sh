@@ -61,8 +61,9 @@ $S run --isolation chroot --network host "$HCC" -- bash -c "$HC" >/dev/null 2>&1
 # 1c. installation statistics (a core that has them): this fresh server was started as a user's would be (setting on; the dead proxy catches any call), so it
 # must say it would report: the key is in the image (an ID starting mc1-), the channel is the image's. Every server started after this one has statistics off.
 M0=$($S mount "${CTRS[0]}" 2>/dev/null); SJ="$M0/opt/modcron/app/modcron-server.jar"
-if sudo unzip -l "$SJ" 2>/dev/null | grep -q 'com/modcron/server/statistics/InstallationStatistics.class'; then
-  HASKEY=0; sudo unzip -l "$SJ" 2>/dev/null | grep -q 'META-INF/modcron/installation-statistics.properties' && HASKEY=1
+SJL=$(sudo unzip -l "$SJ" 2>/dev/null)   # (not piped into grep -q: under pipefail unzip would be cut off)
+if grep -q 'com/modcron/server/statistics/InstallationStatistics.class' <<< "$SJL"; then
+  HASKEY=0; grep -q 'META-INF/modcron/installation-statistics.properties' <<< "$SJL" && HASKEY=1
   [ "${SMOKE_EXPECT_STATS_KEY:-0}" != 1 ] || [ $HASKEY = 1 ] || fail "this build was to carry the installation statistics key, and the server jar has none"
   SJN=$(api "$V1" installation-statistics)
   STATSOUT=$(printf '%s' "$SJN" | python3 -c '
