@@ -1,0 +1,7 @@
+Source commits:
+  modcron-core c894f2b9a50f8b707c9ff032baf10dd33937913d
+  modcron-nodes 2e8206eb2a40fa063880229d7f12a277dc046dc2
+  modcron-nodes-microsoft c2255ab290e126c2a616dcbdb277942f6d3ff0fb
+  modcron-nodes-google 77788d2b7a29ecebf558ff8abe09e28a112d3042
+  modcron-nodes-gowa 4fcdb0275554314fb835adfe24b795253ed5bae6
+  modcron-ui 554541bb54d7f1cb760d4d2a0546f77d7e3a6f40
