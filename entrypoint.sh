@@ -62,7 +62,7 @@ memory_limit() {
 
 # choose_heap <v2 file> <v1 file> <MODCRON_HEAP value or empty>: sets HEAP (the -Xmx flag) and WHY, or returns 1 with
 # the reason in WHY when the start must be refused.
-# A size in the words the server's start line uses (core #150, 12 Dec): "N MB" below 1 GB; from 1 GB "N.N GB" (1024-based, one decimal below 10 GB), whole GB from 10 GB.
+# A size in the words the server's start line uses: "N MB" below 1 GB; from 1 GB "N.N GB" (1024-based, one decimal below 10 GB), whole GB from 10 GB.
 size_words() {
   mb=$1
   if [ "$mb" -lt 1024 ]; then echo "$mb MB"
