@@ -1,20 +1,24 @@
-Known issues in this build (edge-da61507, 11 December 2026). One per paragraph, plain words.
+Known issues in this build (edge-fe56fd0, 12 December 2026). One per paragraph, plain words.
 
-New in this build, and so the least proven parts of it: Link In and Link Out (flows handing messages to each other, also across namespaces), the Gate node, the Watchdog node, "Trigger now" from a Control node, "Clear and reset" for a flow, a namespace or the whole server, "Restart" in Settings › Server, `{{json path}}` in templates, HTTP Request's "While a stream is open" setting, Schedule's "Run once at start", error details on the error card, and under the bonnet: the hop limit now counts since a message last rested, and a message carries its origin and its latest 100 history entries. Tell us what you see.
+New in this build, and so the least proven parts of it: stores (the six Store nodes, the Store Changed trigger and Settings › Stores), the List, Compare Lists and Combine Lists nodes, Markdown to HTML in Transform, the Shift Out node in the GPIO plugin (0.2.0), the SQL Server and MongoDB plugins (0.1.0), "Keep waiting messages on disk" (a setting of a node, off by default: its waiting messages are written to disk and come back after a crash or power cut; a message can then arrive twice, never be lost; one case, a message handled during a stop and also restored, was judged by reading the code and by a test, not seen on a running server), installation statistics (on by default in this evaluation build; Settings › Server shows exactly what is sent, and the switch), a reset of a node now gives a running handler a quarter of a second to finish, and on servers with a heap of 256 MB or less the image runs two compiler threads (a faster start and a lower memory peak; the first requests after a start can be about a millisecond slower). Yesterday's new parts are a day old: Link In and Link Out, Gate, Watchdog, "Trigger now", "Clear and reset", "Restart". Tell us what you see.
+
+HTTP Response is on its way out: it can no longer be added to a flow, and every flow that still uses it shows a hint. It keeps working in this build. Change such flows when it suits you: delete the HTTP Response node, connect the node before it to the reply connector of the HTTP In, and set Reply on the HTTP In to "connector" (left at "wait", callers get a 504). If the deploy then says messages are waiting for the removed node, even "0 waiting", choose "delete" and deploy again; that extra step is a fault of ours. A later build removes the node.
+
+A node whose type is no longer installed (a plugin removed, or a type a newer plugin no longer has) no longer blocks a deploy when it was already deployed and has not been changed: the deploy goes through with a warning and the node stays not started. This does not yet hold for a service: while a service of a type that is no longer installed is still there, every deploy is refused ("service type … is not installed"), as in earlier builds; put the plugin back, or delete the service and the nodes that use it. Messages sent to such a node wait in its inbox; deleting the node asks what to do with them.
 
 Small servers refuse more, and end less: on the default 128 MB heap, work that would not fit is now refused in words where earlier builds could stop the server. Measured on this build, one node at a time: no case in our grid of standard nodes at their limits ends the server. The price is lower limits at 128 MB than before; more memory lifts every one of them. The ones you are most likely to meet:
  - JSON made of very many small values, parsed by HTTP Request or Transform: up to about 1 MB; 2 MB is refused.
- - XML and YAML parse, and CSV read whole as rows: up to about 0.5 to 1 MiB (read CSV in pages or by lines).
- - A text file in a non-Latin script read whole: up to about 10 MiB (plain ASCII or Latin text: 16 MiB, the node's limit). Read larger files as lines or as a stream.
- - Sign, Compress, Encrypt and Transform's base64 and text operations on text: about 8 MiB; on attachments about 12 to 16 MiB.
- - Unzip and gunzip: a result over about 28 MiB is refused (the node's own limit stays 32 MiB).
- - Encrypt and Decrypt with a passphrase use 32 MiB for the passphrase step itself, so attachments of about 8 MiB or more are refused; with a key there is no such cost.
- - JS Function: a text over about 6 MiB (non-Latin) or 8 MiB (plain) is refused; and a script that builds and returns a text of a few MiB in a non-Latin script may be refused too ("the script ran … too big"): that last one is too strict and is put right in the next build.
- - Two texts of about 8 MiB held together (a Batch or Join of two) are refused.
+ - XML and YAML parse, and CSV read whole as rows: up to about 0.5 to 1 MB (read CSV in pages or by lines).
+ - A text file in a non-Latin script read whole: up to about 10 MB (plain ASCII or Latin text: 16 MB, the node's limit). Read larger files as lines or as a stream.
+ - Sign, Compress, Encrypt and Transform's base64 and text operations on text: about 8 MB; on attachments about 12 to 16 MB.
+ - Unzip and gunzip: a result over about 28 MB is refused (the node's own limit stays 32 MB).
+ - Encrypt and Decrypt with a passphrase use 32 MB for the passphrase step itself, so attachments of about 8 MB or more are refused; with a key there is no such cost.
+ - JS Function: a text over about 6 MB (non-Latin) or 8 MB (plain) is refused; and a script that builds and returns a text of a few MB in a non-Latin script may be refused too ("the script ran … too big"): that last one is too strict and is put right in the next build.
+ - Two texts of about 8 MB held together (a Batch or Join of two) are refused.
 
-Still able to stop a small server: scripts that build very large values. Two cases are known. A JS Function or Native Function set to several workers, each building values of a megabyte or more at the same moment, can run a 128 MB server out of memory, and it exits: keep Workers at 1 on such nodes, or give the server more memory; a change that closes this is in review. A JS script that itself builds tens of megabytes of objects (measured: 20,000 objects of 2 KiB) ends a 128 MB server, where half that is refused in words. And a JS script that returns a very large message (over about 16 million characters of JSON, built from a small input) can stop the server instead of being refused; that one is put right in the next build.
+Still able to stop a small server: scripts that build very large values. Two cases are known. A JS Function or Native Function set to several workers, each building values of a megabyte or more at the same moment, can run a 128 MB server out of memory, and it exits: keep Workers at 1 on such nodes, or give the server more memory; a change that closes this is in review. A JS script that itself builds tens of megabytes of objects (measured: 20,000 objects of 2 KB) ends a 128 MB server, where half that is refused in words. And a JS script that returns a very large message (over about 16 million characters of JSON, built from a small input) can stop the server instead of being refused; that one is put right in the next build.
 
-If you chose the G1 collector at a 128 MB heap yourself (MODCRON_GC=g1, or your own Java options; the image's default there is Serial): parsing about 2 MiB of XML or YAML made of many small elements can stop the server.
+If you chose the G1 collector at a 128 MB heap yourself (MODCRON_GC=g1, or your own Java options; the image's default there is Serial): parsing about 2 MB of XML or YAML made of many small elements can stop the server.
 
 Encrypt, if you used it on yesterday's build: about one in 24 of the armored (text) files it made could not be decrypted again by the node ("The ASCII armor is not valid"). The files were sound; this build reads them. Not checked against the standalone `age` tool.
 
@@ -30,7 +34,7 @@ Link In and Link Out: streams do not cross a link. If the node after a Link In h
 
 Clear and reset discards waiting and in-flight messages for good; it shows the numbers first. Restart needs the container image or `run.sh` to start the server again; started by a bare `java -jar` the server simply exits with code 75.
 
-Answering many large web requests at once on a small server: with answers of several MiB built by a script and a dozen callers at once at a 128 MB heap, some callers get 504 or 503 in words while others are served. Nothing is lost silently and the server stays up; a larger heap removes it.
+Answering many large web requests at once on a small server: with answers of several MB built by a script and a dozen callers at once at a 128 MB heap, some callers get 504 or 503 in words while others are served. Nothing is lost silently and the server stays up; a larger heap removes it.
 
 A small server given more work than it can take: besides answering 503 at the door, it can refuse a message one step later, after HTTP In has already answered "accepted"; that message leaves by the error output of the node that was sending it, in words. Connect error outputs on flows where that matters.
 
@@ -54,7 +58,7 @@ Microsoft and Google mail: "send" answers ok when the service has accepted the m
 
 Large files without streams: File Read (lines, chunks) and CSV read one page of a file, and refuse a larger file in words instead of cutting it. For large files use File Read's stream output.
 
-HTML Extract needs about 15 times a page's size in working memory; its default page limit is 2 MiB. On a bigger server raise "Largest HTML".
+HTML Extract needs about 15 times a page's size in working memory; its default page limit is 2 MB. On a bigger server raise "Largest HTML".
 
 Schedule, cron: an expression that combines a "nearest weekday" day (such as 1W) with a list of weekdays is worked out differently from some other cron tools. If you use that combination, check when it actually runs.
 
@@ -71,3 +75,5 @@ Settings › Server can change server settings, but most take effect only after 
 Not checked: runs longer than 24 hours; real Microsoft, Google, WhatsApp, Telegram or other provider accounts; a real company proxy; a TLS upstream behind HTTP Stream In; the limits above with two large jobs at once (they were measured one node at a time); this build on a Raspberry Pi before it was published (yesterday's was). Tell us what you see.
 
 HTTP Request with "While a stream is open: is ignored": a caller held by an HTTP In whose request was ignored is not answered at once; it waits for the HTTP In's own time limit (504). Use "waits" where a caller is held; whether an ignored caller should be answered at once is open.
+
+On a small server (128 MB), a large job that follows other large jobs can be refused after waiting 30 seconds although the memory it needs is only held by garbage of the earlier jobs (seen with three passphrase Encrypts in a row: the first is given its 32 MB, a later one may be refused). Nothing is lost: the message leaves by the error output in words, and sending it again later works. A fix is being built (#549).
