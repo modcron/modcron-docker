@@ -62,6 +62,13 @@ memory_limit() {
 
 # choose_heap <v2 file> <v1 file> <MODCRON_HEAP value or empty>: sets HEAP (the -Xmx flag) and WHY, or returns 1 with
 # the reason in WHY when the start must be refused.
+# A size in the words the server's start line uses (core #150, 12 Dec): "N MB" below 1 GB; from 1 GB "N.N GB" (1024-based, one decimal below 10 GB), whole GB from 10 GB.
+size_words() {
+  mb=$1
+  if [ "$mb" -lt 1024 ]; then echo "$mb MB"
+  elif [ "$mb" -lt 10240 ]; then t=$(( (mb * 10 + 512) / 1024 )); echo "$((t / 10)).$((t % 10)) GB"
+  else echo "$(( (mb + 512) / 1024 )) GB"; fi
+}
 choose_heap() {
   if [ -n "$3" ]; then
     case "$3" in
@@ -84,10 +91,10 @@ choose_heap() {
     mb=$((limit_mb - RESERVE_MB))
     if [ "$mb" -lt "$MIN_HEAP_MB" ]; then
       mb=$MIN_HEAP_MB
-      WHY="container memory limit ${limit_mb} MB minus ${RESERVE_MB} MB is below the minimum, so the minimum ${MIN_HEAP_MB}m"
+      WHY="container memory limit $(size_words "$limit_mb") minus $(size_words "$RESERVE_MB") is below the minimum, so the minimum ${MIN_HEAP_MB}m"
       # The server itself now says, at start and in Settings > About, when a container is too small for its heap.
     else
-      WHY="container memory limit ${limit_mb} MB minus ${RESERVE_MB} MB"
+      WHY="container memory limit $(size_words "$limit_mb") minus $(size_words "$RESERVE_MB")"
     fi
     HEAP="-Xmx${mb}m"
   else
