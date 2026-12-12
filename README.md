@@ -283,7 +283,7 @@ What is known to be wrong in this `edge` (each build lists its own):
   components; builds before today do not know Link, Gate or Watchdog nodes and refuse to deploy flows that use them.
   Export before going back.
 - Plugins: Settings › Browse plugins lists the public catalogue. Plugins built for a newer Node API than a server has
-  are refused in words ("Update Modcron to use it"); this build has Node API 0.9. A plugin that talks to hardware or
+  are refused in words ("Update Modcron to use it"); this build has Node API 0.10. A plugin that talks to hardware or
   native code runs its nodes only after you allow it in `modcron.plugins.native-access` and restart. The newer plugins
   in the catalogue are marked beta: they have been run against stand-ins, not against the real services.
 - LLM and speech plugin 0.1.0: under memory pressure, Speech to Text can lose a transcript after uploading the
@@ -312,7 +312,7 @@ What is known to be wrong in this `edge` (each build lists its own):
   "Restart now" is beside them.
 - Not checked: runs longer than 24 hours; real Microsoft, Google, WhatsApp, Telegram or other provider accounts; a
   real company proxy; a TLS upstream behind HTTP Stream In; the limits above with two large jobs at once (they were
-  measured one node at a time); this build on a Raspberry Pi before it was published (yesterday's was). Tell us what
+  measured one node at a time); this build on a Raspberry Pi before it was published (an earlier build was). Tell us what
   you see.
 - HTTP Request with "While a stream is open: is ignored": a caller held by an HTTP In whose request was ignored is not
   answered at once; it waits for the HTTP In's own time limit (504). Use "waits" where a caller is held; whether an
@@ -355,19 +355,19 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## This build
 
-`edge-da61507`, built 11 December 2026 from:
+`edge-fe56fd0`, built 12 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `da61507f605b62425ab46d625604a2437c7222fd` |
-| modcron-node-api | `9dee96e34da863b09974f689e234c44ccf7d056f` (Node API 0.9.0) |
-| modcron-ui | `7200263ae084f8cffac2008b2800bda6acb4e0dc` |
-| modcron-nodes | `2f7de40744184c7197104ec13a05d6658c034494` (0.6.0) |
-| modcron-nodes-microsoft | `c2255ab290e126c2a616dcbdb277942f6d3ff0fb` (0.5.1) |
-| modcron-nodes-google | `77788d2b7a29ecebf558ff8abe09e28a112d3042` (0.5.1) |
-| modcron-nodes-gowa | `4fcdb0275554314fb835adfe24b795253ed5bae6` (0.5.1) |
-| modcron-docker | `5485a961b9c278d743c7ebbb0a895c30fc252051` |
+| modcron-core | `fe56fd0eadca7ef505e891e618a363950de5c203` |
+| modcron-node-api | `0d2e71a1c1934319e654042ad914138c92f64bcd` (Node API 0.10.0) |
+| modcron-ui | `2db594f346c452f873755bfa87ca64696b113694` |
+| modcron-nodes | `ec02fa5231c93c077913763967fec8873e37b91c` (0.7.0) |
+| modcron-nodes-microsoft | `9d3bf770032b708810e864bd90d5c38626062b2c` (0.5.2) |
+| modcron-nodes-google | `4066fec9af1a0d3f327e895ec94967959c44ef36` (0.5.2) |
+| modcron-nodes-gowa | `0be0a3c7d4713d3f6fa4b61ea67f175d04b878c4` (0.5.2) |
+| modcron-docker | `ac19fdb6964b452558d837e68de2228518dde3f1` |
 
-Digest `sha256:cf27ac530d18db7a9baeccaac5a3ca34c6982a7dca35148368b0268034791788` (manifest list, amd64 and arm64).
+Digest `sha256:39963d459c2e231e9e22a033dd23494eb0dd6c7d4c6a8b9084dee1da2df099da` (manifest list, amd64 and arm64).
 The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
-Earlier: `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Earlier: `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
