@@ -145,6 +145,30 @@ control groups are switched on, and then Modcron cannot see its limit, logs `no 
 
 Or skip the limit and give the heap yourself: `-e MODCRON_HEAP=128m` (at least `128m`).
 
+## Raspberry Pi image (`edge-raspi`)
+
+`ghcr.io/modcron/modcron:edge-raspi` (and `edge-raspi-<commit>`) is the same Modcron as `edge` of the same build, for 64-bit
+Raspberry Pi OS (arm64 only), with three hardware and home-automation plugins already in it: **GPIO** (also I2C and SPI),
+**Home Assistant** and **Bluetooth**. **Status: unproven**: not yet tried on real hardware by us; the line in the known issues
+says so until it has been. (The first image may carry only some of the three; Bluetooth then follows.)
+
+- **Which hardware it can reach is set by the compose file, not by the image**: an image cannot give itself access to your Pi's
+  devices. Start from [`examples/compose.raspi.yml`](examples/compose.raspi.yml): it lists `/dev/gpiochip0`, `/dev/i2c-1`
+  and `/dev/spidev0.*` and adds your Pi's group numbers. It does not use `privileged: true`. Take out the lines for devices
+  your Pi does not have (Docker will not start a container with a missing device), and switch I2C and SPI on in
+  `raspi-config` first.
+- **Group numbers differ between systems.** Read yours with `stat -c %g /dev/gpiochip0 /dev/i2c-1 /dev/spidev0.0` and put
+  them in a `.env` file beside the compose file as `GPIO_GID`, `I2C_GID` and `SPI_GID`.
+- **Native code.** The GPIO plugin talks to the Pi's hardware through native code, so this image allows it for
+  `modcron-nodes-gpio` and says so in the start log (`native access pre-allowed for ...`). If you set
+  `modcron.plugins.native-access` yourself (environment, option or settings file), your list is used as it is.
+- **Bluetooth** uses the Pi's own BlueZ through D-Bus; nothing Bluetooth runs inside the container. The compose file mounts
+  the folder `/run/dbus` read-only and sets `DBUS_SYSTEM_BUS_ADDRESS`. On Raspberry Pi OS (Debian 13) any user may talk to
+  BlueZ. On older systems only the Pi's `bluetooth` group may, and that is checked on the Pi by user number, so
+  `group_add` does not help: create a user on the Pi with number 10001 in that group
+  (`sudo useradd -r -M -s /usr/sbin/nologin -u 10001 -G bluetooth modcron-bt`).
+- Memory is as in the section above: switch on memory control groups, then the heap follows `mem_limit`.
+
 ## Updating
 
 Pull the new image and recreate the container on the same `/data` volume; your flows, secrets and settings stay. Export
