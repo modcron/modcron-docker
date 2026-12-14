@@ -404,6 +404,7 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 ## Tags
 
 - `edge`: the latest pre-release build.
+- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-6788f5c`, digest `sha256:27d90c042606a51dbe5d6b99fee34eb9539d0631cee080770c0d87400675d845`.
 - `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
 - `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one build, never moved. Labels on the image name every commit inside it
   (`com.modcron.*.revision`).
