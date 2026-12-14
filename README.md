@@ -148,9 +148,7 @@ Or skip the limit and give the heap yourself: `-e MODCRON_HEAP=128m` (at least `
 ## Updating
 
 Pull the new image and recreate the container on the same `/data` volume; your flows, secrets and settings stay. Export
-your flows first while this is a pre-release. If a flow uses the **LLM node**, install "LLM and speech" from Settings ›
-Browse plugins after updating: from this build the LLM node is a plugin, and until it is installed that node is not
-started (the flow shows it in words) and deploys that include it are refused.
+your flows first while this is a pre-release. The LLM and speech nodes are a plugin (Modcron LLM nodes) that this image already includes, so a flow that uses them keeps running after the update.
 
 ## Stopping
 
@@ -188,28 +186,40 @@ it must be reached from outside.
 
 What is known to be wrong in this `edge` (each build lists its own):
 
-- New in this build, and so the least proven parts of it: stores (the six Store nodes, the Store Changed trigger and
-  Settings › Stores), the List, Compare Lists and Combine Lists nodes, Markdown to HTML in Transform, the Shift Out
-  node in the GPIO plugin (0.2.0), the SQL Server and MongoDB plugins (0.1.0), "Keep waiting messages on disk" (a
-  setting of a node, off by default: its waiting messages are written to disk and come back after a crash or power
-  cut; a message can then arrive twice, never be lost; one case, a message handled during a stop and also restored,
-  was judged by reading the code and by a test, not seen on a running server), installation statistics (on by default
-  in this evaluation build; Settings › Server shows exactly what is sent, and the switch), a reset of a node now gives
-  a running handler a quarter of a second to finish, and on servers with a heap of 256 MB or less the image runs two
-  compiler threads (a faster start and a lower memory peak; the first requests after a start can be about a
-  millisecond slower). Yesterday's new parts are a day old: Link In and Link Out, Gate, Watchdog, "Trigger now",
-  "Clear and reset", "Restart". Tell us what you see.
-- HTTP Response is on its way out: it can no longer be added to a flow, and every flow that still uses it shows a
-  hint. It keeps working in this build. Change such flows when it suits you: delete the HTTP Response node, connect
-  the node before it to the reply connector of the HTTP In, and set Reply on the HTTP In to "connector" (left at
-  "wait", callers get a 504). If the deploy then says messages are waiting for the removed node, even "0 waiting",
-  choose "delete" and deploy again; that extra step is a fault of ours. A later build removes the node.
-- A node whose type is no longer installed (a plugin removed, or a type a newer plugin no longer has) no longer blocks
-  a deploy when it was already deployed and has not been changed: the deploy goes through with a warning and the node
-  stays not started. This does not yet hold for a service: while a service of a type that is no longer installed is
-  still there, every deploy is refused ("service type … is not installed"), as in earlier builds; put the plugin back,
-  or delete the service and the nodes that use it. Messages sent to such a node wait in its inbox; deleting the node
-  asks what to do with them.
+- New in this build, and so the least proven parts of it: help you can read (a node's Help tab and the settings
+  screens are set in paragraphs at a readable width, the palette's hover shows a short summary of the node instead of
+  its whole description, a field's long help shows its first paragraph with More for the rest, and 29 standard node
+  types have rewritten help under headings: Change, Router, Filter, Template, Transform, Delay, Join, Schedule,
+  Watchdog, MQTT In and Out, JS Function, HTTP Request, HTTP In, HTTP Stream In, the four File nodes, Split, Batch,
+  XML, YAML, Regex, List, Combine Lists, Compare Lists, Date and Time and Execute Script; the rest follow); a new
+  Native Function starts with a few working, commented lines instead of a bare return (JS Function gets the same in
+  the next build; the Insert menu of ready-made lines and the reference beside the editor also come in the next build:
+  the server side is in, the editor side is not); the LLM plugin (Modcron LLM nodes) is now part of the image, so
+  Agent, Agent Tool, Tool Result, LLM Completion, Speech to Text, Text to Speech and OpenAI Realtime Speech are on the
+  palette without installing (the Agent has only ever run against stand-in model servers, never a real provider: tell
+  us what you see); key actions follow one rule everywhere (see "Keys and node actions"); services say more about
+  themselves: Microsoft 365 and Email accounts have a Test action (it checks the sign-in, or the mail server's sending
+  and receiving sides, and changes nothing), a service's actions can be used from the service line of a node's panel
+  in Operate, and signing in again clears the server's own "cannot sign in" at once (with the Microsoft plugin the
+  "not working" status and its alarm still stay until the next message goes through: being put right); an inbox that
+  the server closed for memory and that has since emptied reopens within a second instead of staying shut (before, two
+  closed inboxes could hold each other shut and a flow stood still); stores tidy their files sooner (small stores keep
+  about a sixth of the disk they used; a data folder from the last build opens as it is and can go back); GPIO 0.2.1:
+  Shift Out's default bit rate is now 20000 Hz (was 100000), which LED strips such as the Blinkt! follow reliably
+  (checked on a real Pi 5); a node with its own bit rate keeps it. Plugins released with it: standard nodes 0.10.0,
+  SSH 0.5.0, Microsoft 0.6.0, Email 0.2.0, GPIO 0.2.1, Bridge 0.2.0, on Node API 0.13. This morning's new parts are
+  half a day old: the loops rule and its switch, service status, the collector warning. Tell us what you see.
+- HTTP Response is removed in this build. A flow that still has the node keeps running and other changes deploy as
+  before, but the node is not started (a warning at the check, a line in the server log), and callers of that flow get
+  "504 No answer from the flow in time" after the HTTP In's wait time (30 seconds unless the node sets another) until
+  the flow is changed. To change it: delete the HTTP Response node, set Reply on the HTTP In to "connector", and
+  connect the node that makes the answer to the HTTP In's reply connector. If the deploy then says messages are
+  waiting for the removed node (requests that came in meanwhile), choose "Merge or delete…", delete them, and deploy
+  again. An HTTP In saved with Reply "wait" shows it as an older setting; change it to "connector" when you rewire.
+- A node or service whose type is no longer installed (a plugin removed, or a type a newer plugin no longer has) does
+  not block a deploy when it was already deployed and has not been changed: the deploy goes through with a warning and
+  the node stays not started. Messages sent to such a node wait in its inbox; deleting the node asks what to do with
+  them.
 - Small servers refuse more, and end less: on the default 128 MB heap, work that would not fit is now refused in words
   where earlier builds could stop the server. Measured on this build, one node at a time: no case in our grid of
   standard nodes at their limits ends the server. The price is lower limits at 128 MB than before; more memory lifts
@@ -223,32 +233,42 @@ What is known to be wrong in this `edge` (each build lists its own):
   - Unzip and gunzip: a result over about 28 MB is refused (the node's own limit stays 32 MB).
   - Encrypt and Decrypt with a passphrase use 32 MB for the passphrase step itself, so attachments of about 8 MB
     or more are refused; with a key there is no such cost.
-  - JS Function: a text over about 6 MB (non-Latin) or 8 MB (plain) is refused; and a script that builds and
-    returns a text of a few MB in a non-Latin script may be refused too ("the script ran … too big"): that last
-    one is too strict and is put right in the next build.
+  - JS Function: a text over about 6 MB (non-Latin) or 8 MB (plain) is refused. A script that builds a text itself
+    from a small message is not limited by this: it gives a result up to the node's cap (about 16 million
+    characters).
   - Two texts of about 8 MB held together (a Batch or Join of two) are refused.
-- Still able to stop a small server: scripts that build very large values. Two cases are known. A JS Function or
-  Native Function set to several workers, each building values of a megabyte or more at the same moment, can run a 128
-  MB server out of memory, and it exits: keep Workers at 1 on such nodes, or give the server more memory; a change
-  that closes this is in review. A JS script that itself builds tens of megabytes of objects (measured: 20,000 objects
-  of 2 KB) ends a 128 MB server, where half that is refused in words. And a JS script that returns a very large
-  message (over about 16 million characters of JSON, built from a small input) can stop the server instead of being
-  refused; that one is put right in the next build.
+- Scripts that build very large values on a small server. A JS Function set to several workers, each building values
+  of several MB at the same moment, is now refused in words at 128 MB (checked with 4 and 6 workers). A Native
+  Function is trusted code: the server does not limit the memory it uses, and one that builds very large values can
+  end a small server. Two JS cases were last measured on the 12 December build and not again on this one: a script
+  that itself builds tens of MB of objects (20,000 objects of 2 KB) ended a 128 MB server, and a script returning over
+  about 16 million characters of JSON built from a small input could stop the server instead of being refused. On a
+  128 MB server a JS Function cannot return about 4 MB of JSON made of many small objects (refused in words); the same
+  size as text is fine; the estimate behind this is being checked.
+- Large JSON requests at 128 MB. A JSON body of 64 KB or more sent to HTTP In reserves the working memory its parsed
+  copy needs before it is read. When that memory isn't free, the body is turned away unread with "503 Busy" and a
+  Retry-After header; small requests keep their share. Two large requests at once that don't both fit: one is taken,
+  the other is asked to retry.
 - If you chose the G1 collector at a 128 MB heap yourself (MODCRON_GC=g1, or your own Java options; the image's
-  default there is Serial): parsing about 2 MB of XML or YAML made of many small elements can stop the server.
-- Encrypt, if you used it on yesterday's build: about one in 24 of the armored (text) files it made could not be
-  decrypted again by the node ("The ASCII armor is not valid"). The files were sound; this build reads them. Not
-  checked against the standalone `age` tool.
-- If a flow uses the old LLM node: install "LLM and speech" from Settings › Browse plugins; flows made with the built-
-  in LLM node then run unchanged. A node of a type that has been replaced shows a hint naming its replacement.
+  default there is Serial): parsing about 2 MB of XML or 3 MB of YAML made of many small elements can end the server.
+  With the image's collector it is refused in words (30 runs).
+- If a flow uses the old built-in LLM node: its replacement is in the LLM plugin (Modcron LLM nodes), which is now
+  part of the image; such flows run unchanged. A node of a type that has been replaced shows a hint naming its
+  replacement.
 - Small servers use a different memory collector: below a 256 MB heap the server runs the Serial collector, from 256
   MB the G1 collector. MODCRON_GC=g1 or MODCRON_GC=serial chooses it yourself. Pauses of up to about 0.2 seconds are
   normal on a small server.
-- Loops: a loop that waits a second or more each round (a Delay, a timed Batch) now runs for as long as you like. A
-  loop with no wait in it is still stopped at 1,000 hops. A loop closed by a Control node's "Trigger now" starts a new
-  message each round and may run at most ten rounds a second: a faster one is not slowed, it is stopped (the round
-  over the limit leaves by the Control node's error output and the loop ends there); put a Delay in such a loop. The
-  draft check names it.
+- Loops: a message is now stopped only when, after a thousand hops without a wait, it goes three times round a loop
+  with nothing about it changed and no wait in between; it leaves by the error output, naming the nodes it circled. A
+  loop that changes the message each time round, or waits a second or more each time round, runs for as long as you
+  like; after a million hops without a wait the server raises one alarm for the flow and lets it run. A loop that
+  legitimately sees the same message each time round (working through a queue of identical items) can switch the
+  stopping off in the flow's settings ("Stop loops that make no progress"). In the message view of a stopped loop the
+  words are on the last card, at the far right of a long path: scroll to the end. A loop that copies messages each
+  time round (a Split inside it) is no longer ended by a count: the memory for waiting messages bounds it and its
+  error outputs say so. A loop closed by a Control node's "Trigger now" starts a new message each time round and may
+  run at most ten rounds a second: a faster one is stopped at the Control node's error output; put a Delay in such a
+  loop.
 - Gate: on Hold, messages wait in the Gate's own inbox, so its inbox limit, or else the server's memory for inboxes,
   bounds how much it can hold; when that is reached, senders' messages are refused to their error outputs. Going back
   to an older build forgets each Gate's state.
@@ -264,7 +284,8 @@ What is known to be wrong in this `edge` (each build lists its own):
   later, after HTTP In has already answered "accepted"; that message leaves by the error output of the node that was
   sending it, in words. Connect error outputs on flows where that matters.
 - Waiting messages live in memory: a clean stop or restart saves them and brings them back; a crash or a power cut
-  loses what was waiting in inboxes. An option to keep a node's waiting messages on disk is being built.
+  loses what was waiting in inboxes, except for nodes with "Keep waiting messages on disk" switched on (a message can
+  then arrive twice, never be lost). Not yet tried with a real power cut, only with the process killed.
 - Streams: a stream that nothing moves on for 2 minutes is ended (Engine settings, "stream idle", per node; the
   smaller value of the nodes on it counts). When a stream breaks, everything already received is delivered first, then
   the failure; Stream Buffer sends the piece it was holding. Stream in Collect mode: its `ended` message does not yet
@@ -283,11 +304,9 @@ What is known to be wrong in this `edge` (each build lists its own):
   components; builds before today do not know Link, Gate or Watchdog nodes and refuse to deploy flows that use them.
   Export before going back.
 - Plugins: Settings › Browse plugins lists the public catalogue. Plugins built for a newer Node API than a server has
-  are refused in words ("Update Modcron to use it"); this build has Node API 0.10. A plugin that talks to hardware or
+  are refused in words ("Update Modcron to use it"); this build has Node API 0.13. A plugin that talks to hardware or
   native code runs its nodes only after you allow it in `modcron.plugins.native-access` and restart. The newer plugins
   in the catalogue are marked beta: they have been run against stand-ins, not against the real services.
-- LLM and speech plugin 0.1.0: under memory pressure, Speech to Text can lose a transcript after uploading the
-  recording (the error says so); fixed in 0.2.0.
 - Microsoft and Google mail: "send" answers ok when the service has accepted the mail for sending, which is not yet
   delivery. An address that comes from the message must be one address or a list; text holding several addresses is
   refused in words.
@@ -303,28 +322,37 @@ What is known to be wrong in this `edge` (each build lists its own):
   it connects out), TCP Out and TCP Request, and on the WhatsApp plugin. It is not on the Microsoft and Google
   plugins.
 - Raspberry Pi: Raspberry Pi OS ignores Docker memory limits until memory cgroups are switched on (README, "On a
-  Raspberry Pi"); without that the server takes a 512 MB heap. Checked on a Pi 5 with 2 GB on yesterday's build:
-  starts in about 5.5 seconds; 50 nodes for an hour at a 128 MB heap, about 300 MB in use.
+  Raspberry Pi"); without that the server takes a 512 MB heap. Checked on a Pi 5 with 2 GB on the 12 December build:
+  starts in about 4.8 seconds; 50 nodes for an hour at a 128 MB heap, about 300 MB in use.
 - A small server accepts fewer WebSocket and TCP connections and fewer streams at once than a large one, because they
   are counted against memory: about 40 inbound WebSockets and about 27 streams at a 128 MB heap.
   modcron.connections.memory raises it.
-- Settings › Server can change server settings, but most take effect only after a restart; the tab says which, and
-  "Restart now" is beside them.
-- Not checked: runs longer than 24 hours; real Microsoft, Google, WhatsApp, Telegram or other provider accounts; a
-  real company proxy; a TLS upstream behind HTTP Stream In; the limits above with two large jobs at once (they were
-  measured one node at a time); this build on a Raspberry Pi before it was published (an earlier build was). Tell us what
-  you see.
-- HTTP Request with "While a stream is open: is ignored": a caller held by an HTTP In whose request was ignored is not
-  answered at once; it waits for the HTTP In's own time limit (504). Use "waits" where a caller is held; whether an
-  ignored caller should be answered at once is open.
-- On a small server (128 MB), a large job that follows other large jobs can be refused after waiting 30 seconds
-  although the memory it needs is only held by garbage of the earlier jobs (seen with three passphrase Encrypts in a
-  row: the first is given its 32 MB, a later one may be refused). Nothing is lost: the message leaves by the error
-  output in words, and sending it again later works. A fix is being built (#549).
+- Settings › Server can change server settings, but most take effect only after a restart; the tab says which.
+  "Restart now" appears there only while a changed setting is waiting for a restart; with nothing waiting there is no
+  restart in the editor yet (a permanent button comes in the next build): use `docker compose restart` meanwhile. On a
+  server in locked-down mode the restart call is refused even with a whole-server Configure key (it is meant to be
+  allowed there: being put right).
+- Not checked: runs longer than 24 hours; a real power cut; real Microsoft, Google, WhatsApp, Telegram or other
+  provider accounts, and the Agent against a real model; the Bridge between two real machines; a real company proxy; a
+  TLS upstream behind HTTP Stream In; the limits above with two large jobs at once (they were measured one node at a
+  time); this build on a Raspberry Pi before it was published. Tell us what you see.
+- Sign of a very large text (8 MB of non-ASCII text), two at once on a 128 MB server: such a Sign needs more working
+  memory than the server shares out, so it is given only when nothing else large is running; two at once are sometimes
+  both refused in words (in our runs about seven times in ten). 7 MB and less, one at a time, or a 256 MB heap, work.
+- A read that needs nearly all of a small server's free memory (20 MB of text at 128 MB) may be given once just after
+  a deploy and refused in words after it.
+- Keys and node actions: actions that look after a credential (Generate key and Replace key on Sign, Encrypt, SSH
+  Command and SFTP; Forget host key; Rotate host key on SSH In and SFTP In; Unpair on the Bridge; a service's Sign in
+  again) now need what setting that credential directly needs: a Configure key; on a server in locked-down mode a
+  whole-server Configure key; in strict locked-down mode they are refused in words. This needs the plugin versions
+  released with this build (standard nodes 0.10.0, SSH 0.5.0, Bridge 0.2.0); with older versions of those plugins,
+  plain locked-down mode still refuses these actions even with a Configure key. Sign's alarm about a missing key still
+  says "in Operate", though Generate key needs a Configure key.
 
 ## Plugins included
 
 - **Standard nodes:** Schedule, HTTP In and HTTP Request, Change, Router, Split, Join, JS Function and more.
+- **LLM and speech (Modcron LLM nodes):** Agent, Agent Tool, Tool Result, LLM Completion, Speech to Text, Text to Speech and OpenAI Realtime Speech (needs your own provider account).
 - **Microsoft 365:** mail, calendar, contacts, files, Excel, Teams, To Do, Planner and other Microsoft Graph calls (needs
   your own Microsoft app registration).
 - **Google:** Gmail, Calendar, Contacts, Drive, Sheets, Tasks and other Google API calls (needs your own Google OAuth
@@ -355,19 +383,22 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## This build
 
-`edge-ba04931`, built 14 December 2026 from:
+`edge-6788f5c`, built 14 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `ba049314b5736e4c8766a674662c78a4289fce18` |
-| modcron-node-api | `a78a10a752de496ebe9a80d4b35a94ff94e17b73` (Node API 0.12.0) |
-| modcron-ui | `03563f78f62450738cc42f0eb93df1af26eb05aa` |
-| modcron-nodes | `cf8faad43cabd11de792ea404d7bee98df8005f1` (0.9.1) |
-| modcron-nodes-microsoft | `9d3bf770032b708810e864bd90d5c38626062b2c` (0.5.2) |
-| modcron-nodes-google | `4066fec9af1a0d3f327e895ec94967959c44ef36` (0.5.2) |
-| modcron-nodes-gowa | `0be0a3c7d4713d3f6fa4b61ea67f175d04b878c4` (0.5.2) |
-| modcron-docker | `93f93e4d33d86d2afb8cb6c8896d852fd77a4485` |
+| modcron-core | `6788f5c1b7c11a6fa641020dfbb7a9c83c4d5d07` |
+| modcron-node-api | `52f9208bb830259d50d7a00aa211a9f3655ad5ee` (Node API 0.13.0) |
+| modcron-ui | `d253c41a08612734d454c2affba6f26e3bcc2139` |
+| modcron-nodes (standard nodes 0.10.0) | `bfbe0895987c9097e374f422637c135c28b4eb92` |
+| modcron-nodes-microsoft (0.6.0) | `63c2c3114515f4d3972ec74a2b99dec2163decc5` |
+| modcron-nodes-google (0.5.2) | `4066fec9af1a0d3f327e895ec94967959c44ef36` |
+| modcron-nodes-gowa (0.5.2) | `0be0a3c7d4713d3f6fa4b61ea67f175d04b878c4` |
+| modcron-docker | `06271bdde5ec40d746d84e17d5e07c0e0a705856` |
 
-Digest `sha256:7a2c0d644282380d87380eb1a057913d787b68c35ce9ea21f38dc47f935a7e05` (manifest list, amd64 and arm64).
+The standard, Microsoft 365, Google and WhatsApp plugins in the image are the released jars of those versions, and so is the new LLM plugin
+(Modcron LLM nodes 0.3.0, jar sha256 `9301220abeeb998050482abca1256021bf844fb1e7abfcb82d8ece49b529a35a`).
+
+Digest `sha256:354ac881fdf3e18b79f0c4cb868aee62b3b0e93a3b5fdde3c1199578909f7f48` (manifest list, amd64 and arm64).
 The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
-Earlier: `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Earlier: `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
