@@ -1,1 +1,1 @@
-- **Raspberry Pi image:** this image is new and not yet proven on real hardware. The compose example (`examples/compose.raspi.yml`) must name the devices and group numbers of your Pi; a device that is missing on your Pi stops the container from starting.
+- **Raspberry Pi image:** tried on a Raspberry Pi 5, not yet on a Pi 4. The compose example (`examples/compose.raspi.yml`) must name the devices and group numbers of your Pi; Docker refuses to start the container if a device line names one your Pi does not have.
