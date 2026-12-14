@@ -1,0 +1,1 @@
+- **Raspberry Pi image:** this image is new and not yet proven on real hardware. The compose example (`examples/compose.raspi.yml`) must name the devices and group numbers of your Pi; a device that is missing on your Pi stops the container from starting.

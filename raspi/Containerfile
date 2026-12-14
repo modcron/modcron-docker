@@ -1,0 +1,18 @@
+# Modcron for Raspberry Pi (arm64): the edge image of the same build, plus the hardware plugins and the list of those that
+# may use native code. COPY-only, like the edge image: no emulation is needed to build it, and the server inside is the
+# edge's own (same jar, same class cache).
+#   BASE=<the edge image of this build, arm64>   docker build -f raspi/Containerfile --build-arg BASE=... <context from build-raspi.sh>
+ARG BASE
+FROM ${BASE}
+
+# The bundled hardware plugins, as released: one jar per plugin id, and the checksum list that also names them
+COPY raspi-plugins/ /opt/modcron/plugins/
+# Plugins allowed to use native code while the operator has set nothing (the entrypoint says so in the start log)
+COPY NATIVE-ACCESS-PREALLOWED /opt/modcron/NATIVE-ACCESS-PREALLOWED
+COPY KNOWN-ISSUES.txt THIRD-PARTY-NOTICES /opt/modcron/
+COPY licenses/ /opt/modcron/licenses/
+COPY raspi-entrypoint.sh /opt/modcron/raspi-entrypoint.sh
+ARG PLUGIN_REVISIONS=unknown
+ENTRYPOINT ["/opt/modcron/raspi-entrypoint.sh"]
+LABEL com.modcron.flavour="raspi" \
+      com.modcron.plugins.revisions="${PLUGIN_REVISIONS}"
