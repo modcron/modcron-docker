@@ -22,7 +22,7 @@ for a in ${ARCHS:-amd64 arm64}; do
   ( sudo $E chroot "$m" $Q $JAVA -Xmx128m $NA $NOCODE -XX:AOTMode=record -XX:AOTConfiguration=/tmp/cc/app.aotconf -Xlog:disable -jar $JAR \
       --modcron.data-dir=/tmp/cc/d --modcron.ui-dir=/opt/modcron/ui --modcron.plugins.bundled-dir=/opt/modcron/plugins \
       --modcron.bundle=/opt/modcron/examples/examples.modcron-namespace.json --server.port=$port --modcron.flow-listener-port=$((port+1)) > /tmp/add-cc-$a.log 2>&1 & )
-  up=0; for i in $(seq 1 600); do grep -q 'Started ModcronServerApplication' /tmp/add-cc-$a.log 2>/dev/null && { up=1; break; }; sleep 1; done
+  up=0; for i in $(seq 1 600); do curl -sf --max-time 3 http://localhost:$port/api/v1/health 2>/dev/null | grep -q '"up"' && { up=1; break; }; sleep 1; done
   [ $up = 1 ] || { tail -5 /tmp/add-cc-$a.log; die "the record run of $a did not start"; }
   sleep 3
   pid=; for q in $(ls /proc | grep -E '^[0-9]+$'); do tr '\0' ' ' < /proc/$q/cmdline 2>/dev/null | grep -q -- "AOTMode=record.*--server.port=$port" && ! tr '\0' ' ' < /proc/$q/cmdline 2>/dev/null | grep -q -- 'chroot\|sudo' && pid=$q; done 2>/dev/null

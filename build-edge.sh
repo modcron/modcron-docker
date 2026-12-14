@@ -47,11 +47,11 @@ done
 ( cd "$SRC" && MODCRON_PLUGINS="$PLUGINS" MODCRON_DATA_DIR="$DATA" MODCRON_PORT=18480 ./run.sh $UPD > "$WORK/run.log" 2>&1 ) &
 RUNSH=$!
 for i in $(seq 1 120); do
-  grep -q 'Modcron is running' "$WORK/run.log" 2>/dev/null && break
+  curl -sf --max-time 3 http://localhost:18480/api/v1/health 2>/dev/null | grep -q '"up"' && break   # health, not a console line (the console format changed: modcron-console, 14 Dec)
   kill -0 $RUNSH 2>/dev/null || { tail -30 "$WORK/run.log"; echo "run.sh failed" >&2; exit 1; }
   sleep 5
 done
-grep -q 'Modcron is running' "$WORK/run.log" || { echo "server did not start" >&2; exit 1; }
+curl -sf --max-time 3 http://localhost:18480/api/v1/health 2>/dev/null | grep -q '"up"' || { tail -30 "$WORK/run.log"; echo "server did not start" >&2; exit 1; }
 # the java process whose command line names our data directory (never match by pattern on our own shell)
 for p in $(pgrep -x java); do tr '\0' ' ' < /proc/$p/cmdline | grep -q -- "--modcron.data-dir=$DATA" && kill -TERM $p; done
 wait $RUNSH 2>/dev/null || true
