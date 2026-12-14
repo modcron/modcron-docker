@@ -1,0 +1,37 @@
+# Modcron on a Raspberry Pi (arm64, 64-bit Raspberry Pi OS): example. NOT for the open internet: keep both ports private
+# or behind a reverse proxy. An image cannot give itself access to the Pi's hardware: the devices below are what lets the
+# GPIO, I2C and SPI nodes reach it. No `privileged: true` is needed.
+# Take out the device lines for hardware your Pi does not have: Docker refuses to start a container with a device that is missing.
+services:
+  modcron:
+    image: ghcr.io/modcron/modcron:edge-raspi   # pre-release; arm64 only
+    restart: unless-stopped
+    stop_grace_period: 90s
+    mem_limit: 512m                    # needs memory control groups switched on (README: On a Raspberry Pi)
+    ports:
+      - "127.0.0.1:8080:8080"          # UI and Server API
+      - "127.0.0.1:8081:8081"          # flows: /hooks/<namespace ID>/<path>
+    environment:
+      MODCRON_PUBLIC_URL: "http://localhost:8080"
+      # Bluetooth plugin: the host's own BlueZ is used through its D-Bus socket (nothing runs inside the container)
+      DBUS_SYSTEM_BUS_ADDRESS: "unix:path=/run/dbus/system_bus_socket"
+      # MODCRON_HEAP: "256m"
+    devices:
+      - /dev/gpiochip0:/dev/gpiochip0  # GPIO header (on every current Raspberry Pi OS, Pi 4 and Pi 5)
+      # - /dev/gpiochip4:/dev/gpiochip4  # older Pi 5 kernels name the header chip 4; where it exists mapping it too is harmless
+      - /dev/i2c-1:/dev/i2c-1          # I2C (switch it on with raspi-config first)
+      - /dev/spidev0.0:/dev/spidev0.0  # SPI (switch it on with raspi-config first)
+      - /dev/spidev0.1:/dev/spidev0.1
+    # Groups by NUMBER (the image's user has no name entry). The numbers differ between systems: read them on the Pi with
+    #   stat -c %g /dev/gpiochip0 /dev/i2c-1 /dev/spidev0.0
+    # and set GPIO_GID, I2C_GID and SPI_GID (in a .env file beside this one). The values here are from one Raspberry Pi OS (Debian 13) install.
+    group_add:
+      - "${GPIO_GID:-986}"
+      - "${I2C_GID:-988}"
+      - "${SPI_GID:-989}"
+    volumes:
+      - modcron-data:/data
+      - /run/dbus:/run/dbus:ro         # Bluetooth only; take it out if you do not use the Bluetooth plugin
+
+volumes:
+  modcron-data:
