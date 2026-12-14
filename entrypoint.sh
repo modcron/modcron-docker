@@ -60,7 +60,7 @@ memory_limit() {
   return 0
 }
 
-# choose_heap <v2 file> <v1 file> <MODCRON_HEAP value or empty>: sets HEAP (the -Xmx flag) and WHY, or returns 1 with
+# choose_heap <v2 file> <v1 file> <MODCRON_HEAP value or empty> [<meminfo file>]: sets HEAP (the -Xmx flag) and WHY, or returns 1 with
 # the reason in WHY when the start must be refused.
 # A size in the words the server's start line uses: "N MB" below 1 GB; from 1 GB "N.N GB" (1024-based, one decimal below 10 GB), whole GB from 10 GB.
 size_words() {
@@ -98,13 +98,31 @@ choose_heap() {
     fi
     HEAP="-Xmx${mb}m"
   else
-    HEAP="-Xmx$NO_LIMIT_HEAP"
-    WHY="no container memory limit found; using a $NO_LIMIT_HEAP heap. Set MODCRON_HEAP, or see README: Raspberry Pi"
+    # No limit on the container: the machine's own memory still counts (a small board, `docker run` without --memory). The
+    # default heap is the smaller of $NO_LIMIT_HEAP and the machine's memory minus the reserve, never below the minimum.
+    mt_mb=
+    if [ -r "${4:-/proc/meminfo}" ]; then
+      kb=$(sed -n 's/^MemTotal:[[:space:]]*\([0-9][0-9]*\)[[:space:]]*kB.*/\1/p' "${4:-/proc/meminfo}" 2>/dev/null | head -1)
+      case "$kb" in ''|*[!0-9]*) ;; *) [ "${#kb}" -le 12 ] && mt_mb=$((kb / 1024)) ;; esac
+    fi
+    if [ -n "$mt_mb" ] && [ $((mt_mb - RESERVE_MB)) -lt "${NO_LIMIT_HEAP%m}" ]; then
+      mb=$((mt_mb - RESERVE_MB))
+      if [ "$mb" -lt "$MIN_HEAP_MB" ]; then
+        mb=$MIN_HEAP_MB
+        WHY="no container memory limit found; this machine has $(size_words "$mt_mb") of memory, minus $(size_words "$RESERVE_MB") is below the minimum, so the minimum ${MIN_HEAP_MB}m. Set MODCRON_HEAP to choose"
+      else
+        WHY="no container memory limit found; this machine has $(size_words "$mt_mb") of memory, minus $(size_words "$RESERVE_MB"). Set MODCRON_HEAP to choose"
+      fi
+      HEAP="-Xmx${mb}m"
+    else
+      HEAP="-Xmx$NO_LIMIT_HEAP"
+      WHY="no container memory limit found; using a $NO_LIMIT_HEAP heap. Set MODCRON_HEAP, or see README: Raspberry Pi"
+    fi
   fi
 }
 # end heap
 
-choose_heap /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes "${MODCRON_HEAP:-}" || die "$WHY"
+choose_heap /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes "${MODCRON_HEAP:-}" /proc/meminfo || die "$WHY"
 echo "modcron: heap $HEAP ($WHY)"
 # Where the heap comes from, for the server to show (the server reads MODCRON_HEAP_SOURCE).
 export MODCRON_HEAP_SOURCE="$WHY"

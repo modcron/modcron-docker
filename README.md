@@ -133,7 +133,7 @@ SMB are not supported).
 Modcron's image runs on a Raspberry Pi 5 (64-bit Raspberry Pi OS, Debian 13, Docker 29, 2 GB): it pulled and was healthy in
 about 17 s. One thing to do first: **Raspberry Pi OS ignores memory limits** (`--memory`, `mem_limit:`) until memory
 control groups are switched on, and then Modcron cannot see its limit, logs `no container memory limit found` and takes a
-512 MB heap. To switch them on:
+512 MB heap, or less on a board with little memory (the machine's own memory minus 450 MB, at least 128 MB: a Pi Zero 2 W gets 128 MB). To switch them on:
 
 1. Add `cgroup_enable=memory cgroup_memory=1` to the end of the single line in `/boot/firmware/cmdline.txt` (keep it
    one line), and reboot.
