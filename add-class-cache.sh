@@ -9,7 +9,7 @@
 # step about 500 MB, one after the other, on THIS host only; the cache is only read when the image runs. Pushes nothing.
 set -uo pipefail
 TB=${1:?local tag base}; S="sudo buildah --storage-driver vfs"; IMAGE=${IMAGE:-localhost/modcron}
-JAVA=/opt/java/openjdk/bin/java; JAR=/opt/modcron/app/modcron-server.jar; NA=--enable-native-access=ALL-UNNAMED
+JAVA=/opt/java/openjdk/bin/java; JAR=/opt/modcron/app/modcron-server.jar; NA="--enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow"
 die() { echo "add-class-cache: $*" >&2; exit 1; }
 for a in ${ARCHS:-amd64 arm64}; do
   echo "== $a $(date -u +%T)"

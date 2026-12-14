@@ -237,6 +237,8 @@ fi
 # warning about the server's own libraries). It grants nothing the server does not check: whether a plugin may use native code is
 # the setting above, which the server enforces itself (an unlisted plugin's nodes do not start).
 NATIVE_ARG=--enable-native-access=ALL-UNNAMED
+# and without the JDK's own warning about the Unsafe memory methods that the server's bundled libraries (the JavaScript engine, zstd) use (modcron-console, dev-lead 14 Dec)
+UNSAFE_ARG=--sun-misc-unsafe-memory-access=allow
 if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then echo "modcron: native access allowed for: $(printf '%s' "$NA" | tr -d ' \t\r')"; fi
 
 # The class cache: the JDK's cache of the server's classes, made when the image was built (add-class-cache.sh), used when this JVM accepts it with
@@ -244,7 +246,7 @@ if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then echo "modcron: native ac
 # and the log says so in one plain line. MODCRON_CLASS_CACHE=false switches it off.
 JAR=$APP/app/modcron-server.jar; CACHE_ARG=; QUIET_ARG=-Xlog:aot=off,cds=off
 if [ "${MODCRON_CLASS_CACHE:-true}" != false ] && [ -f "$APP/app/app.aot" ]; then
-  if java "$HEAP" $GC_FLAG ${NATIVE_ARG:+"$NATIVE_ARG"} -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
+  if java "$HEAP" $GC_FLAG ${NATIVE_ARG:+"$NATIVE_ARG"} "$UNSAFE_ARG" -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
     CACHE_ARG=-XX:AOTCache=$APP/app/app.aot; echo "modcron: class cache: in use"
   else echo "modcron: class cache: not used (it doesn't match this image or these settings)"; fi
 elif [ "${MODCRON_CLASS_CACHE:-true}" = false ]; then echo "modcron: class cache: off (MODCRON_CLASS_CACHE=false)"
@@ -256,7 +258,7 @@ STOPPING=0; SPID=
 trap 'STOPPING=1; [ -z "$SPID" ] || kill -TERM "$SPID" 2>/dev/null' TERM INT
 [ "$STOPPING" = 0 ] || exit 143
 T0=$(date +%s)
-java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError "-XX:OnOutOfMemoryError=touch $DATA/out-of-memory.marker" -XX:TrimNativeHeapInterval=5000 $GC_ARGS ${CI_ARGS:+"$CI_ARGS"} -jar "$JAR" \
+java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} "$UNSAFE_ARG" ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError "-XX:OnOutOfMemoryError=touch $DATA/out-of-memory.marker" -XX:TrimNativeHeapInterval=5000 $GC_ARGS ${CI_ARGS:+"$CI_ARGS"} -jar "$JAR" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \

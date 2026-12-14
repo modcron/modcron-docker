@@ -44,6 +44,8 @@ grep -q '^modcron: heap -Xmx' "$T/fresh.log" || fail "no heap line at start"
 echo "start-up: health 200 after $(python3 -c "import time;print(round(time.time()-$T0,1))") s from the run command (this machine's load counts: compare runs, not machines); $(grep -a '^modcron: class cache' "$T/fresh.log" | sed 's/^modcron: class cache: //' | tr '\n' '|')"
 [ "$(grep -c 'truffleattach' "$T/fresh.log")" = 0 ] || fail "the script engine's start-up warning (Truffle, 'truffleattach') is in the log: its cache folder is not writable"
 echo "start: $(grep -m1 '^modcron: heap' "$T/fresh.log" | cut -c1-120)"
+sleep 3; [ "$(grep -a -c '^WARNING:' "$T/fresh.log")" = 0 ] || fail "the JVM's own WARNING: lines are in the log at start ($(grep -a -m1 '^WARNING:' "$T/fresh.log" | cut -c1-120))"
+echo "no JVM WARNING: line at start"
 grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
 # a bundled plugin that reports a -SNAPSHOT version is allowed in a bleeding image, never in an edge image (the channel is in the image's label)
 CHAN=${SMOKE_CHANNEL:-$($S inspect "$IMG" | python3 -c 'import sys,json;d=json.load(sys.stdin);print((d.get("OCIv1",{}).get("config",{}).get("Labels") or d.get("Docker",{}).get("config",{}).get("Labels") or {}).get("com.modcron.channel",""))' 2>/dev/null)}
