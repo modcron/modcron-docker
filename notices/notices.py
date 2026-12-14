@@ -25,6 +25,8 @@ EPL_SOURCE = {('ch.qos.logback', 'logback-classic'): 'https://github.com/qos-ch/
               ('ch.qos.logback', 'logback-core'): 'https://github.com/qos-ch/logback/tree/v_{v}',
               ('jakarta.annotation', 'jakarta.annotation-api'): 'https://github.com/jakartaee/common-annotations-api/tree/{v}',
               ('org.eclipse.paho', 'org.eclipse.paho.client.mqttv3'): 'https://github.com/eclipse-paho/paho.mqtt.java/tree/v{v}'}
+# artefacts whose pom has no licence but whose jar ships the licence text (LICENSE.txt): name, and a phrase that must be in that text
+LICENCE_IN_JAR = {('com.pi4j', 'pi4j-plugin-ffm'): ('Apache License, Version 2.0', 'Apache License')}
 PROPRIETARY = {('io.luumo', 'luumo-ledger-core'): 'Luumo Factory, proprietary'}
 
 # ---- licence names (as written in poms / license-checker) -> SPDX -------------------------------------------------
@@ -153,6 +155,17 @@ def resolve_licence(g, a, v, comp):
         comp.update(raw=[], spdx=None, elected=[])
         return
     comp['url'] = pi['scm'] or pi['url']
+    if not pi['licenses'] and (g, a) in LICENCE_IN_JAR:
+        # the pom names no licence, but the jar itself ships its licence text: take it from there (checked below, never assumed)
+        want = LICENCE_IN_JAR[(g, a)]
+        try:
+            import zipfile
+            with zipfile.ZipFile(jar_for(g, a, v)) as z:
+                txt = z.read('LICENSE.txt').decode('utf-8', 'replace')
+            if want[1] in txt:
+                pi['licenses'] = [want[0]]
+        except Exception:
+            pass
     comp['org'] = pi['org']
     comp['raw'] = pi['licenses']
     ids = []
