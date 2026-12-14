@@ -111,6 +111,17 @@ for jar in "$DATA"/plugins/*.jar; do
   [ ! -e "$CTX/plugins/$id.jar" ] || { echo "two plugin jars with the plugin id $id: the image must hold one jar per plugin" >&2; exit 1; }
   cp "$jar" "$CTX/plugins/$id.jar"          # file name = plugin id (the entrypoint's copy rule goes by name)
 done
+# RELEASE_JARS="<path>=<sha256> ...": plugins bundled as the maintainer's RELEASED jar (one set of bytes per version), not built here: each file's
+# checksum must match the one given (the maintainer's), its descriptor names the plugin id, and the id must not be in the image already.
+for rj in ${RELEASE_JARS:-}; do
+  jar=${rj%%=*}; want=${rj#*=}
+  [ -f "$jar" ] || { echo "RELEASE_JARS: no file $jar" >&2; exit 1; }
+  [ "$(sha256sum "$jar" | cut -d' ' -f1)" = "$want" ] || { echo "RELEASE_JARS: $jar does not have the checksum $want" >&2; exit 1; }
+  id=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Id: //p')
+  [ -n "$id" ] || { echo "$jar has no plugin descriptor" >&2; exit 1; }
+  [ ! -e "$CTX/plugins/$id.jar" ] || { echo "two plugin jars with the plugin id $id: the image must hold one jar per plugin" >&2; exit 1; }
+  cp "$jar" "$CTX/plugins/$id.jar"; echo "bundled release jar: $id $(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Version: //p') (sha256 ${want:0:12}...)"
+done
 # Every plugin jar an edge image has shipped (so the entrypoint can tell an image's copy from a user's): the list in
 # the repo plus this build's, written back to the repo for the next build.
 ( cat "$HERE/known-plugin-sha256.txt"; for j in "$CTX"/plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) \
