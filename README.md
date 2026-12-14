@@ -148,8 +148,8 @@ Or skip the limit and give the heap yourself: `-e MODCRON_HEAP=128m` (at least `
 ## Raspberry Pi image (`edge-raspi`)
 
 `ghcr.io/modcron/modcron:edge-raspi` (and `edge-raspi-<commit>`) is the same Modcron as `edge` of the same build, for 64-bit
-Raspberry Pi OS (arm64 only), with three hardware and home-automation plugins already in it: **GPIO** (also I2C and SPI),
-**Home Assistant** and **Bluetooth**. **Status: tried on a Raspberry Pi 5 (GPIO in and out, I2C, SPI, Bluetooth scanning, restart); not yet on a Pi 4.** (The first image may carry only some of the three; Bluetooth then follows.)
+Raspberry Pi OS (arm64 only), with three plugins already in it: **GPIO** (also I2C and SPI),
+**Home Assistant** and **Bluetooth**. Home Assistant is included but has not been tried on the Pi. **Status: tried on a Raspberry Pi 5 (GPIO in and out, I2C, SPI, Bluetooth scanning, restart); not yet on a Pi 4.** (The first image may carry only some of the three; Bluetooth then follows.)
 
 - **Which hardware it can reach is set by the compose file, not by the image**: an image cannot give itself access to your Pi's
   devices. Start from [`examples/compose.raspi.yml`](examples/compose.raspi.yml): it lists `/dev/gpiochip0`, `/dev/i2c-1`

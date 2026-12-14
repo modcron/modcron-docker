@@ -41,7 +41,11 @@ while read -r id repo tag sha; do
   pid=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Id: //p')
   [ "$pid" = "$id" ] || { echo "$jar declares plugin id '$pid', not '$id'" >&2; exit 1; }
   cp "$jar" "$CTX/raspi-plugins/$id.jar"
-  PLUGIN_REVS="$PLUGIN_REVS $repo@$tag"
+  # the label names the commit of the release tag, as every label of the image does (the peeled tag for an annotated one)
+  refs=$(git ls-remote "https://github.com/modcron/$repo.git" "refs/tags/$tag" "refs/tags/$tag^{}")
+  commit=$(printf '%s\n' "$refs" | awk '/\^\{\}$/ {print $1; exit}'); [ -n "$commit" ] || commit=$(printf '%s\n' "$refs" | awk '{print $1; exit}')
+  case "$commit" in [0-9a-f]???????????????????????????????????????) ;; *) echo "cannot resolve the commit of $repo $tag" >&2; exit 1 ;; esac
+  PLUGIN_REVS="$PLUGIN_REVS $repo@$commit"
 done < "$RASPI_JARS/RELEASES"
 # The checksum list of the base's plugins plus the added jars, from the exact files
 ( cat "$CTX/base-known.sha256"; for j in "$CTX"/raspi-plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) | sort -u > "$CTX/raspi-plugins/known-image-plugins.sha256"
