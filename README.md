@@ -161,7 +161,8 @@ Raspberry Pi OS (arm64 only), with three plugins already in it: **GPIO** (also I
   listen (TCP In, UDP In, SSH In) need no port lines. Set `MODCRON_PUBLIC_URL` in the file to that same address. This opens the
   ports to everything on that network (see "Not for the open internet" below): to keep Modcron to the Pi itself, take out
   `network_mode` and use the commented `127.0.0.1` `ports:` lines. A second Modcron on the same Pi needs other ports: the
-  comment in the file shows the `command:` line, and its own volume.
+  comment in the file shows the `command:` line, and its own volume. On the Pi's own network a port that another program there already uses stops Modcron's start (the log
+  names it: `... cannot listen on tcp port ...: Address already in use`); free that port or name another one.
 - **Group numbers differ between systems.** Read yours with `stat -c %g /dev/gpiochip0 /dev/i2c-1 /dev/spidev0.0` and put
   them in a `.env` file beside the compose file as `GPIO_GID`, `I2C_GID` and `SPI_GID`.
 - **Native code.** The GPIO plugin talks to the Pi's hardware through native code, so this image allows it for
