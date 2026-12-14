@@ -135,6 +135,11 @@ cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$CTX/"
 { echo "Known issues in this Modcron pre-release (${TAGBASE:-edge-$CORE_SHORT})"; echo; grep -v '^#' "$KNOWN_ISSUES_FILE" | grep -v '^$' | grep -v '^Known issues in this build' | sed 's/\*\*//g; s/^[ \t]\+-[ \t]*/  - /; t; s/^/- /';
   [ "$CHANNEL" != bleeding ] || echo "- This is a bleeding build from the development branch: it may be broken."; } > "$CTX/KNOWN-ISSUES.txt"
 echo "$CHANNEL" > "$CTX/CHANNEL"
+# The tag this image is published under (the server shows it in its start header), and whether this core knows the launcher names
+# MODCRON_IMAGE_TAG and MODCRON_IN_CONTAINER (an older server refuses unknown MODCRON_* names, so the entrypoint exports them only when "yes")
+echo "${TAGBASE:-edge-$CORE_SHORT}" > "$CTX/IMAGE-TAG"
+if grep -rqs --include=*.java --exclude-dir=.build --exclude-dir=test 'MODCRON_IMAGE_TAG' "$SRC" 2>/dev/null; then echo yes; else echo no; fi > "$CTX/LAUNCHER-ENV"
+echo "launcher names MODCRON_IMAGE_TAG / MODCRON_IN_CONTAINER known to this core: $(cat "$CTX/LAUNCHER-ENV")"
 # The bundled plugins folder: the image's plugins are loaded from /opt/modcron/plugins, not copied.
 # The bundled plugins folder (a core that has the setting): on by default; BUNDLED_DIR=0 builds the older copy-at-start image.
 if [ "${BUNDLED_DIR:-1}" = 1 ]; then

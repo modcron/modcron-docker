@@ -9,7 +9,7 @@ FROM ${BASE}
 COPY raspi-plugins/ /opt/modcron/plugins/
 # Plugins allowed to use native code while the operator has set nothing (the entrypoint says so in the start log)
 COPY NATIVE-ACCESS-PREALLOWED /opt/modcron/NATIVE-ACCESS-PREALLOWED
-COPY KNOWN-ISSUES.txt THIRD-PARTY-NOTICES /opt/modcron/
+COPY KNOWN-ISSUES.txt THIRD-PARTY-NOTICES IMAGE-TAG /opt/modcron/
 COPY licenses/ /opt/modcron/licenses/
 COPY raspi-entrypoint.sh /opt/modcron/raspi-entrypoint.sh
 ARG PLUGIN_REVISIONS=unknown
