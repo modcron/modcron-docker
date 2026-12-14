@@ -13,7 +13,8 @@ services:
       - "127.0.0.1:8081:8081"          # flows: /hooks/<namespace ID>/<path>
     environment:
       MODCRON_PUBLIC_URL: "http://localhost:8080"
-      # Bluetooth plugin: the host's own BlueZ is used through its D-Bus socket (nothing runs inside the container)
+      # Bluetooth plugin: the host's own BlueZ is used through its D-Bus socket (nothing runs inside the container).
+      # The Pi needs a user with number 10001 in its bluetooth group, once (README: Raspberry Pi image).
       DBUS_SYSTEM_BUS_ADDRESS: "unix:path=/run/dbus/system_bus_socket"
       # MODCRON_HEAP: "256m"
     devices:

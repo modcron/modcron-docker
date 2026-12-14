@@ -162,10 +162,13 @@ Raspberry Pi OS (arm64 only), with three plugins already in it: **GPIO** (also I
   `modcron-nodes-gpio` and says so in the start log (`native access pre-allowed for ...`). If you set
   `modcron.plugins.native-access` yourself (environment, option or settings file), your list is used as it is.
 - **Bluetooth** uses the Pi's own BlueZ through D-Bus; nothing Bluetooth runs inside the container. The compose file mounts
-  the folder `/run/dbus` read-only and sets `DBUS_SYSTEM_BUS_ADDRESS`. On Raspberry Pi OS (Debian 13) any user may talk to
-  BlueZ. On older systems only the Pi's `bluetooth` group may, and that is checked on the Pi by user number, so
-  `group_add` does not help: create a user on the Pi with number 10001 in that group
-  (`sudo useradd -r -M -s /usr/sbin/nologin -u 10001 -G bluetooth modcron-bt`).
+  the folder `/run/dbus` read-only and sets `DBUS_SYSTEM_BUS_ADDRESS`. **One step on the Pi itself:** the Pi's D-Bus decides
+  by the user number, as the Pi knows it, and many systems (a fresh Raspberry Pi OS Lite on a Pi Zero 2 W did) let only a user in
+  the Pi's `bluetooth` group talk to BlueZ. Without one the plugin says `Can't connect to the host's D-Bus ... Disconnected`.
+  `group_add` does not help. Create a user with number 10001 in that group once:
+  `sudo useradd -r -u 10001 -g bluetooth -M -s /usr/sbin/nologin modcron-bt`. If the adapter is blocked the plugin says so
+  (`rfkill`); unblock it with `sudo rfkill unblock bluetooth` (on a system without `rfkill`, `bluetoothctl power on` or the
+  desktop's Bluetooth switch).
 - The start log names only the GPIO plugin as pre-allowed because only it uses native code. Bluetooth needs host access of another kind (the D-Bus folder above) and Home Assistant needs the network only.
 - Memory is as in the section above: switch on memory control groups, then the heap follows `mem_limit`.
 
