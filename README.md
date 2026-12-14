@@ -156,6 +156,12 @@ Raspberry Pi OS (arm64 only), with three plugins already in it: **GPIO** (also I
   and `/dev/spidev0.*` and adds your Pi's group numbers. It does not use `privileged: true`. Take out the lines for devices
   your Pi does not have (Docker will not start a container with a missing device), and switch I2C and SPI on in
   `raspi-config` first.
+- **Network.** The compose file uses the Pi's own network (`network_mode: host`), so Modcron is reachable at
+  `http://<the Pi's address>:8080` (for example `http://raspberrypi.local:8080`) from any machine on the same network, and flows that
+  listen (TCP In, UDP In, SSH In) need no port lines. Set `MODCRON_PUBLIC_URL` in the file to that same address. This opens the
+  ports to everything on that network (see "Not for the open internet" below): to keep Modcron to the Pi itself, take out
+  `network_mode` and use the commented `127.0.0.1` `ports:` lines. A second Modcron on the same Pi needs other ports: the
+  comment in the file shows the `command:` line, and its own volume.
 - **Group numbers differ between systems.** Read yours with `stat -c %g /dev/gpiochip0 /dev/i2c-1 /dev/spidev0.0` and put
   them in a `.env` file beside the compose file as `GPIO_GID`, `I2C_GID` and `SPI_GID`.
 - **Native code.** The GPIO plugin talks to the Pi's hardware through native code, so this image allows it for

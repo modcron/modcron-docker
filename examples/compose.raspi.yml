@@ -1,5 +1,6 @@
-# Modcron on a Raspberry Pi (arm64, 64-bit Raspberry Pi OS): example. NOT for the open internet: keep both ports private
-# or behind a reverse proxy. An image cannot give itself access to the Pi's hardware: the devices below are what lets the
+# Modcron on a Raspberry Pi (arm64, 64-bit Raspberry Pi OS): example. NOT for the open internet: this file uses the Pi's own
+# network, so Modcron listens on every address of the Pi (ports 8080 and 8081): use it on your own network only, or behind a
+# reverse proxy. An image cannot give itself access to the Pi's hardware: the devices below are what lets the
 # GPIO, I2C and SPI nodes reach it. No `privileged: true` is needed.
 # Take out the device lines for hardware your Pi does not have: Docker refuses to start a container with a device that is missing.
 services:
@@ -8,11 +9,19 @@ services:
     restart: unless-stopped
     stop_grace_period: 90s
     mem_limit: 512m                    # with MODCRON_HEAP unset the heap is this minus 450 MB, at least 128m (so 128m); needs memory control groups switched on (README: On a Raspberry Pi)
-    ports:
-      - "127.0.0.1:8080:8080"          # UI and Server API
-      - "127.0.0.1:8081:8081"          # flows: /hooks/<namespace ID>/<path>
+    # The Pi's own network: Modcron is reachable from your other machines at http://<the Pi's address>:8080, and nodes that
+    # listen (TCP In, UDP In, SSH In) need no port lines. If you want only the Pi itself to reach it, take out `network_mode`
+    # and use this instead:
+    #   ports:
+    #     - "127.0.0.1:8080:8080"      # UI and Server API
+    #     - "127.0.0.1:8081:8081"      # flows: /hooks/<namespace ID>/<path>
+    # A second Modcron on the same Pi needs other ports of its own: add
+    #   command: ["--server.port=8190", "--modcron.flow-listener-port=8191"]
+    # (the health check follows the --server.port you give) and its own volume name.
+    network_mode: host
     environment:
-      MODCRON_PUBLIC_URL: "http://localhost:8080"
+      # The address your browser reaches it at (OAuth redirect URL): the Pi's own address, e.g. http://raspberrypi.local:8080
+      MODCRON_PUBLIC_URL: "http://raspberrypi.local:8080"
       # Bluetooth plugin: the host's own BlueZ is used through its D-Bus socket (nothing runs inside the container).
       # The Pi needs a user with number 10001 in its bluetooth group, once (README: Raspberry Pi image).
       DBUS_SYSTEM_BUS_ADDRESS: "unix:path=/run/dbus/system_bus_socket"
