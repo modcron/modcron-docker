@@ -111,15 +111,18 @@ for jar in "$DATA"/plugins/*.jar; do
   [ ! -e "$CTX/plugins/$id.jar" ] || { echo "two plugin jars with the plugin id $id: the image must hold one jar per plugin" >&2; exit 1; }
   cp "$jar" "$CTX/plugins/$id.jar"          # file name = plugin id (the entrypoint's copy rule goes by name)
 done
-# RELEASE_JARS="<path>=<sha256> ...": plugins bundled as the maintainer's RELEASED jar (one set of bytes per version), not built here: each file's
-# checksum must match the one given (the maintainer's), its descriptor names the plugin id, and the id must not be in the image already.
+# RELEASE_JARS="<path>=<sha256> ...": plugins bundled as the maintainer's RELEASED jar (one set of bytes per version): each file's checksum must
+# match the one given (the maintainer's) and its descriptor names the plugin id. A plugin that run.sh also built from source has its jar REPLACED by the
+# released one (said in the log); two release jars with one id are refused.
+RJ_SEEN=" "
 for rj in ${RELEASE_JARS:-}; do
   jar=${rj%%=*}; want=${rj#*=}
   [ -f "$jar" ] || { echo "RELEASE_JARS: no file $jar" >&2; exit 1; }
   [ "$(sha256sum "$jar" | cut -d' ' -f1)" = "$want" ] || { echo "RELEASE_JARS: $jar does not have the checksum $want" >&2; exit 1; }
   id=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Id: //p')
   [ -n "$id" ] || { echo "$jar has no plugin descriptor" >&2; exit 1; }
-  [ ! -e "$CTX/plugins/$id.jar" ] || { echo "two plugin jars with the plugin id $id: the image must hold one jar per plugin" >&2; exit 1; }
+  case "$RJ_SEEN" in *" $id "*) echo "RELEASE_JARS: two release jars with the plugin id $id" >&2; exit 1;; esac; RJ_SEEN="$RJ_SEEN$id "
+  if [ -e "$CTX/plugins/$id.jar" ]; then rm -f "$CTX/plugins/$id.jar"; echo "bundled release jar replaces the jar built from source: $id"; fi
   cp "$jar" "$CTX/plugins/$id.jar"; echo "bundled release jar: $id $(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Version: //p') (sha256 ${want:0:12}...)"
 done
 # Every plugin jar an edge image has shipped (so the entrypoint can tell an image's copy from a user's): the list in
