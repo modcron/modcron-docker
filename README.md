@@ -205,6 +205,7 @@ it must be reached from outside.
   container as the folder's owner (`--user <uid>:<gid>`). The line names the owner and mode it found.
 - **`Another Modcron server … is using data directory /data`**: one data directory serves one server; stop the other.
 - `docker logs modcron` shows the server's own reason for anything else.
+- **Reading the log.** The server's console output (what `docker logs` shows) is plain: the Modcron mark and one header line (version, the image's tag, Node API, Java, heap), then `HH:MM:SS  message` lines, and a ready block with the addresses. `MODCRON_SERVER_LOG_CONSOLE_FORMAT=full` brings back the long lines with class names; `MODCRON_SERVER_LOG_CONSOLE_COLOUR=always` colours the output in `docker logs` (the default `auto` colours only on a terminal; the compose examples set `always`). With `MODCRON_SERVER_LOG_FILE=true` the same log is also written to `server-log/` in the data volume.
 
 ## Known limits of `edge`
 
@@ -220,29 +221,28 @@ it must be reached from outside.
 
 What is known to be wrong in this `edge` (each build lists its own):
 
-- New in this build, and so the least proven parts of it: help you can read (a node's Help tab and the settings
-  screens are set in paragraphs at a readable width, the palette's hover shows a short summary of the node instead of
-  its whole description, a field's long help shows its first paragraph with More for the rest, and 29 standard node
-  types have rewritten help under headings: Change, Router, Filter, Template, Transform, Delay, Join, Schedule,
-  Watchdog, MQTT In and Out, JS Function, HTTP Request, HTTP In, HTTP Stream In, the four File nodes, Split, Batch,
-  XML, YAML, Regex, List, Combine Lists, Compare Lists, Date and Time and Execute Script; the rest follow); a new
-  Native Function starts with a few working, commented lines instead of a bare return (JS Function gets the same in
-  the next build; the Insert menu of ready-made lines and the reference beside the editor also come in the next build:
-  the server side is in, the editor side is not); the LLM plugin (Modcron LLM nodes) is now part of the image, so
-  Agent, Agent Tool, Tool Result, LLM Completion, Speech to Text, Text to Speech and OpenAI Realtime Speech are on the
-  palette without installing (the Agent has only ever run against stand-in model servers, never a real provider: tell
-  us what you see); key actions follow one rule everywhere (see "Keys and node actions"); services say more about
-  themselves: Microsoft 365 and Email accounts have a Test action (it checks the sign-in, or the mail server's sending
-  and receiving sides, and changes nothing), a service's actions can be used from the service line of a node's panel
-  in Operate, and signing in again clears the server's own "cannot sign in" at once (with the Microsoft plugin the
-  "not working" status and its alarm still stay until the next message goes through: being put right); an inbox that
-  the server closed for memory and that has since emptied reopens within a second instead of staying shut (before, two
-  closed inboxes could hold each other shut and a flow stood still); stores tidy their files sooner (small stores keep
-  about a sixth of the disk they used; a data folder from the last build opens as it is and can go back); GPIO 0.2.1:
-  Shift Out's default bit rate is now 20000 Hz (was 100000), which LED strips such as the Blinkt! follow reliably
-  (checked on a real Pi 5); a node with its own bit rate keeps it. Plugins released with it: standard nodes 0.10.0,
-  SSH 0.5.0, Microsoft 0.6.0, Email 0.2.0, GPIO 0.2.1, Bridge 0.2.0, on Node API 0.13. This morning's new parts are
-  half a day old: the loops rule and its switch, service status, the collector warning. Tell us what you see.
+- New in this build, and so the least proven parts of it: the server's console is rewritten for people (a Modcron mark
+  and one line saying which build runs; plain lines without class names; "Modcron is ready" with the address to open;
+  colours when the output is a terminal or when MODCRON_SERVER_LOG_CONSOLE_COLOUR=always, as the example compose files
+  set; the old format comes back with modcron.server-log.console-format=full, and the log file keeps it); Settings ›
+  Server has a permanent "Restart server" button and the Deploy menu a "Restart server…" entry (a restart is allowed
+  in locked-down mode with a whole-server Configure key; strict refuses it); code editors have an Insert menu of
+  ready-made lines and a reference panel (Native Function and JS Function), and a new JS Function or Native Function
+  starts with a few working, commented lines; the palette says "JS Function" and "Native Function" (the f() labels are
+  gone) and its search also looks in the summaries; two nodes may share a name without a warning (a look-up by node
+  name in a script finds the most recent one); when two large jobs want more working memory than the server has, one
+  is refused in words only when neither can go on (before, the one that asked second could be refused although waiting
+  would have served it); an agent given only the address and a key can find the guide (GET /api/v1 points to
+  /AGENTS.md) and the guide says how to find and install a plugin that is not installed; the loop-stop words say how
+  many hops the message made; signing in to a Microsoft service again clears its "not working" at once; the image
+  chooses a heap that fits a small machine when no container limit is set. Plugins released with it: standard nodes
+  0.11.0 (every node and service type now has rewritten help; JS Function's starting script, Insert menu and
+  reference), Bridge 0.3.0 (Bridge In can say how a message arrived: "Arrival details": None / In $bridge / Wrapped;
+  no reply warning; a pairing without its code yet says "Not paired yet"). Both are built on Node API 0.13; this
+  build's server has 0.14. A Raspberry Pi image (edge-raspi, arm64) is built with every edge: this build plus GPIO,
+  Home Assistant and Bluetooth, with its own compose file. Yesterday's new parts are a day old: readable help, the
+  bundled LLM plugin with the Agent (never run against a real provider), the key-action rule, service Test actions,
+  the inbox reopening rule, the loops rule. Tell us what you see.
 - HTTP Response is removed in this build. A flow that still has the node keeps running and other changes deploy as
   before, but the node is not started (a warning at the check, a line in the server log), and callers of that flow get
   "504 No answer from the flow in time" after the HTTP In's wait time (30 seconds unless the node sets another) until
@@ -338,7 +338,7 @@ What is known to be wrong in this `edge` (each build lists its own):
   components; builds before today do not know Link, Gate or Watchdog nodes and refuse to deploy flows that use them.
   Export before going back.
 - Plugins: Settings › Browse plugins lists the public catalogue. Plugins built for a newer Node API than a server has
-  are refused in words ("Update Modcron to use it"); this build has Node API 0.13. A plugin that talks to hardware or
+  are refused in words ("Update Modcron to use it"); this build has Node API 0.14. A plugin that talks to hardware or
   native code runs its nodes only after you allow it in `modcron.plugins.native-access` and restart. The newer plugins
   in the catalogue are marked beta: they have been run against stand-ins, not against the real services.
 - Microsoft and Google mail: "send" answers ok when the service has accepted the mail for sending, which is not yet
@@ -361,11 +361,8 @@ What is known to be wrong in this `edge` (each build lists its own):
 - A small server accepts fewer WebSocket and TCP connections and fewer streams at once than a large one, because they
   are counted against memory: about 40 inbound WebSockets and about 27 streams at a 128 MB heap.
   modcron.connections.memory raises it.
-- Settings › Server can change server settings, but most take effect only after a restart; the tab says which.
-  "Restart now" appears there only while a changed setting is waiting for a restart; with nothing waiting there is no
-  restart in the editor yet (a permanent button comes in the next build): use `docker compose restart` meanwhile. On a
-  server in locked-down mode the restart call is refused even with a whole-server Configure key (it is meant to be
-  allowed there: being put right).
+- Settings › Server can change server settings, but most take effect only after a restart; the tab says which, and
+  "Restart server" is at the top of it.
 - Not checked: runs longer than 24 hours; a real power cut; real Microsoft, Google, WhatsApp, Telegram or other
   provider accounts, and the Agent against a real model; the Bridge between two real machines; a real company proxy; a
   TLS upstream behind HTTP Stream In; the limits above with two large jobs at once (they were measured one node at a
@@ -378,10 +375,16 @@ What is known to be wrong in this `edge` (each build lists its own):
 - Keys and node actions: actions that look after a credential (Generate key and Replace key on Sign, Encrypt, SSH
   Command and SFTP; Forget host key; Rotate host key on SSH In and SFTP In; Unpair on the Bridge; a service's Sign in
   again) now need what setting that credential directly needs: a Configure key; on a server in locked-down mode a
-  whole-server Configure key; in strict locked-down mode they are refused in words. This needs the plugin versions
-  released with this build (standard nodes 0.10.0, SSH 0.5.0, Bridge 0.2.0); with older versions of those plugins,
-  plain locked-down mode still refuses these actions even with a Configure key. Sign's alarm about a missing key still
-  says "in Operate", though Generate key needs a Configure key.
+  whole-server Configure key; in strict locked-down mode they are refused in words. This needs standard nodes 0.10.0,
+  SSH 0.5.0 and Bridge 0.2.0 or later; with older versions of those plugins, plain locked-down mode still refuses
+  these actions even with a Configure key. Sign's alarm about a missing key still says "in Operate", though Generate
+  key needs a Configure key.
+- HTTP Request with a streamed answer: when the far end drops the connection part-way, the last lines that had already
+  arrived may not be passed on; the error says how many were passed on, and that count is true. Being put right.
+- On very slow hardware (a Raspberry Pi Zero 2 W in Docker), the first one or two messages through a JS Function after
+  a deploy can fail with "The script ran longer than the time limit of 1000 ms", because starting the script engine
+  there takes longer than a second and wrongly counts as the script's time. Raise the node's time limit meanwhile;
+  being put right.
 
 ## Plugins included
 
@@ -411,29 +414,29 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 ## Tags
 
 - `edge`: the latest pre-release build.
-- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-6788f5c`, digest `sha256:27d90c042606a51dbe5d6b99fee34eb9539d0631cee080770c0d87400675d845`.
+- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-d915636`, digest `sha256:c2a2d5598763b307e3092816fdc8859f5c3070a0287b59b0ddfc8bf109ab114f`.
 - `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
 - `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one build, never moved. Labels on the image name every commit inside it
   (`com.modcron.*.revision`).
 
 ## This build
 
-`edge-6788f5c`, built 14 December 2026 from:
+`edge-d915636`, built 15 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `6788f5c1b7c11a6fa641020dfbb7a9c83c4d5d07` |
-| modcron-node-api | `52f9208bb830259d50d7a00aa211a9f3655ad5ee` (Node API 0.13.0) |
-| modcron-ui | `d253c41a08612734d454c2affba6f26e3bcc2139` |
-| modcron-nodes (standard nodes 0.10.0) | `bfbe0895987c9097e374f422637c135c28b4eb92` |
+| modcron-core | `d915636346c119c60c53f1d2846d6df581d23c30` |
+| modcron-node-api | `6a5946fc326f4c80c074e3cf4a2bd9b3865f0eca` (Node API 0.14.0) |
+| modcron-ui | `a01b0c71be6986da726dd7f9897316d640ec751d` |
+| modcron-nodes (standard nodes 0.11.0) | `fa595d225b03c56920f663618a8b9de1a46b1108` |
 | modcron-nodes-microsoft (0.6.0) | `63c2c3114515f4d3972ec74a2b99dec2163decc5` |
 | modcron-nodes-google (0.5.2) | `4066fec9af1a0d3f327e895ec94967959c44ef36` |
 | modcron-nodes-gowa (0.5.2) | `0be0a3c7d4713d3f6fa4b61ea67f175d04b878c4` |
-| modcron-docker | `06271bdde5ec40d746d84e17d5e07c0e0a705856` |
+| modcron-docker | `157eaff9ffd64b0df4893ed958ec8e492493fe25` |
 
-The standard, Microsoft 365, Google and WhatsApp plugins in the image are the released jars of those versions, and so is the new LLM plugin
-(Modcron LLM nodes 0.3.0, jar sha256 `9301220abeeb998050482abca1256021bf844fb1e7abfcb82d8ece49b529a35a`).
+The standard, Microsoft 365, Google, WhatsApp and LLM plugins in the image are the released jars of those versions (standard nodes 0.11.0 jar sha256
+`c59610431f4a24034dd23f92a2527528d7943b6cd0592b11150722478d98b3a5`).
 
-Digest `sha256:354ac881fdf3e18b79f0c4cb868aee62b3b0e93a3b5fdde3c1199578909f7f48` (manifest list, amd64 and arm64).
+Digest `sha256:2b286f596eec820fc3d768888c76fa9104a912e184a3775050cefcbb2b4838cf` (manifest list, amd64 and arm64).
 The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
-Earlier: `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Earlier: `edge-6788f5c` (`sha256:354ac881…`), `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).

@@ -11,6 +11,7 @@ services:
       - "127.0.0.1:8081:8081"          # flows: /hooks/<namespace ID>/<path>
     environment:
       MODCRON_PUBLIC_URL: "http://localhost:8080"   # the address your browser reaches it at (OAuth redirect URL)
+      MODCRON_SERVER_LOG_CONSOLE_COLOUR: "always"   # colour in `docker logs` (remove it for plain text)
       # MODCRON_HEAP: "256m"           # explicit heap (at least 128m); otherwise taken from mem_limit
     volumes:
       - modcron-data:/data             # configuration, secrets.key, events, inboxes, plugins

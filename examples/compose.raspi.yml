@@ -22,6 +22,7 @@ services:
     environment:
       # The address your browser reaches it at (OAuth redirect URL): the Pi's own address, e.g. http://raspberrypi.local:8080
       MODCRON_PUBLIC_URL: "http://raspberrypi.local:8080"
+      MODCRON_SERVER_LOG_CONSOLE_COLOUR: "always"   # colour in `docker logs` (remove it for plain text)
       # Bluetooth plugin: the host's own BlueZ is used through its D-Bus socket (nothing runs inside the container).
       # The Pi needs a user with number 10001 in its bluetooth group, once (README: Raspberry Pi image).
       DBUS_SYSTEM_BUS_ADDRESS: "unix:path=/run/dbus/system_bus_socket"
