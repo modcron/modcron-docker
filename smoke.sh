@@ -27,7 +27,7 @@ stopsrv() { local p; for p in $(pgrep -x java); do tr '\0' ' ' < /proc/$p/cmdlin
 waitup() { for _ in $(seq 1 100); do [ "$(curl -s -o /dev/null -w '%{http_code}' $U/health)" = 200 ] && return 0; sleep 2; done; return 1; }
 startctr() {  # <image> <volume dir> <log> [extra env...]
   local image=$1 vol=$2 log=$3; shift 3
-  local c; c=$($S from "$image" | tail -1); CTRS+=("$c")
+  local c; c=$($S from --platform linux/amd64 "$image" | tail -1); CTRS+=("$c")
   # MUTATE='<shell>' changes the files of the class-cache test cases (run inside /opt/modcron/app of this container)
   if [ -n "${MUTATE:-}" ]; then local m; m=$($S mount "$c"); sudo bash -c "cd $m/opt/modcron/app && $MUTATE" >/dev/null 2>&1; fi
   ( timeout 1500 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "${TESTENV[@]}" "$@" --volume "$vol:/data" "$c" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
