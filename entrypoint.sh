@@ -9,9 +9,8 @@ APP=/opt/modcron
 
 die() { echo "modcron: $*" >&2; exit 1; }
 
-# The licence first, at every start, so anyone who runs the image sees it (also in /opt/modcron/LICENSE).
-echo "modcron: Modcron pre-release. Copyright © 2026 Luumo Factory Limited. All rights reserved. For evaluation and non-commercial use only. Third-party licences: /opt/modcron/THIRD-PARTY-NOTICES"
-echo "modcron: This is a pre-release: it may break or lose its data on upgrade. Not for the open internet: keep its ports private or behind a reverse proxy."
+# Where the licences are, first, at every start (the server prints the notice and the terms in full itself, once; also /opt/modcron/LICENSE).
+echo "modcron: Licences: Modcron's own /opt/modcron/LICENSE, third-party /opt/modcron/THIRD-PARTY-NOTICES (the server prints the notice and the terms itself)"
 if [ "$(cat "$APP/CHANNEL" 2>/dev/null)" = bleeding ]; then
   echo "modcron: This is a bleeding build from the development branch: it may be broken."
 fi

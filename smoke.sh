@@ -46,6 +46,8 @@ echo "start-up: health 200 after $(python3 -c "import time;print(round(time.time
 echo "start: $(grep -m1 '^modcron: heap' "$T/fresh.log" | cut -c1-120)"
 sleep 3; [ "$(grep -a -c '^WARNING:' "$T/fresh.log")" = 0 ] || fail "the JVM's own WARNING: lines are in the log at start ($(grep -a -m1 '^WARNING:' "$T/fresh.log" | cut -c1-120))"
 echo "no JVM WARNING: line at start"
+grep -a -q "Modcron pre-release. Copyright © 2026 Luumo Factory Limited. All rights reserved. For evaluation and non-commercial use only." "$T/fresh.log" || fail "the server's own licence notice (Modcron's statement, in full) is not in the start log"
+echo "the server prints the licence notice in full"
 grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
 # a bundled plugin that reports a -SNAPSHOT version is allowed in a bleeding image, never in an edge image (the channel is in the image's label)
 CHAN=${SMOKE_CHANNEL:-$($S inspect "$IMG" | python3 -c 'import sys,json;d=json.load(sys.stdin);print((d.get("OCIv1",{}).get("config",{}).get("Labels") or d.get("Docker",{}).get("config",{}).get("Labels") or {}).get("com.modcron.channel",""))' 2>/dev/null)}
