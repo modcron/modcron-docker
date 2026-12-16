@@ -42,7 +42,7 @@ UPD=""
 for pin in ${PINS:-}; do
   r=${pin%%=*}; c=${pin#*=}; d="$SRC/.build/$r"
   [ -d "$d/.git" ] || git clone -q "https://github.com/modcron/$r.git" "$d" || { echo "PINS: cannot clone $r" >&2; exit 1; }
-  git -C "$d" fetch -q origin; git -C "$d" checkout -q --detach "$c"; UPD=--no-update
+  git -C "$d" fetch -q origin --tags; git -C "$d" checkout -q --detach "$c"; UPD=--no-update
 done
 ( cd "$SRC" && MODCRON_PLUGINS="$PLUGINS" MODCRON_DATA_DIR="$DATA" MODCRON_PORT=18480 ./run.sh $UPD > "$WORK/run.log" 2>&1 ) &
 RUNSH=$!
