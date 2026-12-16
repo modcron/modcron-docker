@@ -221,29 +221,44 @@ it must be reached from outside.
 
 What is known to be wrong in this `edge` (each build lists its own):
 
-- New in this build, and so the least proven parts of it: three nodes that report on the server itself: Server Status
-  (any message in, the server's state, memory, per-flow counts and open alarms out), Server Events (a trigger for what
-  happens on the server: started, deployed, alarms, an inbox closed or reopened, a node hard-failed, plugins,
-  services; you tick the kinds) and Node Activity (a trigger that emits each time nodes you choose, one by one or
-  whole flows for all their nodes, start or finish a message, with how many are in hand; on a loop it feeds it sends
-  at most 10 a second); a listening node that has to refuse a TCP connection for want of room now says so (an alarm on
-  the node while it goes on, a line in the flow's log at most every 10 seconds with the count, and its status line)
-  where before the connection was closed without a word; a start on a port that another program holds ends in one line
-  of words instead of a library error and a long trace; the server log file carries the start from its first line; a
-  key that belongs to one namespace sees its own nodes by name in a memory alarm and its event, and other namespaces'
-  only as a count; sizes below 1 KB are said in bytes by the server (the UI still rounds them up to "1 KB"; fixed in a
-  later build); a message whose path ends in an error, a stopped loop included, opens in the message view at that
-  error's card; in Configure, a node whose type is not installed shows its mark and the server's words as soon as the
-  draft loads, before any change. Plugins released with it: standard nodes 0.12.0 (Split, HTML Extract "Split on",
-  Delay and JS Function are ready to hand a large result on a few messages at a time as the flow behind has room: the
-  server side of that comes in a later build, and until then they send as before; new Split and HTML Extract nodes no
-  longer copy the whole input into every part: "Keep the original in each part" and "Keep the HTML in each part" are
-  off for new nodes and on for saved ones; JS Function's first messages no longer fail on a very slow machine while
-  the script engine starts; sizes in KB, MB and GB), SSH 0.6.0 (SSH In "Interactive" mode: a prompt, each line a
-  message, the flow can close the session), Bluetooth 0.1.1 (clearer words when the host's Bluetooth can't be reached)
-  and Bridge 0.4.0. Standard nodes 0.12.0 needs a server with Node API 0.14 or later (this build has 0.15); the others
-  need 0.13 or older. This morning's new parts are half a day old: the console, the restart button, the Insert menu,
-  Bridge "Arrival details". Tell us what you see.
+- New in this build, and so the least proven parts of it: a node's large result is now sent on a few messages at a
+  time as the flow behind has room, instead of all at once or not at all: Split, HTML Extract "Split on", Delay and JS
+  Function (standard nodes 0.13.1) use it. The rest waits for as long as the nodes behind keep handling messages. If
+  they handle none for the result wait (`modcron.inboxes.result-wait`, 30 seconds by default), the rest is not sent
+  and the node's error output says how many of how many were sent; if the node itself is stopped or reset, or a deploy
+  changes it, the wait ends at once in the same way. Measured at a 128 MB heap: a 40,000-part Split into a node that
+  takes 1 ms or 20 ms a message now arrives whole (40,000 of 40,000; yesterday's build delivered 15,000 to 27,000 and
+  refused the rest); a 4,000-part Split that keeps the original in each part arrives whole (yesterday's build about
+  1,400); two such Splits at once take about as long as one; the first-start code: a new server prints a six-digit
+  code on its console and the connect screen takes it, so the first connect needs no key file (the code renews every
+  15 minutes, five wrong tries end it until the next, it is offered until the first key has been used, never on an
+  upgraded server; `modcron.first-start-code=false` switches it off); a WebSocket node's last messages before it
+  closes a connection are now sent before the close (within 2 seconds; a client that does not take them is closed and
+  the node's log says how many were not sent); HTTP calls made by nodes speak HTTP/1.1 unless a node asks for HTTP/2,
+  so servers that hang up on an upgrade offer (Node-RED and other Node.js servers) answer: "HTTP/1.1 header parser
+  received no bytes" is gone; a palette group "Code" with JS Function and Native Function; views open at the top left
+  instead of centred (the Fit button keeps to the top left too, and is remembered); a plugin jar larger than half the
+  heap no longer stops a 128 MB server at start; the console's "Open:" line is true with and without published ports.
+  Plugins released with it: standard nodes 0.13.1 (needs a server with Node API 0.16: this build; older servers keep
+  0.12.1), SSH 0.6.1 (security keys: `verify-required` and `no-touch-required` on a key line now count, so a sign-in
+  that was let through before can be refused, in words naming the option; a shell request to a Commands-mode SSH In is
+  answered in words), Supabase 0.1.2 (a download is held once in memory, not twice: two 50 MB downloads at once no
+  longer stop a 128 MB server; an answer that ends short is reported in words, never delivered as half a file). Bridge
+  0.4.1 (since yesterday evening) puts right "not paired" after an Unpair. Yesterday's new parts are a day old: the
+  three server nodes, the refused-connections words, SSH Interactive. Tell us what you see.
+- A large result through a chain of slow nodes (a Split into a node that passes on to slower nodes, for example):
+  while the node in the middle waits for the nodes behind it, it passes nothing on for a minute or more at a time; the
+  nodes behind it keep working through what they hold, so messages still arrive at the end, and it all ends by itself.
+  But the Split in front sees a node that handles nothing and gives up after the result wait, so the rest of its
+  result is not sent (said at its error output, with the count). Measured: Split of 40,000 into a fast node into two 2
+  ms nodes at 128 MB: 21,000 to 35,000 arrive at each end (yesterday's build: 8,000 to 10,000). Also, while inboxes
+  are closed for want of memory, the node working them off can pass on as few as about 40 messages a second: slow,
+  nothing lost. Both are being put right for the next build.
+- "Keep waiting messages on disk", set on a node that a large result is sent to (a Split of thousands of parts, for
+  example), can end the server with an out-of-memory error; it did so in every run at a 128 MB heap, and more memory
+  did not prevent it at 256 MB or 512 MB. Until this is put right, leave the setting off on such nodes (on the sending
+  node alone it is harmless; unticking "Keep the original in each part" does not help). This is in earlier builds too.
+  Being put right now (#664).
 - HTTP Response was removed on 13 December. A flow that still has the node keeps running and other changes deploy as
   before, but the node is not started (a warning at the check, a line in the server log), and callers of that flow get
   "504 No answer from the flow in time" after the HTTP In's wait time (30 seconds unless the node sets another) until
@@ -338,7 +353,7 @@ What is known to be wrong in this `edge` (each build lists its own):
   components; builds before 11 December do not know Link, Gate or Watchdog nodes and refuse to deploy flows that use
   them. Export before going back.
 - Plugins: Settings › Browse plugins lists the public catalogue. Plugins built for a newer Node API than a server has
-  are refused in words ("Update Modcron to use it"); this build has Node API 0.15. A plugin that talks to hardware or
+  are refused in words ("Update Modcron to use it"); this build has Node API 0.16. A plugin that talks to hardware or
   native code runs its nodes only after you allow it in `modcron.plugins.native-access` and restart. The newer plugins
   in the catalogue are marked beta: they have been run against stand-ins, not against the real services.
 - Microsoft and Google mail: "send" answers ok when the service has accepted the mail for sending, which is not yet
@@ -379,18 +394,24 @@ What is known to be wrong in this `edge` (each build lists its own):
   SSH 0.5.0 and Bridge 0.2.0 or later; with older versions of those plugins, plain locked-down mode still refuses
   these actions even with a Configure key. Sign's alarm about a missing key still says "in Operate", though Generate
   key needs a Configure key.
-- HTTP Request with a streamed answer: when the far end ends or resets the connection part-way, the last lines that
-  had already reached the server may not be passed on; the error says how many bytes were passed on, and that count is
-  true. Being put right.
-- On very slow hardware (a Raspberry Pi Zero 2 W in Docker) the first messages through a JS Function after a deploy
-  could fail with "The script ran longer than the time limit" while the script engine started; standard nodes 0.12.0
-  puts this right (starting the engine no longer counts as the script's time). Not yet re-checked on a Pi Zero.
-- Split, saved nodes: a Split saved before this build keeps "Keep the original in each part" on, so a Split whose
-  parts go somewhere other than over the list still copies the whole list into every part; at 128 MB most of a
-  4,000-part result is then refused in words (measured: about 1,400 of 4,000 delivered, the same as this morning's
-  build). Untick the setting if the flow behind does not read the original.
-- Bridge 0.4.0: after Unpair both sides say "This side is not paired with the side it is talking to: pair again with a
-  new code" instead of saying which side unpaired. Pairing again works. Being put right.
+- HTTP Request with a streamed answer: when the far end ends the answer early, every line that had reached the node is
+  passed on, then the error. If the far end resets the connection, lines still on the way to the server can be lost;
+  the error's count of what was passed on stays true.
+- On slow or busy hardware the first messages through a JS Function after a deploy could fail with "The script ran
+  longer than the time limit" while the script engine started; standard nodes 0.12.0 put this right (starting the
+  engine no longer counts). Checked on a Raspberry Pi 5 limited to a quarter of one CPU: no such failures.
+- Split, saved nodes: a Split saved before 15 December keeps "Keep the original in each part" on, so each part still
+  carries a copy of the whole list. That uses far more memory and leaves less room for the rest of the server. Untick
+  the setting if the flow behind does not read the original.
+- S3 nodes: reading an object into an attachment, or in parts, holds it twice in memory for a moment. At the defaults
+  (Largest object 8 MB, Part size 5 MB) this is harmless; raised to tens of MB on a server with a 128 MB heap, a large
+  download, or two at once, can stop the server. Keep Largest object and Part size at 20 MB or less, or give the
+  server 256 MB or more, until the next S3 release (the 20 MB is from reading the code, not measured). Supabase had
+  the same and 0.1.2 puts it right.
+- File Watch: a file change that comes while the flow is too busy to take it (its inboxes full) is lost without a
+  word: the next scan counts the file as seen. This is in earlier builds too. Until the next standard nodes release,
+  check the folder again yourself after a busy spell (more memory makes busy spells rarer; it does not remove the
+  fault). Being put right now.
 
 ## Plugins included
 
@@ -420,29 +441,29 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 ## Tags
 
 - `edge`: the latest pre-release build.
-- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-21de861`, digest `sha256:95a09f52346ae213bc757b38e2f40b98481a4692939598740892bd4e3068da17`.
+- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-f7c30e6`, digest `sha256:9165f8d0cc0b5fda61dccac386c26454f612a04717d29e8cc9a4a7196987fcff`.
 - `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
 - `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one build, never moved. Labels on the image name every commit inside it
   (`com.modcron.*.revision`).
 
 ## This build
 
-`edge-21de861`, built 15 December 2026 from:
+`edge-f7c30e6`, built 16 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `21de8618c1f2a8573ced739487bb575015b1a6d7` |
-| modcron-node-api | `f426df2cc8f466b335e9567cc9220a6d0c98cc01` (Node API 0.15.0) |
-| modcron-ui | `efd9db6dec56c2b033fd8ec31bdf9230e508dffd` |
-| modcron-nodes (standard nodes 0.12.0) | `d9feff011b4ed3249069ca722d8d6edee59b0cb9` |
+| modcron-core | `f7c30e6a93367030f1a144a3ef1a5d4539b91fae` |
+| modcron-node-api | `9cbcaf1ba9c524a1b3e3f4a2ec5c773daddb1fa1` (Node API 0.16.0) |
+| modcron-ui | `909ec70cd83716c9e097d7b7fabd670afe7712e6` |
+| modcron-nodes (standard nodes 0.13.1) | `11a8833abf6802f43d53ca2a7ba441a57297c702` |
 | modcron-nodes-microsoft (0.6.0) | `63c2c3114515f4d3972ec74a2b99dec2163decc5` |
 | modcron-nodes-google (0.5.2) | `4066fec9af1a0d3f327e895ec94967959c44ef36` |
 | modcron-nodes-gowa (0.5.2) | `0be0a3c7d4713d3f6fa4b61ea67f175d04b878c4` |
-| modcron-docker | `ab2f5f36b7660b488e312b50811dd17f81b9e37f` |
+| modcron-docker | `e73500d0ee1ebc4de835670039e0cba858bcedc3` |
 
-The standard, Microsoft 365, Google, WhatsApp and LLM plugins in the image are the released jars of those versions (standard nodes 0.12.0 jar sha256
-`2018a1196f6e76e8d228b874d3b0d3458871f32e93921873b94236276b155373`).
+The standard, Microsoft 365, Google, WhatsApp and LLM plugins in the image are the released jars of those versions (standard nodes 0.13.1 jar sha256
+`c80cf2d019e0bc7e56750fd86465ee0f3febb38ed029c33312a13fd1249cdeb2`).
 
-Digest `sha256:2a19cdb784a9ffb52220d17565933b38189122f5ede0a0799988b0fbb5bb2567` (manifest list, amd64 and arm64).
+Digest `sha256:703326deb0602c204d5ddee338fe0157f229e133338b7954dee0686bdb1e4611` (manifest list, amd64 and arm64).
 The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
-Earlier: `edge-d915636` (`sha256:2b286f59…`), `edge-6788f5c` (`sha256:354ac881…`), `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Earlier: `edge-21de861` (`sha256:2a19cdb7…`), `edge-d915636` (`sha256:2b286f59…`), `edge-6788f5c` (`sha256:354ac881…`), `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
