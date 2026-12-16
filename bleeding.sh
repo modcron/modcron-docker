@@ -15,11 +15,22 @@ REPO=${BLEEDING_REPO:-$(head -1 "$STATE/repo" 2>/dev/null)}; PUBLIC=${BLEEDING_P
 [ -n "$REPO" ] || { PUSH=0; echo "no BLEEDING_REPO: this build is tested but will not be pushed"; }
 REPOS="modcron-ui modcron-nodes modcron-nodes-microsoft modcron-nodes-google modcron-nodes-gowa modcron-node-api"
 branch_of() { git ls-remote --exit-code --heads "$GH/$1.git" next >/dev/null 2>&1 && echo next || echo main; }
-head_of() { git ls-remote "$GH/$1.git" "refs/heads/$2" | cut -f1; }
+head_of() { case "$2" in v[0-9]*) git ls-remote "$GH/$1.git" "refs/tags/$2^{}" "refs/tags/$2" | tail -1 | cut -f1;; *) git ls-remote "$GH/$1.git" "refs/heads/$2" | cut -f1;; esac; }
+# The Node API: the release core names (modcron.node-api.version in its pom.xml) when that is a release with a tag, else the branch as for the others
+# (a Node API `next` may already be on the following version while core still names the previous release).
+napi_ref() {
+  local cbr=$1 chash=$2 v t; t=$(mktemp -d)
+  if git clone -q --depth 1 --branch "$cbr" "$GH/modcron-core.git" "$t/c" 2>/dev/null; then
+    v=$(sed -n 's:.*<modcron.node-api.version>\(.*\)</modcron.node-api.version>.*:\1:p' "$t/c/pom.xml" | head -1)
+    case "$v" in ''|*SNAPSHOT*) ;; *) [ -n "$(head_of modcron-node-api "v$v")" ] && { rm -rf "$t"; echo "v$v"; return; };; esac
+  fi
+  rm -rf "$t"; branch_of modcron-node-api
+}
 die() { n=$(( $(cat "$STATE/fails" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATE/fails"; echo "BLEEDING FAILED ($n in a row): $*"; exit 1; }
 cb=${CORE_BRANCH:-$(branch_of modcron-core)}; CORE=$(head_of modcron-core "$cb")   # CORE_BRANCH: a test build of another core branch (with its own BLEEDING_WORK, PUSH=0); [ -n "$CORE" ] || die "cannot read modcron-core"
 HEADS="core@$cb:$CORE"; PINS=""
-for r in $REPOS; do b=$(branch_of $r); h=$(head_of $r $b); [ -n "$h" ] || die "cannot read $r"; HEADS="$HEADS $r@$b:$h"; PINS="$PINS $r=$h"; done
+NAPI_REF=$(napi_ref "$cb" "$CORE"); ref_of() { if [ "$1" = modcron-node-api ]; then echo "$NAPI_REF"; else branch_of "$1"; fi; }
+for r in $REPOS; do b=$(ref_of $r); h=$(head_of $r $b); [ -n "$h" ] || die "cannot read $r"; HEADS="$HEADS $r@$b:$h"; PINS="$PINS $r=$h"; done
 if [ "${FORCE:-0}" != 1 ] && [ "$(cat "$STATE/last-heads" 2>/dev/null)" = "$HEADS" ]; then echo "BLEEDING skipped: no repository head moved since the last build"; exit 0; fi
 TS=$(date -u +%Y%m%d-%H%M); TAGBASE=bleeding-$TS-${CORE:0:7}
 echo "heads: $HEADS"; echo "tag: $TAGBASE"
@@ -29,7 +40,7 @@ git clone -q --branch "$cb" "$GH/modcron-core.git" "$B/modcron-core" || die "clo
 git -C "$B/modcron-core" checkout -q --detach "$CORE" || die "checkout of modcron-core"
 mkdir -p "$B/modcron-core/.build"
 for r in $REPOS; do
-  b=$(branch_of $r)
+  b=$(ref_of $r)
   git clone -q --branch "$b" "$GH/$r.git" "$B/modcron-core/.build/$r" || die "clone of $r"
 done
 # the build (about 10 minutes): build-edge.sh in this repository
