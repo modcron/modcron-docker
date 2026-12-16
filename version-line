@@ -1,0 +1,5 @@
+# The line of build numbers. Read by take-number.sh.
+# line: the first two parts; the last part counts up. The middle number moves only on a decision of the project (then the last part restarts).
+# first: the first last-part of the line (0.3.200 is the first numbered build).
+line=0.3
+first=200

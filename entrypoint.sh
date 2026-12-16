@@ -280,6 +280,11 @@ if [ "$(cat "$APP/LAUNCHER-ENV" 2>/dev/null)" = yes ]; then
   export MODCRON_IN_CONTAINER=true
   if [ -z "${MODCRON_IMAGE_TAG:-}" ]; then t=$(cat "$APP/IMAGE-TAG" 2>/dev/null || true); [ -z "$t" ] || export MODCRON_IMAGE_TAG="$t"; fi
 fi
+# The known-issues page of this build number and the file naming what the build holds (a core that has these names)
+if [ "$(cat "$APP/LAUNCHER-ENV2" 2>/dev/null)" = yes ]; then
+  if [ -z "${MODCRON_KNOWN_ISSUES_URL:-}" ]; then u=$(cat "$APP/KNOWN-ISSUES-URL" 2>/dev/null || true); [ -z "$u" ] || export MODCRON_KNOWN_ISSUES_URL="$u"; fi
+  if [ -z "${MODCRON_BUILD_MANIFEST:-}" ] && [ -f "$APP/BUILD-MANIFEST.json" ]; then export MODCRON_BUILD_MANIFEST="$APP/BUILD-MANIFEST.json"; fi
+fi
 java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} "$UNSAFE_ARG" ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError "-XX:OnOutOfMemoryError=touch $DATA/out-of-memory.marker" -XX:TrimNativeHeapInterval=5000 $GC_ARGS ${CI_ARGS:+"$CI_ARGS"} -jar "$JAR" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \

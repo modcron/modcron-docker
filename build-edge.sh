@@ -68,6 +68,15 @@ for p in ${PLUGINS//,/ }; do r=$(repo_of "$p"); PLUGIN_REVS="$PLUGIN_REVS $r@$(r
 PLUGIN_REVS=${PLUGIN_REVS# }; PLUGIN_REPOS=${PLUGIN_REPOS#,}
 VERSION=$(unzip -p "$SRC"/modcron-server/target/modcron-server-*.jar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Implementation-Version: //p')
 VERSION=${VERSION:-$(cd "$SRC" && mvn -q -DforceStdout help:evaluate -Dexpression=project.version 2>/dev/null)}
+# A numbered build (bleeding.sh and the cut's build): MODCRON_BUILD_NUMBER=0.3.57 was stamped by run.sh into
+# the jars and the UI, so the jar must say that number, and it is what the label and the tag show.
+NUMBER=${MODCRON_BUILD_NUMBER:-}
+if [ -n "$NUMBER" ]; then
+  # a stamped jar has no Implementation-Version, and Maven's project.version knows nothing of -Drevision: the jar's own
+  # pom.properties is what says the stamp
+  VERSION=$(unzip -p "$SRC"/modcron-server/target/modcron-server-*.jar META-INF/maven/com.modcron/modcron-server/pom.properties | tr -d '\r' | sed -n 's/^version=//p')
+  [ "$VERSION" = "$NUMBER" ] || { echo "the server jar says version '$VERSION', not the build number $NUMBER it should have been stamped with" >&2; exit 1; }
+fi
 VERSION=${VERSION_LABEL:-$VERSION}   # e.g. VERSION_LABEL=0.3.0-rc1: the version the image label shows (the server jar is not rebuilt)
 
 say "the collector rule: entrypoint against the test servers' ServerJvm"
@@ -99,7 +108,10 @@ else
   [ "$(stat -c %a "$STATS_KEY_FILE")" = 600 ] || { echo "the installation statistics key file must have mode 600" >&2; exit 1; }
   KEYB64=$(head -1 "$STATS_KEY_FILE" | tr -d ' \r\n'); [ "$(printf '%s' "$KEYB64" | base64 -d 2>/dev/null | wc -c)" = 32 ] || { echo "the installation statistics key file must hold 32 bytes as base64 on its first line" >&2; exit 1; }
   SR=$(mktemp -d "$WORK/stats.XXXXXX"); mkdir -p "$SR/META-INF/modcron"
-  ( umask 077; printf 'key.1=%s\nchannel=%s\n' "$KEYB64" "${STATS_CHANNEL:-$CHANNEL}" > "$SR/$STATS_RES" )
+  # STATS_NO_CHANNEL=1: a numbered build names no channel (it cannot know it will be promoted; the statistics server joins the number to its
+  # channels). Only once the statistics server accepts a report without one (the statistics server's side) and the server's build-statistics code reads none.
+  if [ "${STATS_NO_CHANNEL:-0}" = 1 ]; then ( umask 077; printf 'key.1=%s\n' "$KEYB64" > "$SR/$STATS_RES" )
+  else ( umask 077; printf 'key.1=%s\nchannel=%s\n' "$KEYB64" "${STATS_CHANNEL:-$CHANNEL}" > "$SR/$STATS_RES" ); fi
   ( cd "$SR" && jar uf "$CTX/app/modcron-server.jar" "$STATS_RES" ) || { echo "cannot add the installation statistics key to the server jar" >&2; rm -rf "$SR"; exit 1; }
   rm -rf "$SR"; unset KEYB64; STATS=key; echo "installation statistics: key resource added to the server jar (channel ${STATS_CHANNEL:-$CHANNEL})"
 fi
@@ -150,12 +162,40 @@ cp "$HERE/Containerfile" "$HERE/entrypoint.sh" "$CTX/"
 # Known issues: one source file (known-issues.txt); the image gets it as KNOWN-ISSUES.txt, with markdown bold removed.
 { echo "Known issues in this Modcron pre-release (${TAGBASE:-edge-$CORE_SHORT})"; echo; grep -v '^#' "$KNOWN_ISSUES_FILE" | grep -v '^$' | grep -v '^Known issues in this build' | sed 's/\*\*//g; s/^[ \t]\+-[ \t]*/  - /; t; s/^/- /';
   [ "$CHANNEL" != bleeding ] || echo "- This is a bleeding build from the development branch: it may be broken."; } > "$CTX/KNOWN-ISSUES.txt"
+if [ -n "$NUMBER" ]; then
+  # The image may not change after its tests, and the tests are where known issues come from: the image carries only the address of the page
+  # for its own number (made from known-issues/<number>.txt in this repository), never the list.
+  KI_URL="${KNOWN_ISSUES_BASE:-https://modcron.com/known-issues}/$NUMBER"
+  echo "$KI_URL" > "$CTX/KNOWN-ISSUES-URL"
+  printf 'Known issues in Modcron %s: %s\n' "$NUMBER" "$KI_URL" > "$CTX/KNOWN-ISSUES.txt"
+else : > "$CTX/KNOWN-ISSUES-URL"; fi
 echo "$CHANNEL" > "$CTX/CHANNEL"
 # The tag this image is published under (the server shows it in its start header), and whether this core knows the launcher names
 # MODCRON_IMAGE_TAG and MODCRON_IN_CONTAINER (an older server refuses unknown MODCRON_* names, so the entrypoint exports them only when "yes")
 echo "${TAGBASE:-edge-$CORE_SHORT}" > "$CTX/IMAGE-TAG"
 if grep -rqs --include=*.java --exclude-dir=.build --exclude-dir=test 'MODCRON_IMAGE_TAG' "$SRC" 2>/dev/null; then echo yes; else echo no; fi > "$CTX/LAUNCHER-ENV"
 echo "launcher names MODCRON_IMAGE_TAG / MODCRON_IN_CONTAINER known to this core: $(cat "$CTX/LAUNCHER-ENV")"
+# MODCRON_KNOWN_ISSUES_URL and MODCRON_BUILD_MANIFEST (a core with build numbers): the entrypoint exports them only when "yes"
+if grep -rqs --include=*.java --exclude-dir=.build --exclude-dir=test 'MODCRON_KNOWN_ISSUES_URL' "$SRC" 2>/dev/null; then echo yes; else echo no; fi > "$CTX/LAUNCHER-ENV2"
+# What this build holds, for GET /server build.components (About): the UI, the Node API and each bundled plugin, with version and commit.
+python3 - "$CTX" "${NUMBER:-$VERSION}" "$UI_REV" "$NODE_API_REV" "$(grep -m1 -o '<modcron.node-api.version>[^<]*' "$SRC/pom.xml" | cut -d'>' -f2)" "$PLUGIN_REVS" <<'PY'
+import json, os, sys, zipfile
+ctx, ver, ui, napi, napiver, plugs = sys.argv[1:7]
+commits = dict(p.rsplit("@", 1) for p in plugs.split() if "@" in p)
+comps = [{"kind": "ui", "name": "modcron-ui", "version": ver, "commit": ui},
+         {"kind": "node-api", "name": "modcron-node-api", "version": napiver, "commit": napi}]
+for f in sorted(os.listdir(ctx + "/plugins")):
+    if not f.endswith(".jar"): continue
+    m = zipfile.ZipFile(ctx + "/plugins/" + f).read("META-INF/MANIFEST.MF").decode().replace("\r", "").splitlines()
+    kv = dict(l.split(": ", 1) for l in m if ": " in l)
+    repo = kv.get("Modcron-Plugin-Repository", "").split("/")[-1]
+    c = {"kind": "plugin", "name": kv.get("Modcron-Plugin-Id", f[:-4]), "version": kv.get("Modcron-Plugin-Version")}
+    if commits.get(repo): c["commit"] = commits[repo]
+    comps.append({k: v for k, v in c.items() if v})
+for c in comps:
+    if c.get("commit") in ("unknown", ""): c.pop("commit", None)
+json.dump({"components": comps}, open(ctx + "/BUILD-MANIFEST.json", "w"), indent=1)
+PY
 # The bundled plugins folder: the image's plugins are loaded from /opt/modcron/plugins, not copied.
 [ -z "${BUNDLED_DIR:-}" ] || { echo "BUNDLED_DIR is no longer a switch: the image always loads its plugins from /opt/modcron/plugins; unset it" >&2; exit 1; }
 # The bundled plugins folder: the image's plugins load from /opt/modcron/plugins (modcron.plugins.bundled-dir), nothing is copied at start.
@@ -199,7 +239,7 @@ for a in ${ARCHS:-amd64 arm64}; do
   $S bud --format docker --isolation chroot --network host --platform linux/$a \
     --build-arg VERSION="$VERSION" --build-arg REVISION="$CORE_FULL" \
     --build-arg UI_REVISION="$UI_REV" --build-arg NODE_API_REVISION="$NODE_API_REV" --build-arg PLUGIN_REVISIONS="$PLUGIN_REVS" \
-    --build-arg LICENSE_ID="$LICENSE_ID" --build-arg DOCKER_REVISION="$DOCKER_REV" --build-arg CHANNEL="$CHANNEL" \
+    --build-arg BUILD_NUMBER="$NUMBER" --build-arg LICENSE_ID="$LICENSE_ID" --build-arg DOCKER_REVISION="$DOCKER_REV" --build-arg CHANNEL="$CHANNEL" \
     -t "$IMAGE:${TAGBASE:-edge-$CORE_SHORT}-$a" "$CTX"
 done
 TB=${TAGBASE:-edge-$CORE_SHORT}

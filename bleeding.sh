@@ -1,6 +1,6 @@
 #!/bin/bash
 # A bleeding image: built from the development branch (`next`; a repository without one is taken at `main`), smoke-tested,
-# pushed as ghcr.io/modcron/modcron:bleeding-<yyyymmdd-hhmm>-<core7> and :bleeding. Nothing is pushed when a check fails.
+# pushed as ghcr.io/modcron/modcron:<build number> (0.3.200, ...) and :bleeding (which only moves up; push-edge.sh). Nothing is pushed when a check fails.
 #   ./bleeding.sh            build, test, push          PUSH=0 ./bleeding.sh   build and test only
 #   FORCE=1 ./bleeding.sh    build even when no repository head moved since the last bleeding build
 # Prints one summary line starting "BLEEDING " at the end.
@@ -32,7 +32,12 @@ HEADS="core@$cb:$CORE"; PINS=""
 NAPI_REF=$(napi_ref "$cb" "$CORE"); ref_of() { if [ "$1" = modcron-node-api ]; then echo "$NAPI_REF"; else branch_of "$1"; fi; }
 for r in $REPOS; do b=$(ref_of $r); h=$(head_of $r $b); [ -n "$h" ] || die "cannot read $r"; HEADS="$HEADS $r@$b:$h"; PINS="$PINS $r=$h"; done
 if [ "${FORCE:-0}" != 1 ] && [ "$(cat "$STATE/last-heads" 2>/dev/null)" = "$HEADS" ]; then echo "BLEEDING skipped: no repository head moved since the last build"; exit 0; fi
-TS=$(date -u +%Y%m%d-%H%M); TAGBASE=bleeding-$TS-${CORE:0:7}
+# The build number: taken now (it is stamped into the jars and the UI, so it must be known before the build) by take-number.sh, which pushes a ref
+# that cannot exist twice; a build that fails leaves a gap, never a reused number. A build that will not be pushed (PUSH=0, a test) takes none and
+# says 0.3.0-dev, like a build from source.
+TS=$(date -u +%Y%m%d-%H%M)
+if [ "${PUSH:-1}" = 0 ] || [ -z "$REPO" ]; then NUMBER=""; TAGBASE=test-$TS-${CORE:0:7}
+else NUMBER=$("$HERE/take-number.sh" "$CORE" "bleeding.sh on $(hostname): $HEADS") || die "no build number could be taken"; TAGBASE=$NUMBER; fi
 echo "heads: $HEADS"; echo "tag: $TAGBASE"
 # the checkouts: exactly the heads above
 B=$WORK/b; sudo rm -rf "$B"; mkdir -p "$B"
@@ -45,7 +50,7 @@ for r in $REPOS; do
 done
 # the build (about 10 minutes): build-edge.sh in this repository
 sudo buildah --storage-driver vfs rm -a >/dev/null 2>&1
-WORK=$B CHANNEL=bleeding ARCHS=amd64 TAGBASE=$TAGBASE CORE=$CORE PINS="${PINS# }" BUNDLED_SKIP=modcron-nodes-standard,modcron-nodes-microsoft,modcron-nodes-google,modcron-nodes-gowa "$HERE/build-edge.sh" > "$WORK/build.log" 2>&1 \
+WORK=$B CHANNEL=bleeding ARCHS=amd64 MODCRON_BUILD_NUMBER=$NUMBER TAGBASE=$TAGBASE CORE=$CORE PINS="${PINS# }" BUNDLED_SKIP=modcron-nodes-standard,modcron-nodes-microsoft,modcron-nodes-google,modcron-nodes-gowa "$HERE/build-edge.sh" > "$WORK/build.log" 2>&1 \
   || die "the build failed ($(grep -m1 -E 'rror|failed|unknown licen' "$WORK/build.log" | cut -c1-140))"
 grep -q '^OK: every shipped component has a known licence' "$WORK/build.log" || die "the licence check did not pass"
 # the layers: nothing private
@@ -62,12 +67,12 @@ echo "$OUT" | grep -q '^SMOKE OK' || die "the smoke test: $(echo "$OUT" | grep -
 if [ "${PUSH:-1}" = 0 ]; then echo "BLEEDING built and tested, not pushed: $TAGBASE"; exit 0; fi
 REPO=$REPO TAGBASE=$TAGBASE TAG=$TAGBASE MOVING=bleeding DIGESTS=$STATE "$HERE/push-edge.sh" 2>&1 | grep -E 'pushed|exists|rror' || die "the push failed"
 DIG=$(cat "$STATE/digest-$TAGBASE")
-# after the push: an anonymous pull of the digest (only when the package is public)
+# after the push: an anonymous pull of the number tag's digest (only when the package is public); :bleeding is not checked, it only moves up
 if [ "$PUBLIC" = 1 ]; then
   path=${REPO#ghcr.io/}
   T=$(curl -s "https://ghcr.io/token?scope=repository:$path:pull&service=ghcr.io" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
-  GOT=$(curl -s -D- -o /dev/null -H "Authorization: Bearer $T" -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' "https://ghcr.io/v2/$path/manifests/bleeding" | grep -i docker-content-digest | tr -d '\r' | awk '{print $2}')
-  [ "$GOT" = "$DIG" ] || die "pushed, but the anonymous pull of :bleeding gives $GOT, not $DIG"
+  GOT=$(curl -s -D- -o /dev/null -H "Authorization: Bearer $T" -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' "https://ghcr.io/v2/$path/manifests/$TAGBASE" | grep -i docker-content-digest | tr -d '\r' | awk '{print $2}')
+  [ "$GOT" = "$DIG" ] || die "pushed, but the anonymous pull of :$TAGBASE gives $GOT, not $DIG (the number tag is checked, not :bleeding, which only moves up)"
 fi
 echo "$HEADS" > "$STATE/last-heads"; echo 0 > "$STATE/fails"
 echo "BLEEDING pushed: $TAGBASE = $DIG ; $HEADS"

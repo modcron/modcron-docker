@@ -4,9 +4,9 @@
 # A tag naming a commit is never moved: a rebuild of the same core commit gets TAG=edge-<short>-r<n>.
 set -euo pipefail
 S="sudo buildah --storage-driver vfs"
-TAGBASE=${TAGBASE:-edge-${SHORT:?SHORT=<core short hash> or TAGBASE=<the local image tag>}}   # the local image (build-edge.sh)
+TAGBASE=${TAGBASE:-${SHORT:+edge-$SHORT}}; TAGBASE=${TAGBASE:?SHORT=<core short hash> or TAGBASE=<the local image tag (the build number)>}   # the local image (build-edge.sh)
 REPO=${REPO:-ghcr.io/modcron/modcron}     # the package to push to
-MOVING=${MOVING:-edge}             # the tag that moves: edge, or bleeding
+MOVING=${MOVING-edge}             # the tag that moves: edge, or bleeding; MOVING= (empty) pushes the number tag only (the cut: promote.sh moves the channels)
 SRC=localhost/modcron:$TAGBASE
 TAG=${TAG:-$TAGBASE}
 if [ "$TAG" != "$MOVING" ] && sudo skopeo inspect --raw "docker://$REPO:$TAG" >/dev/null 2>&1; then
@@ -17,7 +17,16 @@ EXTRA_TAGS=${EXTRA_TAGS:-}
 for t in $EXTRA_TAGS; do
   if sudo skopeo inspect --raw "docker://$REPO:$t" >/dev/null 2>&1; then echo "$REPO:$t exists already: a tag is never moved" >&2; exit 1; fi
 done
-for tag in "$TAG" $EXTRA_TAGS "$MOVING"; do
+# A moving tag only moves UP the line of build numbers : a cut's number may be published after a newer bleeding
+# build, and then it must not take `bleeding` back. PULL_BACK=1 is for promote.sh --pull-back's sake only, never set here by a build.
+if [ -n "$MOVING" ] && [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "${PULL_BACK:-0}" != 1 ]; then
+  key() { python3 -c 'import sys;print("%020d.%020d.%020d" % tuple(int(x) for x in sys.argv[1].split(".")))' "$1"; }
+  CUR=$(sudo skopeo inspect "docker://$REPO:$MOVING" 2>/dev/null | python3 -c 'import sys,json;print((json.load(sys.stdin).get("Labels") or {}).get("org.opencontainers.image.version",""))' 2>/dev/null || true)
+  if [[ "$CUR" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [[ "$(key "$TAG")" < "$(key "$CUR")" ]]; then
+    echo "$MOVING is at $CUR, newer than $TAG: pushing $TAG as its own tag only, $MOVING stays"; MOVING=""
+  fi
+fi
+for tag in "$TAG" $EXTRA_TAGS ${MOVING:+"$MOVING"}; do
   $S manifest push --all --format v2s2 --digestfile "$DIGESTS/digest-$tag" "$SRC" "docker://$REPO:$tag"
   echo "pushed $REPO:$tag $(cat "$DIGESTS/digest-$tag")"
 done

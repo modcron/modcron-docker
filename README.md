@@ -145,6 +145,29 @@ control groups are switched on, and then Modcron cannot see its limit, logs `no 
 
 Or skip the limit and give the heap yourself: `-e MODCRON_HEAP=128m` (at least `128m`).
 
+## Build numbers and channels
+
+Every published image takes the next **build number** of one line (`0.3.200`, `0.3.201`, ...; `version-line`); `bleeding`, `edge` and
+later `latest` are **channels**: names that point at a number and only move up.
+
+- `take-number.sh <core-commit> [note]` takes the next number (a ref `refs/numbers/<line>.<n>` pushed to modcron-core: a second push of
+  it is refused). `bleeding.sh` calls it at the start of each pushing build; the image is pushed as `ghcr.io/modcron/modcron:0.3.200` and
+  `bleeding` moves to it unless it is already at a higher number. A failed build leaves a gap.
+- **The cut** (an edge): take a number for the pins, build both architectures stamped with it, test that image, push it with no channel,
+  then promote it:
+  ```
+  N=$(./take-number.sh <core-commit> "cut: <pins>")
+  MODCRON_BUILD_NUMBER=$N TAGBASE=$N CHANNEL=edge CORE=<core-commit> PINS="..." RELEASE_JARS="path=sha ..." ./build-edge.sh
+  SMOKE_CHANNEL=edge ./smoke.sh localhost/modcron:$N-amd64 <ui dir> <previous image>      # and the lanes, on the pins
+  TAGBASE=$N TAG=$N MOVING= ./push-edge.sh        # pushes 0.3.N only
+  ./promote.sh edge $N --main                      # edge (and edge-raspi) by digest, tags v$N on core and ui, main to the pins
+  ```
+  `promote.sh edge` needs `known-issues/$N.txt` committed here. `latest`: `./promote.sh latest 1.0.N --attest "..."` (from 1.0).
+  Pulling back, only on the maintainers' word: `./promote.sh --pull-back edge 0.3.55 --reason "..."`.
+- The image carries the address of its known-issues page (`KNOWN-ISSUES-URL`, shown by the server at start and in About) and
+  `BUILD-MANIFEST.json` (the commits of the UI, Node API and bundled plugins); `STATS_NO_CHANNEL=1` leaves the baked-in statistics channel out
+  once the statistics server accepts that.
+
 ## Raspberry Pi image (`edge-raspi`)
 
 `ghcr.io/modcron/modcron:edge-raspi` (and `edge-raspi-<commit>`) is the same Modcron as `edge` of the same build, for 64-bit
