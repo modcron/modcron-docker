@@ -221,44 +221,38 @@ it must be reached from outside.
 
 What is known to be wrong in this `edge` (each build lists its own):
 
-- New in this build, and so the least proven parts of it: a node's large result is now sent on a few messages at a
-  time as the flow behind has room, instead of all at once or not at all: Split, HTML Extract "Split on", Delay and JS
-  Function (standard nodes 0.13.1) use it. The rest waits for as long as the nodes behind keep handling messages. If
-  they handle none for the result wait (`modcron.inboxes.result-wait`, 30 seconds by default), the rest is not sent
-  and the node's error output says how many of how many were sent; if the node itself is stopped or reset, or a deploy
-  changes it, the wait ends at once in the same way. Measured at a 128 MB heap: a 40,000-part Split into a node that
-  takes 1 ms or 20 ms a message now arrives whole (40,000 of 40,000; yesterday's build delivered 15,000 to 27,000 and
-  refused the rest); a 4,000-part Split that keeps the original in each part arrives whole (yesterday's build about
-  1,400); two such Splits at once take about as long as one; the first-start code: a new server prints a six-digit
-  code on its console and the connect screen takes it, so the first connect needs no key file (the code renews every
-  15 minutes, five wrong tries end it until the next, it is offered until the first key has been used, never on an
-  upgraded server; `modcron.first-start-code=false` switches it off); a WebSocket node's last messages before it
-  closes a connection are now sent before the close (within 2 seconds; a client that does not take them is closed and
-  the node's log says how many were not sent); HTTP calls made by nodes speak HTTP/1.1 unless a node asks for HTTP/2,
-  so servers that hang up on an upgrade offer (Node-RED and other Node.js servers) answer: "HTTP/1.1 header parser
-  received no bytes" is gone; a palette group "Code" with JS Function and Native Function; views open at the top left
-  instead of centred (the Fit button keeps to the top left too, and is remembered); a plugin jar larger than half the
-  heap no longer stops a 128 MB server at start; the console's "Open:" line is true with and without published ports.
-  Plugins released with it: standard nodes 0.13.1 (needs a server with Node API 0.16: this build; older servers keep
-  0.12.1), SSH 0.6.1 (security keys: `verify-required` and `no-touch-required` on a key line now count, so a sign-in
-  that was let through before can be refused, in words naming the option; a shell request to a Commands-mode SSH In is
-  answered in words), Supabase 0.1.2 (a download is held once in memory, not twice: two 50 MB downloads at once no
-  longer stop a 128 MB server; an answer that ends short is reported in words, never delivered as half a file). Bridge
-  0.4.1 (since yesterday evening) puts right "not paired" after an Unpair. Yesterday's new parts are a day old: the
-  three server nodes, the refused-connections words, SSH Interactive. Tell us what you see.
-- A large result through a chain of slow nodes (a Split into a node that passes on to slower nodes, for example):
-  while the node in the middle waits for the nodes behind it, it passes nothing on for a minute or more at a time; the
-  nodes behind it keep working through what they hold, so messages still arrive at the end, and it all ends by itself.
-  But the Split in front sees a node that handles nothing and gives up after the result wait, so the rest of its
-  result is not sent (said at its error output, with the count). Measured: Split of 40,000 into a fast node into two 2
-  ms nodes at 128 MB: 21,000 to 35,000 arrive at each end (yesterday's build: 8,000 to 10,000). Also, while inboxes
-  are closed for want of memory, the node working them off can pass on as few as about 40 messages a second: slow,
-  nothing lost. Both are being put right for the next build.
-- "Keep waiting messages on disk", set on a node that a large result is sent to (a Split of thousands of parts, for
-  example), can end the server with an out-of-memory error; it did so in every run at a 128 MB heap, and more memory
-  did not prevent it at 256 MB or 512 MB. Until this is put right, leave the setting off on such nodes (on the sending
-  node alone it is harmless; unticking "Keep the original in each part" does not help). This is in earlier builds too.
-  Being put right now (#664).
+- New in this build, and so the least proven parts of it: "Keep waiting messages on disk" no longer ends a small
+  server: its writing is counted in the server's working memory, done a message at a time, and stands back while
+  memory is short; a message too large to write is kept in memory only and the node says so, and waiting messages that
+  do not fit back into memory at a start stay on disk, are said (an alarm on the node and its status), and come back
+  at a start with more memory. On a small heap the setting makes a heavily loaded node three to four times slower; a
+  large result through a chain of slow nodes now arrives: a node that is itself waiting for the nodes behind it counts
+  as moving for as long as they keep delivering, so a Split of 40,000 into a fast node into two slow ones delivers all
+  40,000 at a 128 MB heap (this morning's build: 21,000 to 35,000); a node's status says what it is waiting through
+  ("waiting for room for 7,078 messages for 'A', which is waiting for 'B1' and 'B2'"; the Server API gives it, the
+  editor does not show a node's status text yet); errors the engine itself makes for a message (a stopped loop, a
+  wholly refused result) now show on the node; a result sent only in part does not show there yet, only in the server
+  log and on the error output; plugin authors get Node API 0.17 (`replyConnected`, a refusal's fact and advice,
+  `palettePart`); in the editor: the L33t theme, Settings with a side list, and the browser title shows the server's
+  name (after a rename: from the next start). Plugins released with it (standard nodes stay at 0.13.1): SOAR 0.5.4 (a
+  read of more than 2 MB is refused in words, and says how to ask for less, so the smallest server can hold any read
+  it takes), Supabase 0.1.3 (sizes in MB and KB). This morning's new parts are half a day old: large results sent on
+  as the flow has room, the first-start code, the Code group. Tell us what you see.
+- When the far end of a chain stops taking messages (a Gate on hold, a node that has stopped handling): the Split in
+  front gives up the rest of its result at once, in words, and every node between gives up one message per result wait
+  (30 seconds by default, `modcron.inboxes.result-wait`), each said in words at its error output; the rest keep
+  waiting in their inboxes and flow on when the end moves again. Raise the result wait to keep them longer. Also,
+  while inboxes are closed for want of memory, the node working them off can pass on as few as about 40 messages a
+  second: slow, nothing lost.
+- A server given far more than it suits (the capacity alarm says "… more than the N MB it suits"): where earlier
+  builds refused each message at once, this one makes each node wait the result wait for room that cannot come, so the
+  server looks stuck (many nodes in alarm, "waiting for room"), delivers nothing, and takes a minute or two to settle
+  after the load stops. Nothing is lost without being said. Being put right for the next build (the server will see
+  such a standstill within a second).
+- Rootless podman with its default network (pasta): under a burst of large request bodies on a small heap, a caller
+  the server refuses with "503" can instead see the connection dropped, about one call in ten in our measurement,
+  because the server closes while the caller is still sending. With Docker's default bridge, podman's slirp4netns or a
+  direct connection every such call got its 503 in words. Not checked: a caller on another machine, a reverse proxy.
 - HTTP Response was removed on 13 December. A flow that still has the node keeps running and other changes deploy as
   before, but the node is not started (a warning at the check, a line in the server log), and callers of that flow get
   "504 No answer from the flow in time" after the HTTP In's wait time (30 seconds unless the node sets another) until
@@ -290,11 +284,12 @@ What is known to be wrong in this `edge` (each build lists its own):
 - Scripts that build very large values on a small server. A JS Function set to several workers, each building values
   of several MB at the same moment, is now refused in words at 128 MB (checked with 4 and 6 workers). A Native
   Function is trusted code: the server does not limit the memory it uses, and one that builds very large values can
-  end a small server. Two JS cases were last measured on the 12 December build and not again on this one: a script
-  that itself builds tens of MB of objects (20,000 objects of 2 KB) ended a 128 MB server, and a script returning over
-  about 16 million characters of JSON built from a small input could stop the server instead of being refused. On a
-  128 MB server a JS Function cannot return about 4 MB of JSON made of many small objects (refused in words); the same
-  size as text is fine; the estimate behind this is being checked.
+  end a small server. A JS Function whose script keeps growing an array or a set of objects inside one message is
+  stopped in words at the default time limit (1 second), at 128 MB and 256 MB. With the time limit raised (checked at
+  60 seconds), such a script can end the server, at 128 MB and at 256 MB; keep the time limit at its default for
+  scripts that build large values, until a standard nodes release puts this right. A script that keeps doubling a text
+  is stopped in words either way. On a 128 MB server a JS Function cannot return about 4 MB of JSON made of many small
+  objects (refused in words); the same size as text is fine; the estimate behind this is being checked.
 - Large JSON requests at 128 MB. A JSON body of 64 KB or more sent to HTTP In reserves the working memory its parsed
   copy needs before it is read. When that memory isn't free, the body is turned away unread with "503 Busy" and a
   Retry-After header; small requests keep their share. Two large requests at once that don't both fit: one is taken,
@@ -333,8 +328,9 @@ What is known to be wrong in this `edge` (each build lists its own):
   later, after HTTP In has already answered "accepted"; that message leaves by the error output of the node that was
   sending it, in words. Connect error outputs on flows where that matters.
 - Waiting messages live in memory: a clean stop or restart saves them and brings them back; a crash or a power cut
-  loses what was waiting in inboxes, except for nodes with "Keep waiting messages on disk" switched on (a message can
-  then arrive twice, never be lost). Not yet tried with a real power cut, only with the process killed.
+  loses what was waiting in inboxes, except for nodes with "Keep waiting messages on disk" switched on (a message that
+  is on disk can then arrive twice, never be lost; see the limits of that setting below). Not yet tried with a real
+  power cut, only with the process killed.
 - Streams: a stream that nothing moves on for 2 minutes is ended (Engine settings, "stream idle", per node; the
   smaller value of the nodes on it counts). When a stream breaks, everything already received is delivered first, then
   the failure; Stream Buffer sends the piece it was holding. Stream in Collect mode: its `ended` message does not yet
@@ -352,10 +348,10 @@ What is known to be wrong in this `edge` (each build lists its own):
 - Going back to an older build: builds before 9 December do not know stream connections, reply connections, labels or
   components; builds before 11 December do not know Link, Gate or Watchdog nodes and refuse to deploy flows that use
   them. Export before going back.
-- Plugins: Settings › Browse plugins lists the public catalogue. Plugins built for a newer Node API than a server has
-  are refused in words ("Update Modcron to use it"); this build has Node API 0.16. A plugin that talks to hardware or
-  native code runs its nodes only after you allow it in `modcron.plugins.native-access` and restart. The newer plugins
-  in the catalogue are marked beta: they have been run against stand-ins, not against the real services.
+- Plugins: Settings › Plugins › Browse lists the public catalogue. Plugins built for a newer Node API than a server
+  has are refused in words ("Update Modcron to use it"); this build has Node API 0.17. A plugin that talks to hardware
+  or native code runs its nodes only after you allow it in `modcron.plugins.native-access` and restart. The newer
+  plugins in the catalogue are marked beta: they have been run against stand-ins, not against the real services.
 - Microsoft and Google mail: "send" answers ok when the service has accepted the mail for sending, which is not yet
   delivery. An address that comes from the message must be one address or a list; text holding several addresses is
   refused in words.
@@ -376,8 +372,8 @@ What is known to be wrong in this `edge` (each build lists its own):
 - A small server accepts fewer WebSocket and TCP connections and fewer streams at once than a large one, because they
   are counted against memory: about 40 inbound WebSockets and about 27 streams at a 128 MB heap.
   modcron.connections.memory raises it.
-- Settings › Server can change server settings, but most take effect only after a restart; the tab says which, and
-  "Restart server" is at the top of it.
+- Settings › Server can change server settings, but most take effect only after a restart; the Server page says which,
+  and "Restart server" is at the top of it.
 - Not checked: runs longer than 24 hours; a real power cut; real Microsoft, Google, WhatsApp, Telegram or other
   provider accounts, and the Agent against a real model; the Bridge between two real machines; a real company proxy; a
   TLS upstream behind HTTP Stream In; the limits above with two large jobs at once (they were measured one node at a
@@ -408,10 +404,27 @@ What is known to be wrong in this `edge` (each build lists its own):
   download, or two at once, can stop the server. Keep Largest object and Part size at 20 MB or less, or give the
   server 256 MB or more, until the next S3 release (the 20 MB is from reading the code, not measured). Supabase had
   the same and 0.1.2 puts it right.
-- File Watch: a file change that comes while the flow is too busy to take it (its inboxes full) is lost without a
-  word: the next scan counts the file as seen. This is in earlier builds too. Until the next standard nodes release,
-  check the folder again yourself after a busy spell (more memory makes busy spells rarer; it does not remove the
-  fault). Being put right now.
+- File Watch: a file change that comes while the flow is too busy to take it is lost without a word: the next scan
+  counts the file as seen. When the node after it has an inbox limit and is not taking messages (a Gate on hold), File
+  Watch waits for it without a word, and changes that have not been sent by the time the server stops are not sent
+  after the next start. This is in earlier builds too. Until the next standard nodes release, give the node after File
+  Watch no inbox limit, and check the folder again yourself after a busy spell. Being put right now (the release that
+  does it was held back from this build: it could stop the server from shutting down).
+- Services: a server service shared with namespaces after someone's page was opened shows in a node's service field
+  for that page only after a reload.
+- "Keep waiting messages on disk": an inbox's journal holds at most 256 MB, and while the server is short of memory
+  nothing new is written to it. When waiting messages are large (each part of a Split carries what was split in its
+  history), only the oldest of a backlog are on disk. The node's count of waiting messages not on disk (its panel: "·
+  N not on disk") and an `inbox-journal-full` event say how many are kept in memory only; those would be lost in a
+  crash. The next ones are written as the older are handled. One sentence of that event can be wrong in this build:
+  after a moment of memory pressure it may say "every older message is on disk" when some are not: go by the count.
+  Being put right. After a kill, the start does not say how many messages had not been on disk, and its count of how
+  much of a large result had been sent is a lower bound.
+- Stopping the server: a Manual trigger started by a Server API call into a node whose inbox is at its own limit and
+  is not taking messages (a Gate on hold) makes the call wait, and while calls wait like that a stop of the server
+  does not finish: Docker then ends it after its time-out (10 seconds by default), which is an unclean stop, so
+  messages waiting in memory are lost. Open the Gate, or give that node no inbox limit, before stopping. This is in
+  earlier builds too. Being put right.
 
 ## Plugins included
 
@@ -441,29 +454,29 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 ## Tags
 
 - `edge`: the latest pre-release build.
-- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-f7c30e6`, digest `sha256:9165f8d0cc0b5fda61dccac386c26454f612a04717d29e8cc9a4a7196987fcff`.
+- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-9be8761`, digest `sha256:8d8bac66bd06bad7b4cb47fde6c8d6592ae4326d9afdde5dd252a233c4f8387c`.
 - `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
 - `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one build, never moved. Labels on the image name every commit inside it
   (`com.modcron.*.revision`).
 
 ## This build
 
-`edge-f7c30e6`, built 16 December 2026 from:
+`edge-9be8761`, built 16 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `f7c30e6a93367030f1a144a3ef1a5d4539b91fae` |
-| modcron-node-api | `9cbcaf1ba9c524a1b3e3f4a2ec5c773daddb1fa1` (Node API 0.16.0) |
-| modcron-ui | `909ec70cd83716c9e097d7b7fabd670afe7712e6` |
+| modcron-core | `9be87619835ff66d80d147abd01d2ecf785c5ebc` |
+| modcron-node-api | `d8c19f1fc09f542a5c9ef38bde6d5c76922f9c28` (Node API 0.17.0) |
+| modcron-ui | `b7a8c69476fca13fbc547a130cae090b2bb50fd5` |
 | modcron-nodes (standard nodes 0.13.1) | `11a8833abf6802f43d53ca2a7ba441a57297c702` |
 | modcron-nodes-microsoft (0.6.0) | `63c2c3114515f4d3972ec74a2b99dec2163decc5` |
 | modcron-nodes-google (0.5.2) | `4066fec9af1a0d3f327e895ec94967959c44ef36` |
 | modcron-nodes-gowa (0.5.2) | `0be0a3c7d4713d3f6fa4b61ea67f175d04b878c4` |
-| modcron-docker | `e73500d0ee1ebc4de835670039e0cba858bcedc3` |
+| modcron-docker | `5cb6ee48c37b91b2cc7e520acc5ff0e78c03832b` |
 
 The standard, Microsoft 365, Google, WhatsApp and LLM plugins in the image are the released jars of those versions (standard nodes 0.13.1 jar sha256
 `c80cf2d019e0bc7e56750fd86465ee0f3febb38ed029c33312a13fd1249cdeb2`).
 
-Digest `sha256:703326deb0602c204d5ddee338fe0157f229e133338b7954dee0686bdb1e4611` (manifest list, amd64 and arm64).
+Digest `sha256:7edd5896fba643a61302fa2f455983f8b22f0a245dbf9d6b2cd35bd8e1c8be7b` (manifest list, amd64 and arm64).
 The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
-Earlier: `edge-21de861` (`sha256:2a19cdb7…`), `edge-d915636` (`sha256:2b286f59…`), `edge-6788f5c` (`sha256:354ac881…`), `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Earlier: `edge-f7c30e6` (`sha256:703326de…`), `edge-21de861` (`sha256:2a19cdb7…`), `edge-d915636` (`sha256:2b286f59…`), `edge-6788f5c` (`sha256:354ac881…`), `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
