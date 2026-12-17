@@ -54,7 +54,7 @@ def main():
         # code shaded in (relocated under .../shaded/<library>/): the NOTICE must name each library
         shaded = sorted(set(m.group(1) for m in (re.search(r'/shaded/([^/]+)/', n) for n in names if n.endswith('.class')) if m))
         for lib in shaded:
-            if lib.lower() not in notice.lower():
+            if not re.search(r'(?<![A-Za-z0-9])' + re.escape(lib) + r'(?![A-Za-z0-9])', notice, re.I):   # a whole word: 'io' is not 'version'
                 problems.append('%s: the jar shades in code under shaded/%s/ but its NOTICE does not name it' % (where, lib))
         dest = os.path.join(out, 'licenses', 'components', 'plugin-' + pid)
         os.makedirs(dest, exist_ok=True)

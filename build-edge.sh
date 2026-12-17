@@ -119,6 +119,8 @@ done
 if [ -z "${RELEASE_JARS:-}" ] && [ -f "$HERE/bundled-plugins.txt" ]; then
   say "fetch the bundled plugins (bundled-plugins.txt)"
   RELEASE_JARS=$("$HERE/fetch-plugins.sh" "$WORK/release-jars" --tier image --skip "${BUNDLED_SKIP:-}") || { echo "fetch-plugins.sh failed" >&2; exit 1; }
+  want=$(awk -v skip=",${BUNDLED_SKIP:-}," '!/^#/ && NF && $6=="image" && index(skip, "," $1 ",")==0' "$HERE/bundled-plugins.txt" | wc -l); got=$(echo "$RELEASE_JARS" | grep -c . || true)
+  [ "$want" = "$got" ] || { echo "the list names $want image plugins (after BUNDLED_SKIP), $got were fetched" >&2; exit 1; }
   # the label names the commit of each release tag (the peeled tag for an annotated one), for the repositories not built here
   while read -r id repo tag sha; do
     case ",$PLUGIN_REPOS," in *",$repo,"*) continue ;; esac   # built here: its label is the built head
@@ -155,6 +157,7 @@ echo "${TAGBASE:-edge-$CORE_SHORT}" > "$CTX/IMAGE-TAG"
 if grep -rqs --include=*.java --exclude-dir=.build --exclude-dir=test 'MODCRON_IMAGE_TAG' "$SRC" 2>/dev/null; then echo yes; else echo no; fi > "$CTX/LAUNCHER-ENV"
 echo "launcher names MODCRON_IMAGE_TAG / MODCRON_IN_CONTAINER known to this core: $(cat "$CTX/LAUNCHER-ENV")"
 # The bundled plugins folder: the image's plugins are loaded from /opt/modcron/plugins, not copied.
+[ -z "${BUNDLED_DIR:-}" ] || { echo "BUNDLED_DIR is no longer a switch: the image always loads its plugins from /opt/modcron/plugins; unset it" >&2; exit 1; }
 # The bundled plugins folder: the image's plugins load from /opt/modcron/plugins (modcron.plugins.bundled-dir), nothing is copied at start.
 git -C "$SRC" grep -q 'bundledDir' -- modcron-server/src/main/java || { echo "this core has no bundled-dir setting" >&2; exit 1; }
 touch "$CTX/plugins/.bundled-dir"; echo "image plugins load from /opt/modcron/plugins (modcron.plugins.bundled-dir)"

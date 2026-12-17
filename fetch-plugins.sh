@@ -9,9 +9,11 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${1:?out dir}; shift
 TIER=image; SKIP=""; LIST=$HERE/bundled-plugins.txt
 while [ $# -gt 0 ]; do case "$1" in --tier) TIER=$2; shift 2;; --skip) SKIP=$2; shift 2;; --list) LIST=$2; shift 2;; *) echo "unknown option $1" >&2; exit 2;; esac; done
+case "$TIER" in image|pi) ;; *) echo "fetch-plugins: unknown tier '$TIER' (image or pi)" >&2; exit 2 ;; esac
 mkdir -p "$OUT"; : > "$OUT/RELEASES"
 while read -r id repo tag ver sha t; do
   case "$id" in ''|'#'*) continue ;; esac
+  case "$t" in image|pi) ;; *) echo "fetch-plugins: $id: tier '$t' is neither image nor pi" >&2; exit 1 ;; esac
   [ "$t" = "$TIER" ] || continue
   case ",$SKIP," in *",$id,"*) continue ;; esac
   jar=$OUT/$id.jar; asset="$id-$ver.jar"
