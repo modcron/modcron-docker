@@ -114,6 +114,20 @@ done
 # RELEASE_JARS="<path>=<sha256> ...": plugins bundled as the maintainer's RELEASED jar (one set of bytes per version): each file's checksum must
 # match the one given (the maintainer's) and its descriptor names the plugin id. A plugin that run.sh also built from source has its jar REPLACED by the
 # released one (said in the log); two release jars with one id are refused.
+# The bundled plugins are listed in bundled-plugins.txt (released jars only, each checked by its sha256): unless the caller gives RELEASE_JARS itself,
+# they are fetched here. BUNDLED_SKIP=<plugin ids> leaves some out (a bleeding build builds those from the development branch instead).
+if [ -z "${RELEASE_JARS:-}" ] && [ -f "$HERE/bundled-plugins.txt" ]; then
+  say "fetch the bundled plugins (bundled-plugins.txt)"
+  RELEASE_JARS=$("$HERE/fetch-plugins.sh" "$WORK/release-jars" --tier image --skip "${BUNDLED_SKIP:-}") || { echo "fetch-plugins.sh failed" >&2; exit 1; }
+  # the label names the commit of each release tag (the peeled tag for an annotated one), for the repositories not built here
+  while read -r id repo tag sha; do
+    case ",$PLUGIN_REPOS," in *",$repo,"*) continue ;; esac   # built here: its label is the built head
+    refs=$(git ls-remote "https://github.com/modcron/$repo.git" "refs/tags/$tag" "refs/tags/$tag^{}")
+    commit=$(printf '%s\n' "$refs" | awk '/\^\{\}$/ {print $1; exit}'); [ -n "$commit" ] || commit=$(printf '%s\n' "$refs" | awk '{print $1; exit}')
+    case "$commit" in [0-9a-f]???????????????????????????????????????) ;; *) echo "cannot resolve the commit of $repo $tag" >&2; exit 1 ;; esac
+    case " $PLUGIN_REVS " in *" $repo@$commit "*|*" $repo@$commit") ;; *) PLUGIN_REVS="$PLUGIN_REVS $repo@$commit" ;; esac
+  done < "$WORK/release-jars/RELEASES"
+fi
 RJ_SEEN=" "
 for rj in ${RELEASE_JARS:-}; do
   jar=${rj%%=*}; want=${rj#*=}
@@ -141,11 +155,9 @@ echo "${TAGBASE:-edge-$CORE_SHORT}" > "$CTX/IMAGE-TAG"
 if grep -rqs --include=*.java --exclude-dir=.build --exclude-dir=test 'MODCRON_IMAGE_TAG' "$SRC" 2>/dev/null; then echo yes; else echo no; fi > "$CTX/LAUNCHER-ENV"
 echo "launcher names MODCRON_IMAGE_TAG / MODCRON_IN_CONTAINER known to this core: $(cat "$CTX/LAUNCHER-ENV")"
 # The bundled plugins folder: the image's plugins are loaded from /opt/modcron/plugins, not copied.
-# The bundled plugins folder (a core that has the setting): on by default; BUNDLED_DIR=0 builds the older copy-at-start image.
-if [ "${BUNDLED_DIR:-1}" = 1 ]; then
-  git -C "$SRC" grep -q 'bundledDir' -- modcron-server/src/main/java || { echo "BUNDLED_DIR=1 but this core has no bundled-dir setting" >&2; exit 1; }
-  touch "$CTX/plugins/.bundled-dir"; echo "BUNDLED_DIR=1: image plugins load from /opt/modcron/plugins (modcron.plugins.bundled-dir)"
-fi
+# The bundled plugins folder: the image's plugins load from /opt/modcron/plugins (modcron.plugins.bundled-dir), nothing is copied at start.
+git -C "$SRC" grep -q 'bundledDir' -- modcron-server/src/main/java || { echo "this core has no bundled-dir setting" >&2; exit 1; }
+touch "$CTX/plugins/.bundled-dir"; echo "image plugins load from /opt/modcron/plugins (modcron.plugins.bundled-dir)"
 EX=${EXAMPLES:-$HERE/examples/examples.modcron-namespace.json}
 cp "$EX" "$CTX/examples/"
 # Every plugin the examples need must be in the image (the start bundle carries no jars).

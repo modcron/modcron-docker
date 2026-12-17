@@ -45,7 +45,7 @@ for r in $REPOS; do
 done
 # the build (about 10 minutes): build-edge.sh in this repository
 sudo buildah --storage-driver vfs rm -a >/dev/null 2>&1
-WORK=$B CHANNEL=bleeding ARCHS=amd64 TAGBASE=$TAGBASE CORE=$CORE PINS="${PINS# }" BUNDLED_DIR=1 "$HERE/build-edge.sh" > "$WORK/build.log" 2>&1 \
+WORK=$B CHANNEL=bleeding ARCHS=amd64 TAGBASE=$TAGBASE CORE=$CORE PINS="${PINS# }" BUNDLED_SKIP=modcron-nodes-standard,modcron-nodes-microsoft,modcron-nodes-google,modcron-nodes-gowa "$HERE/build-edge.sh" > "$WORK/build.log" 2>&1 \
   || die "the build failed ($(grep -m1 -E 'rror|failed|unknown licen' "$WORK/build.log" | cut -c1-140))"
 grep -q '^OK: every shipped component has a known licence' "$WORK/build.log" || die "the licence check did not pass"
 # the layers: nothing private
