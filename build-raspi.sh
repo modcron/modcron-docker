@@ -28,7 +28,9 @@ $S umount "$c" > /dev/null; $S rm "$c" > /dev/null
 CORE_FULL=$($S inspect "$BASE" | python3 -c 'import sys,json;d=json.load(sys.stdin);L=d["OCIv1"]["config"]["Labels"];print(L["com.modcron.core.revision"])')
 PLUGIN_REVS=$($S inspect "$BASE" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["OCIv1"]["config"]["Labels"]["com.modcron.plugins.revisions"])')
 CORE_SHORT=${CORE_FULL:0:7}
-TB=${TAGBASE:-edge-raspi-$CORE_SHORT}
+# a numbered base (label com.modcron.build-number, e.g. 0.3.200): the Pi image is <number>-raspi (promote.sh moves edge-raspi onto it); an unnumbered base: edge-raspi-<core7>
+NUM=$($S inspect "$BASE" | python3 -c 'import sys,json;d=json.load(sys.stdin);print((d["OCIv1"]["config"].get("Labels") or {}).get("com.modcron.build-number",""))' 2>/dev/null || true)
+TB=${TAGBASE:-${NUM:+$NUM-raspi}}; TB=${TB:-edge-raspi-$CORE_SHORT}
 # The hardware plugins that may use native code: only those that say they need it
 NATIVE_IDS=${NATIVE_IDS:-modcron-nodes-gpio}
 
