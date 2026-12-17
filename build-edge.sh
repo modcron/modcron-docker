@@ -163,6 +163,10 @@ NROOT=$WORK/notices-root; rm -rf "$NROOT" "$WORK/notices-out"; mkdir -p "$NROOT"
 ln -s "$SRC" "$NROOT/modcron-core"; ln -s "$B/modcron-ui" "$NROOT/modcron-ui"
 for r in ${PLUGIN_REPOS//,/ }; do ln -s "$B/$r" "$NROOT/$r"; done
 MODCRON_ROOT=$NROOT NOTICES_OUT=$WORK/notices-out PLUGIN_REPOS=$PLUGIN_REPOS "$HERE/notices/notices.sh"
+# Plugin jars that are in the image as RELEASED jars and whose repo was not built here: their notices come from the shipped jar itself
+# (its META-INF/NOTICE and LICENSES/); the build fails if a jar has no NOTICE or an embedded library has no licence text.
+SKIP_IDS=$(for r in ${PLUGIN_REPOS//,/ }; do [ "$r" = modcron-nodes ] && echo modcron-nodes-standard || echo "$r"; done | paste -sd,)
+python3 "$HERE/notices/jar-notices.py" "$CTX/plugins" "$WORK/notices-out" "$SKIP_IDS" || { echo "the notices of a released plugin jar failed (see above)" >&2; exit 1; }
 cp "$HERE/legal/LICENSE" "$WORK/notices-out/THIRD-PARTY-NOTICES" "$CTX/"; cp -r "$WORK/notices-out/licenses" "$CTX/licenses"
 
 say "check: nothing private in the context"
