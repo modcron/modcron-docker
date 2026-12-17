@@ -221,19 +221,22 @@ it must be reached from outside.
 
 What is known to be wrong in this `edge` (each build lists its own):
 
-- New in this build, and so the least proven parts of it: drawings on the canvas (Rectangle, Text, Arrow, Sticky note,
-  Image), saved with the flow or the namespace; more plugins come with the server (beside the standard nodes: LLM and
-  speech, MCP, Email, SSH, Bridge, Telegram, RSS, XLSX, Push, Microsoft 365, Google, Slack, Home Assistant, S3 and
-  FTP; WhatsApp (GOWA) stays in the image for now; on the Raspberry Pi image also GPIO and Bluetooth; most are beta;
-  together they add 2 to 3 MB of memory at idle, and until the palette is grouped by subject (next build) they make
-  the palette long); a node's status line is shown in the editor, so a waiting node says what it waits for; the
-  examples open first in Configure on a new server; the server's name takes effect at once when changed (a name set on
-  the command line stays); a WebSocket close that cannot wait ends within a few seconds (it could hang before); a new
-  server's first screen always offers the first-start code. Standard nodes 0.13.3: File Watch no longer loses a file
-  change that comes while the flow is backed up, and no longer holds up a stop. Bridge 0.5.0: a call into a Bridge In
-  with nothing on its reply connector is refused at once, in words. Last evening's new parts are half a day old: "Keep
-  waiting messages on disk" on a small server, a large result through a chain of slow nodes, the L33t theme, Settings
-  with a side list. Tell us what you see.
+- New in this build, and so the least proven parts of it: the palette is grouped by subject (Basics, Flow control,
+  Code, Data, Files, Web, Network, Security, Stores, Modcron Server, then one group per plugin), with inputs first and
+  outputs last in each group; a plugin can be disabled and enabled again in Settings › Plugins without removing it
+  (its nodes say so in words, stay not started and offer "Enable it"; it stays disabled across restarts and image
+  upgrades; a plugin given as Java source cannot be disabled yet); Monitor has a first Overview: every running flow as
+  a tile, full screen, with its alarms along the bottom (choosing, arranging and saving an overview comes later);
+  Monitor's moving dots run more smoothly on pages with many nodes, and a busy computer skips a round of dots rather
+  than stuttering; Settings opens on a Summary page: a "Needs attention" box when something needs it, then one row per
+  page. Put right: a script ended at its time limit, with its error going to a node that is on hold with a full inbox,
+  could stop time limits everywhere and leave the server unable to answer or stop (checked on a real server with 2
+  CPUs: the next runaway script is now ended after 2 seconds and a stop takes under a second); the first screen (the
+  Terms card is no longer framed in red, and the box for the first-start code shows as soon as the server asks for
+  it). Standard nodes 0.14.0 (the palette groups; File Watch as in 0.13.3). S3 0.1.2 (an object is held once in
+  memory, not twice). PostgreSQL 0.1.3, Redis 0.1.1 and MongoDB 0.1.1 (a Listen or In node that cannot pass its
+  messages on says so with an alarm). This morning's new parts are half a day old: drawings on the canvas, the plugins
+  that come with the server (most are beta), the status line under a node. Tell us what you see.
 - When the far end of a chain stops taking messages (a Gate on hold, a node that has stopped handling): the Split
   before them gives up the rest of its result at once, in words, and every node between gives up one message per
   result wait (30 seconds by default, `modcron.inboxes.result-wait`), each said in words at its error output; the rest
@@ -403,18 +406,16 @@ What is known to be wrong in this `edge` (each build lists its own):
 - Split, saved nodes: a Split saved before 15 December keeps "Keep the original in each part" on, so each part still
   carries a copy of the whole list. That uses far more memory and leaves less room for the rest of the server. Untick
   the setting if the nodes after it do not read the original.
-- S3 nodes: reading an object into an attachment, or in parts, holds it twice in memory for a moment. At the defaults
-  (Largest object 8 MB, Part size 5 MB) this is harmless; raised to tens of MB on a server with a 128 MB heap, a large
-  download, or two at once, can stop the server. Keep Largest object and Part size at 20 MB or less, or give the
-  server 256 MB or more, until the next S3 release (the 20 MB is from reading the code, not measured). Supabase had
-  the same and 0.1.2 puts it right.
-- File Watch (standard nodes 0.13.3): changes that come while the flow is backed up wait and are sent once, in the
-  order the scan found them (not by name or time); at a clean stop up to 1,000 changes (or 256 KB) are kept and sent
-  first at the next start, and the rest are dropped: their count is written to the node's log at the stop, which
+- S3 nodes (S3 0.1.2): an object read into an attachment or in parts is now held once, not twice. With Download on, S3
+  In sends at most 100 objects per poll, so a large bucket is worked through over several polls. Two reads at once of
+  very large objects can still end a 128 MB server (see the paragraph on two large reads).
+- File Watch (since standard nodes 0.13.3): changes that come while the flow is backed up wait and are sent once, in
+  the order the scan found them (not by name or time); at a clean stop up to 1,000 changes (or 256 KB) are kept and
+  sent first at the next start, and the rest are dropped: their count is written to the node's log at the stop, which
   cannot be read after the start, so after a restart nothing says how many were lost (being put right); a crash or
   kill keeps none. A stop no longer waits for the flow.
-- Services: a server service shared with namespaces after someone's page was opened shows in a node's service field
-  for that page only after a reload.
+- Services: a server service newly shared with a namespace can be used by a key limited to that namespace only once
+  the sharing is deployed; until then the draft check says there is no service of that name. Being put right.
 - "Keep waiting messages on disk": an inbox's journal holds at most 256 MB, and while the server is short of memory
   nothing new is written to it. When waiting messages are large (each part of a Split carries what was split in its
   history), only the oldest of a backlog are on disk. The node's count of waiting messages not on disk (its panel: "·
@@ -429,19 +430,29 @@ What is known to be wrong in this `edge` (each build lists its own):
   default), so Docker ends it, which is an unclean stop, and messages waiting in memory are lost. Open the Gate, or
   give that node no inbox limit, before stopping. This is in earlier builds too. Being put right.
 - Two reads at once of very large objects or files (about 39 MB or more each, which needs raised limits) can end a
-  server with a 128 MB heap; keep "Largest object" and similar limits at their defaults on a small server. Also in
-  earlier builds. Being put right.
+  server with a 128 MB heap; keep "Largest object" and similar limits at their defaults on a small server. In our runs
+  two 50 MB downloads at once ended a 128 MB server about one time in five, on this build and on this morning's alike.
+  Also in earlier builds. Being put right (the fix is tested and is for the next build).
 - On a machine with one or two CPUs, scripts that keep the processor busy (a JS Function in a tight loop, on as many
   workers as there are CPUs or more) hold up the whole server until their time limit ends them: with a 1 second limit,
   the editor, the Server API and `/health` did not answer for 2 to 4 seconds in our runs; a raised time limit makes
-  that longer in proportion, and a health check with a short time-out may then restart the container. Keep the time
-  limit low for scripts on small machines. Also in earlier builds. Being put right.
+  that longer in proportion, and a health check with a short time-out may then restart the container. While they
+  compute, a stop of the server does not finish either (in one run with two such scripts and a 120 second limit on 2
+  CPUs: no answer from `/health` in 5 seconds, a stop not ended after 100). Keep the time limit low for scripts on
+  small machines. Also in earlier builds. Being put right.
+- The palette's plugin groups tonight: some of the plugins that come with the server still sit under their own heading
+  until their next releases (tomorrow): Email, Push, Slack and Telegram (then under Messaging), RSS (Web), FTP and S3
+  (Files), Spreadsheets (Data), MCP (AI); the WhatsApp group reads "WhatsApp (GOWA)", and "LLM (before 0.5)" still
+  shows under AI.
+- Namespace variables, the access levels, "would have received" and the HTTP exchange capture are not in this build:
+  they are for the next one. JS Function has no memory check for a runaway script yet (as in 0.13.3): at a raised time
+  limit such a script can end a small server.
 
 ## Plugins included
 
 The image carries these plugins, all released versions, ready to use (the plugin list in the UI shows them as bundled):
 
-- **Standard nodes** 0.13.3: The standard nodes: flow control, data, files, web, scripting, MQTT. *Needs:* Nothing for the plugin itself; some nodes talk to outside things (MQTT broker, mail, web) that you supply — not checked node by node.
+- **Standard nodes** 0.14.0: The standard nodes: flow control, data, files, web, scripting, MQTT. *Needs:* Nothing for the plugin itself; some nodes talk to outside things (MQTT broker, mail, web) that you supply — not checked node by node.
 - **LLM and speech** 0.3.0: Chat models, speech, the Agent nodes. *Needs:* Paid API account at a provider (OpenAI, Anthropic, Gemini, Bedrock, ElevenLabs) or a local OpenAI-compatible server.
 - **MCP** 0.2.0: Flows as MCP tools; call other MCP servers. *Needs:* Nothing outside the JVM for its own nodes (agents or MCP servers to talk to).
 - **Email** 0.2.0: Receive and send email. *Needs:* A mail account/server (IMAP, SMTP); no JVM extras.
@@ -455,7 +466,7 @@ The image carries these plugins, all released versions, ready to use (the plugin
 - **Google** 0.5.2: Gmail, Calendar, Drive, Sheets, Contacts, Tasks. *Needs:* Google account + Google Cloud project/OAuth set-up (free).
 - **Slack** 0.1.0: Slack events in, messages out. *Needs:* Slack workspace app (bot token, signing secret) + a public HTTPS address.
 - **Home Assistant** 0.1.1: Home Assistant events and actions. *Needs:* A Home Assistant server + long-lived token.
-- **S3 storage** 0.1.1: S3 objects and presigned URLs. *Needs:* An S3 or S3-compatible service (AWS paid; MinIO self-hosted).
+- **S3 storage** 0.1.2: S3 objects and presigned URLs. *Needs:* An S3 or S3-compatible service (AWS paid; MinIO self-hosted).
 - **FTP** 0.1.0: FTP/FTPS file get/put/list/watch. *Needs:* An FTP/FTPS server.
 - **GOWA (WhatsApp):** send and receive WhatsApp messages through your own self-hosted
   [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice) server. **Untested against a real GOWA server or
@@ -465,6 +476,8 @@ The image carries these plugins, all released versions, ready to use (the plugin
   and a webhook secret set both in GOWA (`WHATSAPP_WEBHOOK_SECRET`) and as a Modcron secret; unsigned posts are
   refused. If GOWA runs with `APP_BASIC_AUTH`, put the same user and password in the `gowa` service. Sends are never
   retried, and the preview of a sending node really sends.
+
+The Raspberry Pi image adds **GPIO, I2C, SPI, Shift Out** 0.2.1, **Bluetooth Linux** 0.1.1 (see below). More plugins are in Settings › Plugins › Browse.
 
 The Raspberry Pi image adds **GPIO, I2C, SPI, Shift Out** 0.2.1, **Bluetooth Linux** 0.1.1 (see below). More plugins are in Settings › Plugins › Browse.
 
@@ -479,28 +492,29 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 ## Tags
 
 - `edge`: the latest pre-release build.
-- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-db92e43`, digest `sha256:54c09c8cd92b7920fa3dd19f6de3358ecf25943ef473fc71966ff8186d63aa9c`.
+- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-5fe1df1`, digest `sha256:3fd22de7305539fd1d34dff6017eed7dd71cde911ff5227d5bb3cf929ef56cc6`.
 - `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
 - `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one build, never moved. Labels on the image name every commit inside it
   (`com.modcron.*.revision`).
 
 ## This build
 
-`edge-db92e43`, built 17 December 2026 from:
+`edge-5fe1df1`, built 17 December 2026 from:
 
 | Repo | Commit |
 |---|---|
-| modcron-core | `db92e4385342a96008309ed4c0d38f35679a26a9` |
+| modcron-core | `5fe1df1e3ed84c4936c0152cc89694119ca6bf1f` |
 | modcron-node-api | `d8c19f1fc09f542a5c9ef38bde6d5c76922f9c28` (Node API 0.17.0) |
-| modcron-ui | `f27141624a9bb516653ceacafcab65a304494b9e` |
-| modcron-nodes (standard nodes 0.13.3) | `7da1fc8bc4d23aefc9f88d6716a7543c0b0b1bee` |
+| modcron-ui | `1ea1116b78b24914a4f3e10aacfe02d5056e4275` |
+| modcron-nodes (standard nodes 0.14.0, tag `v0.14.0`) | `3f541d64f06b27759d9023b82139af0e8b8a1d8e` |
+| modcron-nodes-s3 (0.1.2) | `b471b69c30e1efbf9e9089b1372684c75c9c8f7b` |
 | modcron-nodes-bridge (0.5.0) | `3951f29352aa81e72772c7b804d1a5db05f3e3af` |
-| modcron-docker | `4402492be9a65d1218d797dc6c44a8579d25aa55` |
+| modcron-docker | `644264fb6d03660ac3e2bde41bf61bb98c068900` |
 
-The 17 plugins in the image are released jars, each checked by its sha256 against `bundled-plugins.txt` (standard nodes 0.13.3 jar sha256
-`2fe7430bd75858f57a2bf065c210d4eb41a2b6c941a10651c9fb414514beee0e`, Bridge 0.5.0 `0ae458713cc1cee7b4d80c2ccc8ab6a4b908a0d34f37645f0b1d2f5cad8e91ca`).
+The 17 plugins in the image are released jars, each checked by its sha256 against `bundled-plugins.txt` (standard nodes 0.14.0 jar sha256
+`3adb4943c3f6f4d5bf792cccc093130663f7a5429bbd4f7dc791ed778dda8f4b`, S3 0.1.2 `4bb3763ce41ec6ad79bf14e9933ead7086bf6f5fb98b26f5aa6a7bb90b0bc0f3`, Bridge 0.5.0 `0ae458713cc1cee7b4d80c2ccc8ab6a4b908a0d34f37645f0b1d2f5cad8e91ca`).
 
-Digest `sha256:b8845011f7e79181774d8adb7045a549a0865095a9e1d5d230e0a210bc660de4` (manifest list, amd64 and arm64).
+Digest `sha256:00b0c691c1f4150591c3cfafe3b36e56243c393504c55cf4245cd6010bb5304a` (manifest list, amd64 and arm64).
 The server and the image label still say `0.3.0-SNAPSHOT` (the commit is shown beside it).
-Checked on this build: a fresh start, an upgrade from the previous image, an unwritable data folder, the first-start code, the plugin update checks against the plugin catalogue, a 40,000-item Split three times on a busy machine (all arrived, none lost; slower than on a quiet one), and memory at rest at 1024, 512 and 128 MB. Not checked on this build: the fill tests (the figures from the trial build of the same plugins stand in for them).
-Earlier: `edge-9be8761` (`sha256:7edd5896…`), `edge-f7c30e6` (`sha256:703326de…`), `edge-21de861` (`sha256:2a19cdb7…`), `edge-d915636` (`sha256:2b286f59…`), `edge-6788f5c` (`sha256:354ac881…`), `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
+Checked on this build: a fresh start, an upgrade from the previous image, an unwritable data folder, the first-start code, the plugin update checks against the plugin catalogue (sequence 27), the browser checks of the editor against the container, and the Raspberry Pi image under emulation. Not checked on this build yet: memory at rest at 1024, 512 and 128 MB, the fill tests and the 40,000-item Split (they run on this published image on a quiet machine after the publish; the figures of this morning's build stand until then).
+Earlier: `edge-db92e43` (`sha256:b8845011…`), `edge-9be8761` (`sha256:7edd5896…`), `edge-f7c30e6` (`sha256:703326de…`), `edge-21de861` (`sha256:2a19cdb7…`), `edge-d915636` (`sha256:2b286f59…`), `edge-6788f5c` (`sha256:354ac881…`), `edge-ba04931` (`sha256:7a2c0d64…`), `edge-086d7c7-r2` (`sha256:96144a21…`), `edge-086d7c7` (`sha256:41bb8da6…`, an earlier wording of one known issue), `edge-54767d9` (`sha256:63e474ed…`), `edge-fe56fd0` (`sha256:39963d45…`), `edge-da61507` (`sha256:cf27ac53…`), `edge-4bb7219` (`sha256:a98591a4…`), `edge-f31b476` (`sha256:db2607da…`), `edge-fdb8aa8` (`sha256:01fd924a…`), `0.3.0-rc1` = `edge-ce3cf08` (`sha256:54ae16cd…`), `edge-fcf25e1` (`sha256:42609f2f…`), `edge-7b7506a` (`sha256:b3ca789a…`), `edge-6bbdef4` (`sha256:5d9623dd…`), `edge-d117422` (`sha256:4b0302f5…`), `edge-0e2a1aa-r2` (`sha256:07a63732…`), `edge-0e2a1aa` (`sha256:aae4ca40…`).
