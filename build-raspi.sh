@@ -21,6 +21,7 @@ $S pull --override-arch arm64 "$BASE" > /dev/null 2>&1 || true
 c=$($S from --platform linux/arm64 "$BASE" | tail -1); m=$($S mount "$c")
 rm -rf "$CTX"; mkdir -p "$CTX/raspi-plugins"
 sudo cp "$m/opt/modcron/plugins/known-image-plugins.sha256" "$CTX/base-known.sha256"
+sudo cp "$m/opt/modcron/plugins/plugins.json" "$CTX/base-plugins.json" 2>/dev/null || true   # the base image's manifest of its plugins (images from this release on carry one)
 sudo cp "$m/opt/modcron/KNOWN-ISSUES.txt" "$CTX/base-known-issues.txt"
 sudo cp "$m/opt/modcron/THIRD-PARTY-NOTICES" "$CTX/base-notices"; sudo cp -r "$m/opt/modcron/licenses" "$CTX/base-licenses"
 sudo chown -R "$(id -u):$(id -g)" "$CTX"/base-*
@@ -49,6 +50,13 @@ while read -r id repo tag sha; do
   case "$commit" in [0-9a-f]???????????????????????????????????????) ;; *) echo "cannot resolve the commit of $repo $tag" >&2; exit 1 ;; esac
   PLUGIN_REVS="$PLUGIN_REVS $repo@$commit"
 done < "$RASPI_JARS/RELEASES"
+# The manifest of the plugins in the image (/opt/modcron/plugins/plugins.json): the base image's list plus the added jars (starter set), from the exact files;
+# a base without a manifest (older images) gets none, so every jar counts as before. The build fails if the base has one and the merge does not work.
+if [ -s "$CTX/base-plugins.json" ]; then
+  python3 "$HERE/plugins-manifest.py" "$CTX/raspi-plugins" "$TB" "" "$CTX/base-plugins.json" || { echo "plugins.json could not be written" >&2; exit 1; }
+  [ -s "$CTX/raspi-plugins/plugins.json" ] || { echo "plugins.json is missing from the context" >&2; exit 1; }
+fi
+rm -f "$CTX/base-plugins.json"
 # The checksum list of the base's plugins plus the added jars, from the exact files
 ( cat "$CTX/base-known.sha256"; for j in "$CTX"/raspi-plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) | sort -u > "$CTX/raspi-plugins/known-image-plugins.sha256"
 # the repository's list learns the added jars too (so a later image can tell its own copy from a user's)
