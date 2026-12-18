@@ -14,7 +14,10 @@ echo "modcron: Licences: Modcron's own /opt/modcron/LICENSE, third-party /opt/mo
 if [ "$(cat "$APP/CHANNEL" 2>/dev/null)" = bleeding ]; then
   echo "modcron: This is a bleeding build from the development branch: it may be broken."
 fi
-if [ -r "$APP/KNOWN-ISSUES.txt" ]; then
+if [ -r "$APP/KNOWN-ISSUES-URL" ]; then
+  # a numbered build: its known issues are on a page, the image carries only the address
+  echo "modcron: known issues of this build: $(head -1 "$APP/KNOWN-ISSUES-URL")"
+elif [ -r "$APP/KNOWN-ISSUES.txt" ]; then
   n=$(grep -c '^- ' "$APP/KNOWN-ISSUES.txt" || true)
   echo "modcron: $n known issue(s) in this build: docker exec <container> cat /opt/modcron/KNOWN-ISSUES.txt"
 fi
