@@ -1,4 +1,4 @@
-# Modcron (edge)
+# Modcron (beta, 0.3.x)
 
 **Modcron by [Luumo Factory](https://luumo.ai)** · [modcron.com](https://modcron.com)
 
@@ -8,8 +8,12 @@ Modcron is an automation server: **flows** of **nodes** pass **messages** to eac
 HTTP request, a trigger by hand) makes a message; each processing node handles it and sends the result on. It runs
 headless; the web UI and bots use the same Server API.
 
-> **This is a pre-release (`edge`), built from work in progress.** It may break, and an upgrade to a later image may
-> not keep your data. Use it to try Modcron, not for anything you depend on.
+> **This is a beta (version 0.3.x).** It may break, and an upgrade to a later version may not keep your data. Use it to try
+> Modcron, not for anything you depend on. What is known to be wrong in each version is listed on its known-issues page,
+> `https://modcron.com/known-issues/<version>` (the server prints the address at start and shows it in About).
+>
+> **`latest`** is the version we point you to (now **0.3.210**); **`edge`** is the newest cut, usually a little ahead of it and less proven;
+> **`bleeding`** is built from the development branches several times a day. Every image also has its own number tag (`0.3.210`).
 
 ## Run it
 
@@ -17,7 +21,7 @@ headless; the web UI and bots use the same Server API.
 docker run -d --name modcron --restart unless-stopped --stop-timeout 90 \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 \
   -v modcron-data:/data \
-  ghcr.io/modcron/modcron:edge
+  ghcr.io/modcron/modcron:latest
 ```
 
 Then:
@@ -126,7 +130,7 @@ SMB are not supported).
   example `-v /srv/scripts:/scripts:ro` with `-e MODCRON_SCRIPTS_FOLDERS_TOOLS_PATH=/scripts` (a folder called `tools`).
   A folder that Modcron could write to is refused unless `MODCRON_SCRIPTS_ALLOW_WRITABLE_FOLDERS=true`. Scripts run as
   Modcron's own user (id 10001), with what that user can reach.
-- Anything after the image name is passed to the server, e.g. `... ghcr.io/modcron/modcron:edge --modcron.time-zone=Europe/London`.
+- Anything after the image name is passed to the server, e.g. `... ghcr.io/modcron/modcron:latest --modcron.time-zone=Europe/London`.
 
 ## On a Raspberry Pi
 
@@ -514,7 +518,9 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## Tags
 
-- `edge`: the latest pre-release build.
+- `latest`: the version we point you to (0.3.210 now; 0.3.x is a beta): a number that has been `edge`, moved by hand after our checks, never automatically with an `edge`. `latest-raspi` is its Raspberry Pi image (arm64 only).
+- `edge`: the newest cut (a numbered build), usually a little ahead of `latest`.
+- `0.3.N` and `0.3.N-raspi`: one numbered build, never moved.
 - `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-5fe1df1`, digest `sha256:3fd22de7305539fd1d34dff6017eed7dd71cde911ff5227d5bb3cf929ef56cc6`.
 - `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
 - `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one build, never moved. Labels on the image name every commit inside it
