@@ -172,9 +172,9 @@ later `latest` are **channels**: names that point at a number and only move up.
   `BUILD-MANIFEST.json` (the commits of the UI, Node API and bundled plugins); `STATS_NO_CHANNEL=1` leaves the baked-in statistics channel out
   once the statistics server accepts that.
 
-## Raspberry Pi image (`edge-raspi`)
+## Raspberry Pi image (`latest-raspi`, `edge-raspi`)
 
-`ghcr.io/modcron/modcron:edge-raspi` (and `edge-raspi-<commit>`) is the same Modcron as `edge` of the same build, for 64-bit
+`ghcr.io/modcron/modcron:latest-raspi` is the Raspberry Pi image of `latest`; `ghcr.io/modcron/modcron:edge-raspi` (and `edge-raspi-<commit>`) is the same Modcron as `edge` of the same build. Both are for 64-bit
 Raspberry Pi OS (arm64 only), with everything the `edge` image has, and two more plugins already in it: **GPIO** (also I2C and SPI) and
 **Bluetooth**. **Status: tried on a Raspberry Pi 5 (GPIO in and out, I2C, SPI, Bluetooth scanning, restart); not yet on a Pi 4.**
 
@@ -514,7 +514,7 @@ Modcron pre-release. Copyright © 2026 Luumo Factory Limited. All rights reserve
 use only. This covers Modcron's own code and the Luumo Ledger library inside it (`/opt/modcron/LICENSE`).
 
 Third-party software inside the image keeps its own licence: see `/opt/modcron/THIRD-PARTY-NOTICES` and
-`/opt/modcron/licenses/` (`docker run --rm --entrypoint cat ghcr.io/modcron/modcron:edge /opt/modcron/THIRD-PARTY-NOTICES`).
+`/opt/modcron/licenses/` (`docker run --rm --entrypoint cat ghcr.io/modcron/modcron:latest /opt/modcron/THIRD-PARTY-NOTICES`).
 
 ## Tags
 

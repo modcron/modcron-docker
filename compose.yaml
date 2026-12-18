@@ -2,7 +2,7 @@
 # (see "Behind a reverse proxy" in modcron-core's README.md).
 services:
   modcron:
-    image: ghcr.io/modcron/modcron:edge   # pre-release
+    image: ghcr.io/modcron/modcron:latest   # beta (0.3.x); use :edge for the newest build
     restart: unless-stopped            # the server exits on out-of-memory; this starts it again
     stop_grace_period: 90s             # SIGTERM is a soft stop; give it time before SIGKILL
     mem_limit: 512m                    # with MODCRON_HEAP unset the heap is this minus 450 MB, at least 128m (so 128m)
