@@ -178,9 +178,21 @@ echo "launcher names MODCRON_IMAGE_TAG / MODCRON_IN_CONTAINER known to this core
 # MODCRON_KNOWN_ISSUES_URL and MODCRON_BUILD_MANIFEST (a core with build numbers): the entrypoint exports them only when "yes"
 if grep -rqs --include=*.java --exclude-dir=.build --exclude-dir=test 'MODCRON_KNOWN_ISSUES_URL' "$SRC" 2>/dev/null; then echo yes; else echo no; fi > "$CTX/LAUNCHER-ENV2"
 # What this build holds, for GET /server build.components (About): the UI, the Node API and each bundled plugin, with version and commit.
-python3 - "$CTX" "${NUMBER:-$VERSION}" "$UI_REV" "$NODE_API_REV" "$(grep -m1 -o '<modcron.node-api.version>[^<]*' "$SRC/pom.xml" | cut -d'>' -f2)" "$PLUGIN_REVS" <<'PY'
+python3 - "$CTX" "${NUMBER:-$VERSION}" "$UI_REV" "$NODE_API_REV" "$(grep -m1 -o '<modcron.node-api.version>[^<]*' "$SRC/pom.xml" | cut -d'>' -f2)" "$PLUGIN_REVS" "$HERE/bundled-plugins.txt" <<'PY'
 import json, os, sys, zipfile
 ctx, ver, ui, napi, napiver, plugs = sys.argv[1:7]
+list_file = sys.argv[7] if len(sys.argv) > 7 else ""
+import subprocess
+# a bundled plugin's commit is the one its release tag points at (plugins that share a repository have each their own tag): looked up from the list of released jars
+tag_commit = {}
+if list_file and os.path.exists(list_file):
+    for line in open(list_file):
+        f = line.split()
+        if len(f) >= 6 and not line.startswith("#"):
+            try:
+                out = subprocess.run(["git", "ls-remote", "https://github.com/modcron/%s.git" % f[1], "refs/tags/%s" % f[2], "refs/tags/%s^{}" % f[2]], capture_output=True, text=True, timeout=60).stdout.split()
+                if out: tag_commit[f[0]] = out[-2]
+            except Exception: pass
 commits = dict(p.rsplit("@", 1) for p in plugs.split() if "@" in p)
 comps = [{"kind": "ui", "name": "modcron-ui", "version": ver, "commit": ui},
          {"kind": "node-api", "name": "modcron-node-api", "version": napiver, "commit": napi}]
@@ -191,6 +203,7 @@ for f in sorted(os.listdir(ctx + "/plugins")):
     repo = kv.get("Modcron-Plugin-Repository", "").split("/")[-1]
     c = {"kind": "plugin", "name": kv.get("Modcron-Plugin-Id", f[:-4]), "version": kv.get("Modcron-Plugin-Version")}
     if commits.get(repo): c["commit"] = commits[repo]
+    if tag_commit.get(c["name"]): c["commit"] = tag_commit[c["name"]]
     comps.append({k: v for k, v in c.items() if v})
 for c in comps:
     if c.get("commit") in ("unknown", ""): c.pop("commit", None)
