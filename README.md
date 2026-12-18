@@ -157,6 +157,7 @@ later `latest` are **channels**: names that point at a number and only move up.
 - `take-number.sh <core-commit> [note]` takes the next number (a ref `refs/numbers/<line>.<n>` pushed to modcron-core: a second push of
   it is refused). `bleeding.sh` calls it at the start of each pushing build; the image is pushed as `ghcr.io/modcron/modcron:0.3.200` and
   `bleeding` moves to it unless it is already at a higher number. A failed build leaves a gap.
+- **0.3.211 is the one number whose ledger ref names another commit:** it names core `8bb03124…`, because a bleeding build took the ref before the cut's number was entered; the published `0.3.211` image was built from core `b6b73b9e…` (its image labels and the git tag `v0.3.211` say so) and was never touched. The ledger only records that a number is taken; what a number is, is read from the image labels, the git tag and `channels.json`.
 - **The cut** (an edge): take a number for the pins, build both architectures stamped with it, test that image, push it with no channel,
   then promote it:
   ```
