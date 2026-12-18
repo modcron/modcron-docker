@@ -22,7 +22,7 @@ P bleeding 0.3.201 | grep -q "at 0.3.201 already"; ok $? "the same number is a n
 P edge 0.3.201 | grep -q "amd64 and arm64"; ok $? "edge refuses an amd64-only build"
 P edge 0.3.202 | grep -q "known-issues/0.3.202.txt is missing"; ok $? "edge refuses a number without a known-issues file"
 P edge 0.3.203 | grep -q "mistagged"; ok $? "a mistagged image is refused"
-P latest 0.3.202 | grep -q "latest starts at 1.0"; ok $? "latest refuses the 0.x line"
+P latest 0.3.202 | grep -q "known-issues/0.3.202.txt is missing"; ok $? "latest (0.x) is allowed in principle but needs the known-issues file like edge"
 P --pull-back bleeding 0.3.200 --reason x | grep -q "never pulled back"; ok $? "bleeding is never pulled back"
 P --pull-back edge 0.3.202 | grep -q "needs --reason"; ok $? "pull-back needs a reason"
 [ "$FAILS" = 0 ] && echo PASS || { echo "$FAILS FAILED"; exit 1; }

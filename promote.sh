@@ -5,7 +5,8 @@
 # A channel only moves UP; a lower number is refused unless --pull-back. DRY=1 prints what it would do and changes nothing.
 #   edge   : the number's image exists, holds amd64 AND arm64, its label says that number, and known-issues/<number>.txt is
 #            committed here. Tags v<number> on modcron-core and modcron-ui (the commits named by the image's labels).
-#   latest : refused before 1.0 ("latest starts at 1.0"); the number was edge before (tag v<number> in modcron-core); known-issues
+#   latest : (before 1.0, the 0.x beta: only with an attestation naming the number, given with --attest "<the note>" and recorded; from 1.0 the full rules below)
+#            the number was edge before (tag v<number> in modcron-core); known-issues
 #            and release-notes/<number>.md exist; --attest "<the four conditions the maintainer attests>" is required (it goes whole into the log
 #            line); --early (a critical fix before the days of use) also needs --reason.
 #   --main : also fast-forward `main` of core, ui and the bundled plugin repos to the commits the image holds (refused if main is
@@ -33,7 +34,6 @@ key() { python3 -c 'import sys;print("%020d.%020d.%020d" % tuple(int(x) for x in
 labels() { $SK inspect "docker://$1" 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);[print(k+"="+v) for k,v in (d.get("Labels") or {}).items()]'; }
 digest() { $SK inspect --format '{{.Digest}}' "docker://$1" 2>/dev/null; }
 
-[ "$CH" != latest ] || [ "$PULL" = 1 ] || [ "${N%%.*}" -ge 1 ] || die "latest starts at 1.0: $N is on the 0.x line"
 $SK inspect --raw "docker://$REPO:$N" >/dev/null 2>&1 || die "$REPO:$N does not exist"
 NEWDIG=$(digest "$REPO:$N"); [ -n "$NEWDIG" ] || die "cannot read the digest of $REPO:$N"
 LAB=$(labels "$REPO:$N"); LVER=$(sed -n 's/^org.opencontainers.image.version=//p' <<<"$LAB")
@@ -71,9 +71,13 @@ sys.exit(0 if {"amd64","arm64"} <= a else 1)' || die "$REPO:$N is not built for 
 fi
 if [ "$CH" = latest ] && [ "$PULL" = 0 ]; then
   core_tagged || die "$N was never edge (no tag v$N in modcron-core): latest takes only a number that was edge"
+  if [ "${N%%.*}" -ge 1 ]; then
   committed "release-notes/$N.md" || die "release-notes/$N.md is missing or not committed"
   [ -n "$ATTEST" ] || die "latest needs --attest \"<the four conditions: >= 3 days as edge and on our production box; no known server-ending or data-losing fault; upgrade from the previous latest run with real data; release notes and docs true>\""
   if [ "$EARLY" = 1 ]; then [ -n "$REASON" ] || die "--early needs --reason \"...\""; fi
+  else   # the 0.x line (beta): latest moves only with an attestation naming the number, recorded; release notes and the 3-day rule start at 1.0
+    [ -n "$ATTEST" ] || die "latest (0.x) needs --attest \"<a note naming the number, e.g. 'latest = $N'>\""
+  fi
 fi
 
 WHO=${NUMBERS_BY:-$(id -un)}; NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
