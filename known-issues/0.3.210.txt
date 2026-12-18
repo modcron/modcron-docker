@@ -78,6 +78,8 @@ A small server accepts fewer WebSocket and TCP connections and fewer streams at 
 
 Settings › Server can change server settings, but most take effect only after a restart; the Server page says which, and "Restart server" is at the top of it.
 
+Settings › About lists the wrong commit for the Email, Telegram and Push plugins (it shows Slack's, which lives in the same repository); their versions are right.
+
 Not checked: runs longer than 24 hours; a real power cut; real WhatsApp, Telegram, Slack, mail or other provider accounts by us (Microsoft 365 and Google have been tried with real accounts), and the Agent against a real model; the Bridge between two real machines; a real company proxy; HTTP Stream In passing a stream on to a server that uses TLS; the limits above with two large jobs at once (they were measured one node at a time); this build on a Raspberry Pi before it was published; most of the plugins that now come with the server have met only stand-ins of their services, not the real ones. Tell us what you see.
 
 Sign of a very large text (8 MB of non-ASCII text), two at once on a 128 MB server: such a Sign needs more working memory than the server shares out, so it is given only when nothing else large is running; two at once are sometimes both refused in words (in our runs about seven times in ten). 7 MB and less, one at a time, or a 256 MB heap, work.
