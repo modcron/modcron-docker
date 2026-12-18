@@ -153,6 +153,10 @@ for rj in ${RELEASE_JARS:-}; do
   if [ -e "$CTX/plugins/$id.jar" ]; then rm -f "$CTX/plugins/$id.jar"; echo "bundled release jar replaces the jar built from source: $id"; fi
   cp "$jar" "$CTX/plugins/$id.jar"; echo "bundled release jar: $id $(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Modcron-Plugin-Version: //p') (sha256 ${want:0:12}...)"
 done
+# The manifest of the plugins in the image (/opt/modcron/plugins/plugins.json): id, file, version, sha256 of each jar, and which are the starter set
+# (KEPT_PLUGINS: plugins that stay in the folder for upgrades only, not installed on a fresh server). The build fails without it.
+python3 "$HERE/plugins-manifest.py" "$CTX/plugins" "${NUMBER:-$VERSION}" "${KEPT_PLUGINS-modcron-nodes-gowa}" || { echo "plugins.json could not be written" >&2; exit 1; }
+[ -s "$CTX/plugins/plugins.json" ] || { echo "plugins.json is missing from the build context" >&2; exit 1; }
 # Every plugin jar an edge image has shipped (so the entrypoint can tell an image's copy from a user's): the list in
 # the repo plus this build's, written back to the repo for the next build.
 ( cat "$HERE/known-plugin-sha256.txt"; for j in "$CTX"/plugins/*.jar; do echo "$(sha256sum "$j" | cut -d' ' -f1) ${j##*/}"; done ) \
