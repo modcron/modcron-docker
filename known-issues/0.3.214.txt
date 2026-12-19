@@ -15,9 +15,13 @@ Known issues in Modcron 0.3.214 (19 December 2026, morning)
 ## Can end a small server (128 MB heap)
 
 - A JS Function that builds one huge text in a single step (`'x'.repeat(200000000)`), keeps many medium-sized buffers, or grows an ArrayBuffer with `transfer`. The time limit does not help. Being put right.
-- Several JS Functions that keep growing at the same time at a raised time limit. The server exits in about 4 of 10 runs of our own test for this; on a real server on 2 CPUs it did not in 194 runs (each script was stopped in words). Keep the time limit at its default of 1 second.
+- Several JS Function workers that each keep growing a large array at the same time, at a raised time limit, when the machine is very busy. Seen twice in 105 runs on a real server, both while other servers were starting on the same two CPUs; never alone. Keep the time limit at its default of 1 second.
 - A Native Function that builds very large values. It is trusted code and is not limited.
 - G1 chosen by hand at 128 MB (`MODCRON_GC=g1`): parsing about 2 MB of XML or 3 MB of YAML. The image's default collector refuses it in words.
+- MQTT In: one very large message. Up to about 5 MB is safe; from about 10 MB a QoS 1 or 2 message is acknowledged and then dropped (the node's log says so); from about 20 MB the server ends. Keep MQTT messages under 5 MB.
+- MQTT In with *Keep messages while away*: a kept message that large makes the server end at every start. Remove that client's session at the broker (or connect once with the same client id and a clean session), then start the server.
+- Bridge: a call or event with a large attachment (25 MB) to a Bridge plugin of 0.5.1 or older. Set the pairing's largest message to a few MB, or update the Bridge plugin to 0.6.0 when your build offers it.
+- Downloading a large file or attachment (Google Drive, Gmail, WhatsApp, OneDrive and SharePoint, SOAR) may end the server near these nodes' 50 MB limit: not measured yet. Keep such files well under that on a small server.
 
 ## Read before you go back to an older build
 
@@ -30,10 +34,12 @@ Known issues in Modcron 0.3.214 (19 December 2026, morning)
 
 ## Limits on a small server (128 MB heap)
 
-Work that would not fit is refused in words; more memory lifts every limit.
+Work that would not fit is refused in words; more memory lifts every limit. Some figures below were measured on a server just started; a server that has been up a minute has about 6 MB less room.
 
-- JSON of very many small values: about 1 MB. XML, YAML and CSV read whole: about 0.5 to 1 MB.
-- Sign, Compress, Encrypt and base64 on text: about 8 MB (JS Function: 6 to 8 MB); on attachments: about 12 to 16 MB. A text file read whole: 10 to 16 MB. Unzip result: about 28 MB.
+- Found after this build was released: once the server has been up a minute, several large-input figures in the nodes' help are not reached at 128 MB and the work is refused in words: JS Function with 4 MB of text outside Latin-1 or 8 MB of plain text; List *Compare* and *Combine* on 10,000 records and *Summarize every* on 20,000, two nodes at once; a 1 MB CSV file parsed whole. Use smaller inputs or give the server more memory.
+- Two large requests for working memory at the same moment can both be refused after waiting 30 seconds. Run them one after the other.
+- JSON of very many small values: about 1 MB, one at a time. XML and YAML read whole: about 0.5 to 1 MB. CSV read whole: under 1 MB (read larger files one row per message).
+- Sign, Compress, Encrypt and base64 on text: about 8 MB (JS Function: see the first line); on attachments: about 12 to 16 MB. A text file read whole: 10 to 16 MB. Unzip result: about 28 MB.
 - Encrypt and Decrypt with a passphrase: attachments under about 8 MB (with a key there is no such cost).
 - A result and the message it was made from must fit the inboxes together (about 34 MB): a 19 MB file passed on by one more node is refused ("38 MB in all"); 16 MB is fine.
 - One 2 MB picture upload at a time. A second at the same moment gets "503 busy": upload again.
