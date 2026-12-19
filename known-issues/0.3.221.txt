@@ -20,7 +20,7 @@ Known issues in Modcron 0.3.221 (19 December 2026, evening)
 - MQTT In: one very large message. Up to about 5 MB is safe. From about 10 MB a QoS 1 or 2 message is acknowledged and then dropped (the node's log says so); from about 16 to 20 MB any message can end the server. Keep MQTT messages under 5 MB.
 - MQTT In with *Keep messages while away*: a kept message that large makes the server end at every start. Remove that client's session at the broker (or connect once with the same client id and a clean session), then start the server.
 - Bridge plugin 0.5.1 or older (builds before this one): a 25 MB attachment. Update the Bridge plugin, or set the pairing's largest message to a few MB.
-- Downloading a large file or attachment (Google Drive, Gmail, WhatsApp, OneDrive and SharePoint, SOAR) may end the server near these nodes' 50 MB limit: not measured yet. Keep such files well under that on a small server.
+- Downloading a large file or attachment (WhatsApp measured; Google Drive, Gmail, OneDrive and SharePoint, SOAR work the same way): 50 MB ended the server 5 times of 5, 30 MB got through. Keep such files well under 30 MB on a small server.
 
 ## Read before you go back to an older build
 
