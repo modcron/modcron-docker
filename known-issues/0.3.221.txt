@@ -25,6 +25,7 @@ Known issues in Modcron 0.3.221 (19 December 2026, evening)
 ## Read before you go back to an older build
 
 - "Callers need a key": an older build ignores the setting and LETS EVERY CALLER IN. Switch the setting off first, or protect the address another way.
+- A setting an older build does not know stops it from starting ("is not a server setting") when it was saved in Settings or given on the command line. Before going back, delete its line from `modcron.properties` in the data folder: `modcron.stop-wait` (new in this build), the two `modcron.engine.own-thread…` settings (new in 0.3.214). In the environment they are only ignored.
 - A flow that uses `{{secrets.name}}` fails on an older build ("Unknown path root 'secrets'") and sends nothing.
 - Users and saved Overviews are unknown to an older build. It leaves them untouched; they are back when you upgrade again.
 - A plugin you removed shows as disabled on the previous build.
@@ -77,11 +78,9 @@ Work that would not fit is refused in words; more memory lifts every limit. Figu
 - Settings › About lists the wrong commit for the Email, Telegram and Push plugins; their versions are right.
 - "Keep waiting messages on disk": a journal holds at most 256 MB; the node's status says how many waiting messages are not on disk.
 - On one or two CPUs, a JS Function at its default 1 second limit that computes the whole second still holds up other flows for that second; so does any other node for its first second of computing.
-- An outbound WebSocket that is never answered shows its alarm only after the third try (about 96 seconds).
 - Raspberry Pi OS ignores Docker memory limits until memory cgroups are switched on (see the README).
 - HTTP Request: a GET or HEAD whose connection drops may be sent again by the runtime. Do not use GET for something that must not happen twice.
 - Components: stream and reply connectors cannot be connected in the editor yet.
-- HTTP Response was removed on 13 December. A flow that still has it answers 504 until you connect the answering node to the HTTP In's reply connector.
 - A Split saved before 15 December keeps "Keep the original in each part" on, which uses far more memory. Untick it if the nodes after it do not read the original.
 
 ## Not checked by us
