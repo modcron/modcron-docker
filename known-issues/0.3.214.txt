@@ -1,0 +1,104 @@
+Known issues in Modcron 0.3.214 (19 December 2026, morning)
+
+## New in this build (the least proven parts)
+
+- "Own thread" for nodes (Engine tab: Auto, Always, Never). On Auto, a JS Function with a raised time limit and a Native Function run on a thread of their own from their first message; any other node moves to one after about 1 second of computing. A busy node no longer holds up other flows on a machine with one or two CPUs.
+- A JS Function that asks for a huge array, typed array or ArrayBuffer in one step is now refused in words instead of ending the server (standard nodes 0.17.0, which carries two modified classes of the script engine; see its NOTICE).
+- Nodes of a disabled plugin, or of a plugin that needs native access the server does not allow, now deploy and stay not started, with a warning that says what to do. Before, a new node of such a plugin refused the deploy.
+- Settings › Plugins is one list.
+- Captured HTTP shows a secret filled in from a template as `‹secret name›`.
+- A refused result now says that its node had finished ("anything it sent or changed outside has already happened") and gives the total size it counted.
+- A node's log line for a message that left by its error output is now at level warn and no longer starts "Error: ". Change anything that filters the node log on that text.
+- Fixed: two very large reads at once on a small server (the second now waits or is refused in words); after a kill, the start says how much of a large result had really been sent.
+- Since 0.3.211: secrets in templates, "Callers need a key", users, removable pre-installed plugins, "Would have received", "Capture HTTP", saved Overviews, the update notice, 2 MB pictures.
+
+## Can end a small server (128 MB heap)
+
+- A JS Function that builds one huge text in a single step (`'x'.repeat(200000000)`), keeps many medium-sized buffers, or grows an ArrayBuffer with `transfer`. The time limit does not help. Being put right.
+- Several JS Functions that keep growing at the same time at a raised time limit. The server exits in about 4 of 10 runs of our own test for this; on a real server on 2 CPUs it did not in 194 runs (each script was stopped in words). Keep the time limit at its default of 1 second.
+- A Native Function that builds very large values. It is trusted code and is not limited.
+- G1 chosen by hand at 128 MB (`MODCRON_GC=g1`): parsing about 2 MB of XML or 3 MB of YAML. The image's default collector refuses it in words.
+
+## Read before you go back to an older build
+
+- "Callers need a key": an older build ignores the setting and LETS EVERY CALLER IN. Switch the setting off first, or protect the address another way.
+- A flow that uses `{{secrets.name}}` fails on an older build ("Unknown path root 'secrets'") and sends nothing.
+- Users and saved Overviews are unknown to an older build. It leaves them untouched; they are back when you upgrade again.
+- A plugin you removed shows as disabled on the previous build.
+- An older build ignores "Own thread"; and it refuses a deploy with a new node of a disabled plugin, as before.
+- Builds before 11 December refuse flows with Link, Gate or Watchdog nodes; builds before 9 December do not know stream connections, labels or components. Export before going back.
+
+## Limits on a small server (128 MB heap)
+
+Work that would not fit is refused in words; more memory lifts every limit.
+
+- JSON of very many small values: about 1 MB. XML, YAML and CSV read whole: about 0.5 to 1 MB.
+- Sign, Compress, Encrypt and base64 on text: about 8 MB (JS Function: 6 to 8 MB); on attachments: about 12 to 16 MB. A text file read whole: 10 to 16 MB. Unzip result: about 28 MB.
+- Encrypt and Decrypt with a passphrase: attachments under about 8 MB (with a key there is no such cost).
+- A result and the message it was made from must fit the inboxes together (about 34 MB): a 19 MB file passed on by one more node is refused ("38 MB in all"); 16 MB is fine.
+- One 2 MB picture upload at a time. A second at the same moment gets "503 busy": upload again.
+- Two scripts asking for a large buffer at the same moment: one may be refused in words though it would fit alone. Run it again.
+- A node with a thread of its own costs 100 to 200 KB outside the heap; at most 64 have one at a time (`modcron.engine.own-threads`), the rest stay on the shared threads and their log says so.
+- About 40 inbound WebSockets and 27 streams at once (`modcron.connections.memory` raises it).
+- A large JSON body to HTTP In (64 KB or more) is turned away with "503 Busy" when its memory is not free.
+- Several large web answers at once (a dozen callers, several MB each): some callers get 503 or 504.
+- A message can be refused one step after HTTP In answered "accepted"; it leaves by the sending node's error output. Connect error outputs where that matters.
+- The message log keeps seven eighths of its share (7 MB of 8); a flow limited by memory keeps up to an eighth fewer traces.
+
+## Secrets in fields
+
+- The value is never shown: logs, errors, events, the draft, exports and Debug show `‹secret name›`; captured HTTP shows `‹secret name›` for a secret a template filled in and `*****` for any other; the server log shows `*****`.
+- A Template or Change node that writes a secret into the message makes it message data: the message log and Debug then show it. The draft check warns.
+- Not hidden: text a node derives from a secret (a hash, a signature), and a value the far end repeats in its answer.
+- A missing secret is an error of that message; nothing is sent. Secrets under 4 characters cannot be hidden reliably. Scripts cannot read secrets.
+
+## Callers need a key
+
+- No key or an unknown key: 401, and the body is never held in memory. The 401 goes out when the caller has finished sending (at once with `Expect: 100-continue`).
+- Keys are the record keys of a store, kept as sent. Anyone who may write that store can add or remove callers.
+- Nothing limits wrong tries: limit them before the request reaches the server if the address is public.
+- Not supported: keys in the query string, WebSocket In.
+
+## Users
+
+- After 3 wrong passwords each further try waits (1 s, 2 s, 4 s … up to 30 s). A delay, never a lock.
+- A server run by users still keeps one whole-server Configure key: that is the way back in. No password reset by mail.
+- After changing your own password the page may say it is not following live changes: reload.
+- After a crash a session may end up to ten minutes early.
+
+## Smaller things
+
+- Captured HTTP and "Would have received" are kept in memory only: gone after a restart, and dropped while the server is short of memory.
+- Captured HTTP does not cover WebSockets or HTTP a script makes itself; gzip bodies show as binary.
+- A wall screen whose key is removed goes to the connect screen without saying why. One link's key holds 8 live views.
+- The update notice shows on an open page only after a reload. It sends nothing about the server and can be switched off in Settings › Updates.
+- A node inside a component gets no live check in its window.
+- The palette: RSS and Spreadsheets still sit under their own headings; "LLM (before 0.5)" still shows under AI.
+- Settings › About lists the wrong commit for the Email, Telegram and Push plugins; their versions are right.
+- WhatsApp, if installed, can show a red check error until its service is set up.
+- File Watch: after a restart nothing says how many changes were dropped at the stop (more than 1,000 waiting).
+- "Keep waiting messages on disk": a journal holds at most 256 MB; the node's status says how many waiting messages are not on disk.
+- A server stopped with full inboxes may refuse some results just after it starts.
+- On one or two CPUs, a JS Function at its default 1 second limit that computes the whole second still holds up other flows for that second; so does any other node for its first second of computing.
+- While a deploy or a plugin update waits for a busy node to stop (up to 30 seconds), time limits, memory checks and status updates pause for every flow. In every build so far; being put right.
+- An outbound WebSocket that is never answered shows its alarm only after the third try (about 96 seconds).
+- Rootless podman with its default network: a caller refused with 503 under a burst of large bodies may see the connection dropped instead (about 1 call in 10).
+- Raspberry Pi OS ignores Docker memory limits until memory cgroups are switched on (see the README).
+- HTTP Request: a GET or HEAD whose connection drops may be sent again by the runtime. Do not use GET for something that must not happen twice.
+- Components: stream and reply connectors cannot be connected in the editor yet.
+- HTTP Response was removed on 13 December. A flow that still has it answers 504 until you connect the answering node to the HTTP In's reply connector.
+- A Split saved before 15 December keeps "Keep the original in each part" on, which uses far more memory. Untick it if the nodes after it do not read the original.
+- Microsoft and Google mail: "send" answers ok when the service has accepted the mail, which is not yet delivery.
+- Most server settings take effect only after a restart; the Server page says which.
+
+## Not checked by us
+
+- Runs longer than 24 hours; a real power cut (only a killed process).
+- Real accounts for WhatsApp, Telegram, Slack, mail and the other providers (Microsoft 365 and Google were tried); the Agent against a real model.
+- The Bridge between two real machines; a company proxy; a reverse proxy or HTTP/2 before a "Callers need a key" address.
+- A wall screen for hours (15 minutes were).
+- The update notice against the real list (a stand-in list was used).
+- The shared-thread-pool and slow-disk fixes on a real server (tests only).
+- "Own thread" on a Raspberry Pi; its words in the editor on a real server.
+
+Tell us what you see.
