@@ -51,7 +51,7 @@ More memory lifts every one of these.
 
 ## Limits at any size
 
-- JSON of many small records costs about 30 times its size once it is a message. At a 512 MB heap HTTP In takes about 4 MB of such JSON; 8 MB is refused with 503, up to a minute late.
+- JSON of many small records costs about 30 times its size once it is a message. At a 512 MB heap HTTP In takes about 4 MB of such JSON; 8 MB is refused with 503.
 - WhatsApp, Google, Microsoft and SOAR nodes refuse a downloaded file over 50 MB in words, whatever the server's memory.
 - A result and the message it was made from must fit the inboxes together; a very large file passed on by one more node can be refused where the file alone fits.
 - A node with a thread of its own costs 100 to 200 KB outside the heap; at most 64 have one at a time (`modcron.engine.own-threads`), the rest stay on the shared threads and their log says so.
