@@ -2,6 +2,7 @@ Known issues in Modcron 0.3.230 (20 December 2026, evening)
 
 ## Read this first
 
+- **Update the standard nodes to 0.17.3** (Settings › Plugins › Check for updates): it stops a large JSON of many small records from ending the server at HTTP In, HTTP Stream In, WebSocket In and MQTT In. Without the update those lines below apply.
 - From this build Modcron is checked at a 512 MB heap. The image takes that by itself on a machine with more than 1 GB of memory. With less (a 1 GB board, a Pi Zero 2 W, a container limit under about 1 GB) it still runs, but that is best effort: see "Below 512 MB".
 - Did you copy our older `compose.yaml`? It has `mem_limit: 512m`, which gives a 128 MB heap on any machine. Remove that line (the new file has none) and start the container again. The first log line says the heap: `modcron: heap -Xmx512m`.
 

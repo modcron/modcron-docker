@@ -2,6 +2,7 @@ Known issues in Modcron 0.3.224 (20 December 2026, morning)
 
 ## Read this first
 
+- **Update the standard nodes to 0.17.3** (Settings › Plugins › Check for updates): it stops a large JSON of many small records from ending the server at HTTP In, HTTP Stream In, WebSocket In and MQTT In. Without the update those lines below apply.
 - A JS Function that keeps several large buffers or typed arrays alive at once can end the server at a 512 MB heap too, not only on a small server. Measured on a real server with build 0.3.224: keeping 100 MB blocks ended it 7 times of 10, 30 MB blocks 5 of 10.
 - HTTP In, HTTP Stream In and WebSocket In: one request or one message whose JSON holds very many small records can end the server, at a 512 MB heap too. Measured on 0.3.224: 16 MB with about a million records, at the nodes' default settings. Let only callers you trust reach such an address. For HTTP In and HTTP Stream In, "Callers need a key" turns others away before the body is read; WebSocket In has no such guard.
 - Our example `compose.yaml` up to this build has `mem_limit: 512m`, which gives a 128 MB heap on any machine. For a 512 MB heap remove that line and start the container again; the first log line says the heap (`modcron: heap -Xmx512m`).
