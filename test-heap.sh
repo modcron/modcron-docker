@@ -54,4 +54,36 @@ ucheck "no Java options"                 ""                          ""         
 ucheck "an unrelated option"             "-Xss512k"                  ""                      NONE
 ucheck "ParallelGC in JAVA_TOOL_OPTIONS" "-XX:+UseParallelGC -Xss1m" ""                      -XX:+UseParallelGC
 ucheck "ZGC in JDK_JAVA_OPTIONS"         ""                          "-Dx=1 -XX:+UseZGC"     -XX:+UseZGC
+# shared threads for nodes on one or two CPUs
+sed -n '/^# begin cpus/,/^# end cpus/p' "$here/entrypoint.sh" > "$tmp/cpus.sh"
+ccheck() {  # <name> <v2 cpu.max|-> <v1 quota|-> <v1 period|-> <CPUs it may run on> <the user's Java options> <expected CPUs counted, or "" when unknown>
+  rm -f "$tmp/cm" "$tmp/cq" "$tmp/cp"; [ "$2" = - ] || echo "$2" > "$tmp/cm"; [ "$3" = - ] || echo "$3" > "$tmp/cq"; [ "$4" = - ] || echo "$4" > "$tmp/cp"
+  got=$( set -eu; . "$tmp/cpus.sh"; n=$(jvm_cpus "$tmp/cm" "$tmp/cq" "$tmp/cp" "$5"); choose_parallelism "$n" $6; echo "$n|${PAR_ARG:-none}" )
+  if [ "$got" = "$7" ]; then echo "ok   $1 -> $got"; else echo "FAIL $1: wanted $7, got $got"; fail=1; fi
+}
+P4=-Djdk.virtualThreadScheduler.parallelism=4
+ccheck "v2 --cpus=1"                  "100000 100000" - - 32 ""  "1|$P4"
+ccheck "v2 --cpus=2"                  "200000 100000" - - 32 ""  "2|$P4"
+ccheck "v2 --cpus=1.5 (rounded up)"   "150000 100000" - - 32 ""  "2|$P4"
+ccheck "v2 --cpus=2.5 (rounded up)"   "250000 100000" - - 32 ""  "3|none"
+ccheck "v2 --cpus=4"                  "400000 100000" - - 32 ""  "4|none"
+ccheck "v2 --cpus=0.5"                "50000 100000"  - - 32 ""  "1|$P4"
+ccheck "v2 no limit, 32 CPUs"         "max 100000"    - - 32 ""  "32|none"
+ccheck "v2 no limit, --cpuset-cpus=0,1" "max 100000"  - - 2  ""  "2|$P4"
+ccheck "v2 --cpus=4 on 1 CPU"         "400000 100000" - - 1  ""  "1|$P4"
+ccheck "v1 --cpus=2"                  - 200000 100000   32 ""  "2|$P4"
+ccheck "v1 --cpus=1"                  - 100000 100000   32 ""  "1|$P4"
+ccheck "v1 --cpus=4"                  - 400000 100000   32 ""  "4|none"
+ccheck "v1 no limit (-1)"             - -1 100000       32 ""  "32|none"
+ccheck "v1 no limit, 2 CPUs"          - -1 100000       2  ""  "2|$P4"
+ccheck "no cgroup files, 2 CPUs"      - - -             2  ""  "2|$P4"
+ccheck "no cgroup files, 8 CPUs"      - - -             8  ""  "8|none"
+ccheck "CPUs not known"               - - -             "" ""  "|none"
+ccheck "junk cpu.max"                 "x y"           - - 2  ""  "2|$P4"
+ccheck "empty cpu.max"                ""              - - 32 ""  "32|none"
+ccheck "user's parallelism=2 on 1 CPU" "100000 100000" - - 32 "-Xss1m -Djdk.virtualThreadScheduler.parallelism=2" "1|none"
+ccheck "user's parallelism=16 on 2 CPUs" "200000 100000" - - 32 "-Djdk.virtualThreadScheduler.parallelism=16" "2|none"
+ccheck "user's ActiveProcessorCount=8 on 2 CPUs" "200000 100000" - - 32 "-XX:ActiveProcessorCount=8" "2|none"
+ccheck "user's ActiveProcessorCount=2 on 32 CPUs" "max 100000" - - 32 "-XX:ActiveProcessorCount=2" "32|$P4"
+ccheck "user's ActiveProcessorCount=-1 (unset)"   "max 100000" - - 32 "-XX:ActiveProcessorCount=-1" "32|none"
 exit $fail

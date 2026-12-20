@@ -165,6 +165,42 @@ UCI=""; for a in ${JAVA_TOOL_OPTIONS:-} ${JDK_JAVA_OPTIONS:-}; do case "$a" in -
 if [ -n "$UCI" ]; then echo "modcron: compiler threads: ${UCI#-XX:CICompilerCount=} (from your Java options; the entrypoint sets none)"
 elif [ "$hmb" -le 256 ]; then CI_ARGS=-XX:CICompilerCount=2; echo "modcron: compiler threads: 2 (small heap, $hmb MB; set -XX:CICompilerCount in your Java options to change)"; fi
 
+# Shared threads for nodes on a machine with one or two CPUs: the JVM's shared pool of threads for nodes (virtual threads) has one thread per CPU,
+# so there one or two busy nodes held up every other flow. With four the other flows go on; very heavy work on a 128 MB server may take about 15-20 %
+# longer. The user's own -Djdk.virtualThreadScheduler.parallelism (JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS) wins, so then none is added; their own
+# -XX:ActiveProcessorCount is the number of CPUs the JVM counts, so it is the one compared. CPUs not known: none is added.
+# begin cpus (test-heap.sh extracts this block)
+# jvm_cpus <cgroup v2 cpu.max> <cgroup v1 cpu.cfs_quota_us> <cgroup v1 cpu.cfs_period_us> <CPUs this process may run on>: prints the CPUs the JVM
+# counts (the smaller of the CPUs it may run on and the CPU limit rounded up), or nothing when they are not known
+jvm_cpus() {
+  n=$4; q=; p=
+  case "$n" in ''|*[!0-9]*) return 0 ;; esac
+  if [ -r "$1" ]; then { read -r q p < "$1"; } 2>/dev/null || true
+  elif [ -r "$2" ] && [ -r "$3" ]; then q=$(cat "$2" 2>/dev/null || true); p=$(cat "$3" 2>/dev/null || true); fi
+  case "$q" in ''|*[!0-9]*) ;; *) case "$p" in ''|*[!0-9]*) ;; *)
+    if [ "${#q}" -le 15 ] && [ "${#p}" -le 15 ] && [ "$q" -gt 0 ] && [ "$p" -gt 0 ]; then c=$(( (q + p - 1) / p )); [ "$c" -ge "$n" ] || n=$c; fi ;; esac ;; esac
+  echo "$n"
+}
+# choose_parallelism <CPUs from jvm_cpus, or empty> <the user's Java options...>: sets PAR_ARG (the flag to add, or empty) and PAR_WHY (words for the log, or empty)
+choose_parallelism() {
+  PAR_ARG=; PAR_WHY=; cpus=$1; shift
+  for a in "$@"; do
+    case "$a" in
+      -Djdk.virtualThreadScheduler.parallelism=*) PAR_WHY="${a#*=} (from your Java options; the entrypoint sets none)"; return 0 ;;
+      -XX:ActiveProcessorCount=*) v=${a#*=}; case "$v" in ''|*[!0-9]*) ;; *) [ "${#v}" -gt 6 ] || [ "$v" -lt 1 ] || cpus=$v ;; esac ;;
+    esac
+  done
+  case "$cpus" in ''|*[!0-9]*) return 0 ;; esac
+  if [ "$cpus" -ge 1 ] && [ "$cpus" -le 2 ]; then
+    PAR_ARG=-Djdk.virtualThreadScheduler.parallelism=4
+    [ "$cpus" = 1 ] && w="1 CPU" || w="$cpus CPUs"
+    PAR_WHY="4 ($w; set -Djdk.virtualThreadScheduler.parallelism in your Java options to change)"
+  fi
+}
+# end cpus
+choose_parallelism "$(jvm_cpus /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu/cpu.cfs_quota_us /sys/fs/cgroup/cpu/cpu.cfs_period_us "$(nproc 2>/dev/null || true)")" ${JAVA_TOOL_OPTIONS:-} ${JDK_JAVA_OPTIONS:-}
+[ -z "$PAR_WHY" ] || echo "modcron: shared threads for nodes: $PAR_WHY"
+
 # ---- bundled plugins (PROVISIONAL: to be replaced by a second, read-only plugins folder) --------
 # Copies each bundled jar into /data/plugins unless a jar of the same plugin is there already. The plugin id is the
 # jar's file name without ".jar" and without a version suffix (GitHub installs are <id>.jar).
@@ -266,7 +302,7 @@ if [ -n "$(printf '%s' "$NA" | tr -d ', \t\r')" ]; then echo "modcron: native ac
 # and the log says so in one plain line. MODCRON_CLASS_CACHE=false switches it off.
 JAR=$APP/app/modcron-server.jar; CACHE_ARG=; QUIET_ARG=-Xlog:aot=off,cds=off
 if [ "${MODCRON_CLASS_CACHE:-true}" != false ] && [ -f "$APP/app/app.aot" ]; then
-  if java "$HEAP" $GC_FLAG ${NATIVE_ARG:+"$NATIVE_ARG"} "$UNSAFE_ARG" -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
+  if java "$HEAP" $GC_FLAG ${NATIVE_ARG:+"$NATIVE_ARG"} "$UNSAFE_ARG" ${PAR_ARG:+"$PAR_ARG"} -XX:AOTCache="$APP/app/app.aot" -XX:AOTMode=on -Xlog:disable -cp "$JAR" -version >/dev/null 2>&1; then
     CACHE_ARG=-XX:AOTCache=$APP/app/app.aot; echo "modcron: class cache: in use"
   else echo "modcron: class cache: not used (it doesn't match this image or these settings)"; fi
 elif [ "${MODCRON_CLASS_CACHE:-true}" = false ]; then echo "modcron: class cache: off (MODCRON_CLASS_CACHE=false)"
@@ -288,7 +324,7 @@ if [ "$(cat "$APP/LAUNCHER-ENV2" 2>/dev/null)" = yes ]; then
   if [ -z "${MODCRON_KNOWN_ISSUES_URL:-}" ]; then u=$(cat "$APP/KNOWN-ISSUES-URL" 2>/dev/null || true); [ -z "$u" ] || export MODCRON_KNOWN_ISSUES_URL="$u"; fi
   if [ -z "${MODCRON_BUILD_MANIFEST:-}" ] && [ -f "$APP/BUILD-MANIFEST.json" ]; then export MODCRON_BUILD_MANIFEST="$APP/BUILD-MANIFEST.json"; fi
 fi
-java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} "$UNSAFE_ARG" ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError "-XX:OnOutOfMemoryError=touch $DATA/out-of-memory.marker" -XX:TrimNativeHeapInterval=5000 $GC_ARGS ${CI_ARGS:+"$CI_ARGS"} -jar "$JAR" \
+java "$HEAP" ${NATIVE_ARG:+"$NATIVE_ARG"} "$UNSAFE_ARG" ${CACHE_ARG:+"$CACHE_ARG"} ${QUIET_ARG:+"$QUIET_ARG"} -Dpolyglot.engine.userResourceCache=/tmp/.polyglot-cache -XX:+ExitOnOutOfMemoryError "-XX:OnOutOfMemoryError=touch $DATA/out-of-memory.marker" -XX:TrimNativeHeapInterval=5000 $GC_ARGS ${CI_ARGS:+"$CI_ARGS"} ${PAR_ARG:+"$PAR_ARG"} -jar "$JAR" \
   --modcron.data-dir="$DATA" \
   --modcron.ui-dir="$APP/ui" \
   ${BUNDLE_ARG:+"$BUNDLE_ARG"} \
