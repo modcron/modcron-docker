@@ -2,7 +2,7 @@ Known issues in Modcron 0.3.224 (20 December 2026, morning)
 
 ## Read this first
 
-- A JS Function that keeps several large buffers or typed arrays alive at once can end the server at a 512 MB heap too, not only on a small server. Measured on a real server with build 0.3.224: keeping 100 MB blocks ended it 7 times of 10, 30 MB blocks 5 of 10. A script that uses one block at a time is safe.
+- A JS Function that keeps several large buffers or typed arrays alive at once can end the server at a 512 MB heap too, not only on a small server. Measured on a real server with build 0.3.224: keeping 100 MB blocks ended it 7 times of 10, 30 MB blocks 5 of 10.
 - Our example `compose.yaml` up to this build has `mem_limit: 512m`, which gives a 128 MB heap on any machine. For a 512 MB heap remove that line and start the container again; the first log line says the heap (`modcron: heap -Xmx512m`).
 
 ## New in this build (the least proven parts)
