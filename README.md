@@ -135,19 +135,20 @@ SMB are not supported).
 ## On a Raspberry Pi
 
 Modcron's image runs on a Raspberry Pi 5 (64-bit Raspberry Pi OS, Debian 13, Docker 29, 2 GB): it pulled and was healthy in
-about 17 s. One thing to do first: **Raspberry Pi OS ignores memory limits** (`--memory`, `mem_limit:`) until memory
-control groups are switched on, and then Modcron cannot see its limit, logs `no container memory limit found` and takes a
-512 MB heap, or less on a board with little memory (the machine's own memory minus 450 MB, at least 128 MB: a Pi Zero 2 W gets 128 MB). To switch them on:
+about 17 s. Memory first: **Raspberry Pi OS ignores memory limits** (`--memory`, `mem_limit:`) until memory
+control groups are switched on. Without a limit Modcron logs `no container memory limit found` and takes a 512 MB heap
+on a machine with more than 1 GB of memory; on a 1 GB board or smaller the machine's own memory minus 450 MB, at least 128 MB (a
+1 GB board reports a little under 1 GB, so expect a heap of about 450 to 500 MB; a Pi Zero 2 W gets 128 MB). That is fine as it is. **You only need the steps below if you want to set a memory limit.** To switch memory control groups on:
 
 1. Add `cgroup_enable=memory cgroup_memory=1` to the end of the single line in `/boot/firmware/cmdline.txt` (keep it
    one line), and reboot.
 2. **Recreate** the container (a limit is read when the container is created, so `docker compose up -d --force-recreate`
    or `docker rm` and `docker run` again).
-3. Check the first log line: `docker logs modcron 2>&1 | grep 'modcron: heap'`. With `--memory 512m` or `mem_limit: 512m`
-   it should say `heap -Xmx128m (container memory limit 512 MB minus 450 MB is below the minimum, so the minimum 128m)`.
+3. Check the first log line: `docker logs modcron 2>&1 | grep 'modcron: heap'`. With `--memory 1g` or `mem_limit: 1g`
+   it should say `heap -Xmx574m (container memory limit 1.0 GB minus 450 MB)`.
    If it still says `no container memory limit found`, step 1 did not take effect, or the container is older than it.
 
-Or skip the limit and give the heap yourself: `-e MODCRON_HEAP=128m` (at least `128m`).
+Or skip the limit and give the heap yourself: `-e MODCRON_HEAP=512m` (at least `128m`).
 
 ## Build numbers and channels
 
@@ -206,7 +207,7 @@ Raspberry Pi OS (arm64 only), with everything the `edge` image has, and two more
   (`rfkill`); unblock it with `sudo rfkill unblock bluetooth` (on a system without `rfkill`, `bluetoothctl power on` or the
   desktop's Bluetooth switch).
 - The start log names only the GPIO plugin as pre-allowed because only it uses native code. Bluetooth needs host access of another kind (the D-Bus folder above) and Home Assistant needs the network only.
-- Memory is as in the section above: switch on memory control groups, then the heap follows `mem_limit`.
+- Memory is as in the section above: without a limit the heap follows the Pi's own memory (512 MB on a Pi with more than 1 GB, less on a smaller board); if you set `mem_limit`, switch on memory control groups first, then the heap follows it.
 
 ## Updating
 

@@ -8,7 +8,10 @@ services:
     image: ghcr.io/modcron/modcron:latest-raspi   # beta (0.3.x); arm64 only
     restart: unless-stopped
     stop_grace_period: 90s
-    mem_limit: 512m                    # with MODCRON_HEAP unset the heap is this minus 450 MB, at least 128m (so 128m); needs memory control groups switched on (README: On a Raspberry Pi)
+    # No memory limit here: the image sizes the Java heap from the Pi's own memory (512 MB on a Pi with more than 1 GB; on a
+    # 1 GB board or smaller the Pi's memory minus 450 MB, at least 128 MB: a 1 GB board reports a little under 1 GB, so expect
+    # a heap of about 450 to 500 MB). A `mem_limit:` line (heap = the limit minus 450 MB, e.g.
+    # `mem_limit: 1g` gives a 574 MB heap) only counts once memory control groups are switched on (README: On a Raspberry Pi).
     # The Pi's own network: Modcron is reachable from your other machines at http://<the Pi's address>:8080, and nodes that
     # listen (TCP In, UDP In, SSH In) need no port lines. If you want only the Pi itself to reach it, take out `network_mode`
     # and use this instead:
@@ -26,7 +29,7 @@ services:
       # Bluetooth plugin: the host's own BlueZ is used through its D-Bus socket (nothing runs inside the container).
       # The Pi needs a user with number 10001 in its bluetooth group, once (README: Raspberry Pi image).
       DBUS_SYSTEM_BUS_ADDRESS: "unix:path=/run/dbus/system_bus_socket"
-      # MODCRON_HEAP: "256m"
+      # MODCRON_HEAP: "1g"
     devices:
       - /dev/gpiochip0:/dev/gpiochip0  # GPIO header (on every current Raspberry Pi OS, Pi 4 and Pi 5)
       # - /dev/gpiochip4:/dev/gpiochip4  # older Pi 5 kernels name the header chip 4; where it exists mapping it too is harmless

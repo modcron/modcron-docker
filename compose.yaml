@@ -5,14 +5,17 @@ services:
     image: ghcr.io/modcron/modcron:latest   # beta (0.3.x); use :edge for the newest build
     restart: unless-stopped            # the server exits on out-of-memory; this starts it again
     stop_grace_period: 90s             # SIGTERM is a soft stop; give it time before SIGKILL
-    mem_limit: 512m                    # with MODCRON_HEAP unset the heap is this minus 450 MB, at least 128m (so 128m)
+    # No memory limit here: the image sizes the Java heap from the machine (512 MB on a machine with more than 1 GB of memory; on a
+    # 1 GB board or smaller the machine's memory minus 450 MB, at least 128 MB: a 1 GB board reports a little under 1 GB, so
+    # expect a heap of about 450 to 500 MB). To limit the container, add a line such as `mem_limit: 1g`:
+    # with MODCRON_HEAP unset the heap is then the limit minus 450 MB (1g gives a 574 MB heap). Or set MODCRON_HEAP below.
     ports:
       - "127.0.0.1:8080:8080"          # UI and Server API
       - "127.0.0.1:8081:8081"          # flows: /hooks/<namespace ID>/<path>
     environment:
       MODCRON_PUBLIC_URL: "http://localhost:8080"   # the address your browser reaches it at (OAuth redirect URL)
       MODCRON_SERVER_LOG_CONSOLE_COLOUR: "always"   # colour in `docker logs` (remove it for plain text)
-      # MODCRON_HEAP: "256m"           # explicit heap (at least 128m); otherwise taken from mem_limit
+      # MODCRON_HEAP: "1g"             # explicit heap (at least 128m); otherwise from the machine, or from a mem_limit if you set one
     volumes:
       - modcron-data:/data             # configuration, secrets.key, events, inboxes, plugins
     # Extra arguments go to the server, e.g.:
