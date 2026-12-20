@@ -24,7 +24,7 @@ Known issues in Modcron 0.3.230 (20 December 2026, evening)
 - MQTT In with *Payload as* `auto` or `json`: a large JSON payload of many small records, published at QoS 0, as its parsing is not counted. Measured: 30 MB holding 1.76 million small records ended the server. Set *Payload as* to `text` for such messages and parse them in a later node, which refuses in words what does not fit. Standard nodes before 0.17.2: also one message of about 100 MB of any kind published at QoS 0.
 - Builds before 0.3.224: an MQTT message too large for the server, kept by the broker (*Keep messages while away*), ends the server at every start. Update; or remove that client's session at the broker.
 - Bridge plugin 0.5.1 or older with a large attachment: update the Bridge plugin to 0.6.0.
-- Downloading a very large file (WhatsApp, Google Drive, Gmail, OneDrive and SharePoint, SOAR) with plugin versions older than the ones in this build may end the server; with the ones in this build it is refused in words. Tried with stand-ins, not the real services.
+- Downloading a large file (WhatsApp, Google Drive, Gmail, OneDrive and SharePoint, SOAR) with plugin versions older than the ones in this build may end the server. Tried with stand-ins, not the real services.
 
 ## Below 512 MB (best effort)
 
@@ -50,6 +50,7 @@ More memory lifts every one of these.
 
 ## Limits at any size
 
+- WhatsApp, Google, Microsoft and SOAR nodes refuse a downloaded file over 50 MB in words, whatever the server's memory (WhatsApp measured: 50 MB delivered, 150 MB refused).
 - A result and the message it was made from must fit the inboxes together; a very large file passed on by one more node can be refused where the file alone fits.
 - A node with a thread of its own costs 100 to 200 KB outside the heap; at most 64 have one at a time (`modcron.engine.own-threads`), the rest stay on the shared threads and their log says so.
 - A message can be refused one step after HTTP In answered "accepted"; it leaves by the sending node's error output. Connect error outputs where that matters.
