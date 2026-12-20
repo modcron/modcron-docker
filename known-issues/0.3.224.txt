@@ -2,14 +2,13 @@ Known issues in Modcron 0.3.224 (20 December 2026, morning)
 
 ## New in this build (the least proven parts)
 
-- Safe start: `modcron.safe-start=true` (`MODCRON_SAFE_START=true`) starts the server with every node deployed and none running, for that start only. Enable or resume a flow to start it; disable a node to keep it off after the setting is removed. Ticking "start disabled" on a node that has run before does not keep it off.
-- MQTT In (standard nodes 0.17.1): a QoS 1 or 2 message too large for the server is no longer read, acknowledged and dropped, and no longer ends the server; it is refused in words and stays at the broker.
+- Safe start: `modcron.safe-start=true` (`MODCRON_SAFE_START=true`) starts the server with every node deployed and none running, for that start (saved in Settings it holds at every start until you set it back). Enable or resume a flow to start it; disable a node to keep it off after the setting is removed. Ticking "start disabled" on a node that has run before does not keep it off. A deploy made in safe start reports its new nodes as started though they are held.
+- MQTT In (standard nodes 0.17.1): a QoS 1 or 2 message too large for the server is no longer read, acknowledged and dropped, and no longer ends the server; it is refused in words and stays at the broker. With *Keep messages while away* the broker sends it again at every connection, about once a minute, and the messages that follow it on that subscription wait until it is removed: remove that client's session at the broker.
 - A plugin that hands the server a large attachment as bytes is now refused in words when there is no room, instead of ending the server.
 - On a machine with one or two CPUs the image now runs four shared threads, so one or two busy nodes no longer hold up the other flows. Very heavy work on a 128 MB server (a Split of 40,000) took about 15 to 20 % longer in our runs. To choose another number set `-Djdk.virtualThreadScheduler.parallelism` in `JAVA_TOOL_OPTIONS`.
 - Speech to Text (LLM plugin): a new field "Words to get right". Built from the providers' documents and tried against stand-ins, not against the real services.
 - Editor: the safe-start notice; sticky notes sit on top.
 - Since 0.3.221: Bridge plugin 0.6.0; a waiting deploy no longer pauses time limits (`modcron.stop-wait`); `details.kind` = `result-refused`; plugin calls by id; the agents' guide says nodes first.
-- Since 0.3.214: "Own thread" for nodes; a JS Function asking for a huge array or buffer is refused in words; nodes of a disabled plugin deploy and stay not started; Settings › Plugins is one list.
 
 ## Can end a small server (128 MB heap)
 
@@ -78,9 +77,7 @@ Work that would not fit is refused in words; more memory lifts every limit. Figu
 - Settings › About lists the wrong commit for the Email, Telegram and Push plugins; their versions are right.
 - "Keep waiting messages on disk": a journal holds at most 256 MB; the node's status says how many waiting messages are not on disk.
 - On one or two CPUs, a JS Function at its default 1 second limit that computes the whole second still holds up other flows for that second; so does any other node for its first second of computing.
-- Raspberry Pi OS ignores Docker memory limits until memory cgroups are switched on (see the README).
 - HTTP Request: a GET or HEAD whose connection drops may be sent again by the runtime. Do not use GET for something that must not happen twice.
-- Components: stream and reply connectors cannot be connected in the editor yet.
 - A Split saved before 15 December keeps "Keep the original in each part" on, which uses far more memory. Untick it if the nodes after it do not read the original.
 
 ## Not checked by us
