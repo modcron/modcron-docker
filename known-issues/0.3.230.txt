@@ -14,11 +14,11 @@ Known issues in Modcron 0.3.230 (20 December 2026, evening)
 - A refused stream says why (`details.why` = `stream`); a WebSocket that opened while its address was closing is now closed.
 - The example compose files no longer set a memory limit; the image sizes its heap from the machine.
 - The nodes' help and README give lower large-input figures for small servers than before: the older ones were measured on a server just started.
-- Since 0.3.221: safe start (`modcron.safe-start`), MQTT QoS 1 and 2 refused in words, four shared threads on one or two CPUs, Speech to Text "Words to get right" (tried against stand-ins only), Bridge plugin 0.6.0.
 
 ## Can end the server (512 MB heap)
 
 - A JS Function that keeps several large buffers or typed arrays alive at once (a few hundred MB in all). Measured on a real server: keeping 100 MB blocks ended it 7 times of 10, 30 MB blocks 5 of 10, two scripts at once 6 of 10. The time limit does not help.
+- HTTP In: one request whose JSON body holds very many small records. Measured: 16 MB with about a million records ended the server, at the node's default settings; earlier builds do the same. Until this is fixed, let only callers you trust reach such an address ("Callers need a key" turns others away before the body is read).
 - A JS Function that builds one huge text in a single step, or grows an ArrayBuffer with `transfer`, may do the same; not measured at this size.
 - A Native Function that builds very large values. It is trusted code and is not limited.
 - MQTT In with *Payload as* `auto` or `json`: a large JSON payload of many small records, published at QoS 0, as its parsing is not counted. Measured: 30 MB holding 1.76 million small records ended the server. Set *Payload as* to `text` for such messages and parse them in a later node, which refuses in words what does not fit. Standard nodes before 0.17.2: also one message of about 100 MB of any kind published at QoS 0.
@@ -50,7 +50,8 @@ More memory lifts every one of these.
 
 ## Limits at any size
 
-- WhatsApp, Google, Microsoft and SOAR nodes refuse a downloaded file over 50 MB in words, whatever the server's memory (WhatsApp measured: 50 MB delivered, 150 MB refused).
+- JSON of many small records costs about 30 times its size once it is a message. At a 512 MB heap HTTP In takes about 4 MB of such JSON; 8 MB is refused with 503, up to a minute late.
+- WhatsApp, Google, Microsoft and SOAR nodes refuse a downloaded file over 50 MB in words, whatever the server's memory.
 - A result and the message it was made from must fit the inboxes together; a very large file passed on by one more node can be refused where the file alone fits.
 - A node with a thread of its own costs 100 to 200 KB outside the heap; at most 64 have one at a time (`modcron.engine.own-threads`), the rest stay on the shared threads and their log says so.
 - A message can be refused one step after HTTP In answered "accepted"; it leaves by the sending node's error output. Connect error outputs where that matters.
