@@ -16,7 +16,7 @@ Known issues in Modcron 0.3.214 (19 December 2026, morning)
 
 - A JS Function that builds one huge text in a single step (`'x'.repeat(200000000)`), keeps many medium-sized buffers, or grows an ArrayBuffer with `transfer`. The time limit does not help. Being put right.
 - Several JS Function workers that each keep growing a large array at the same time, at a raised time limit, when the machine is very busy. Seen twice in 105 runs on a real server, both while other servers were starting on the same two CPUs; never alone. Keep the time limit at its default of 1 second.
-- Two JS Functions that each grow a typed array by doubling at the same moment can end the server (seen in 1 of 3 runs on a real server). One such script alone is refused in words.
+- Two JS Functions that each grow a typed array by doubling at the same moment can end the server (6 of 20 runs on a busy machine). One such script alone is refused in words.
 - A Native Function that builds very large values. It is trusted code and is not limited.
 - G1 chosen by hand at 128 MB (`MODCRON_GC=g1`): parsing about 2 MB of XML or 3 MB of YAML. The image's default collector refuses it in words.
 - MQTT In: one very large message. Up to about 5 MB is safe; from about 10 MB a QoS 1 or 2 message is acknowledged and then dropped (the node's log says so); from about 20 MB the server ends. Keep MQTT messages under 5 MB.
