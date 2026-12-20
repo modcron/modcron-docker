@@ -16,7 +16,7 @@ Known issues in Modcron 0.3.224 (20 December 2026, morning)
 - Several JS Function workers that each keep growing a large array at the same time, at a raised time limit, when the machine is very busy. Seen twice in 105 runs on a real server, both while other servers were starting on the same two CPUs; never alone. Keep the time limit at its default of 1 second.
 - A Native Function that builds very large values. It is trusted code and is not limited.
 - G1 chosen by hand at 128 MB (`MODCRON_GC=g1`): parsing about 2 MB of XML or 3 MB of YAML. The image's default collector refuses it in words.
-- MQTT In: one message *published* at QoS 0 (whatever QoS the node subscribes with) of about 18 MB on a 128 MB server, 46 MB on 256 MB or 100 MB on 512 MB can end the server. Messages published at QoS 1 or 2 are refused in words since this build.
+- MQTT In: one message *published* at QoS 0 (whatever QoS the node subscribes with) of about 18 MB on a 128 MB server, 46 MB on 256 MB or 100 MB on 512 MB can end the server. Messages published at QoS 1 or 2 are refused in words since this build. A large QoS 0 message that does get through can wait unseen for a while; the next large one then ends the server.
 - Builds before this one: an MQTT message too large for the server, kept by the broker (*Keep messages while away*), ends the server at every start. Update; or remove that client's session at the broker.
 - Bridge plugin 0.5.1 or older: a 25 MB attachment ends the server on builds before 0.3.221; on this build it drops and remakes the connection several times. Update the Bridge plugin to 0.6.0.
 - Downloading a large file or attachment (WhatsApp measured; Google Drive, Gmail, OneDrive and SharePoint and SOAR read files the same way and were not measured): 50 MB ended the server 5 times of 5, 30 MB got through. Keep such files well under 30 MB on a small server.
@@ -37,6 +37,7 @@ Work that would not fit is refused in words; more memory lifts every limit. Figu
 
 - Once the server has been up a minute, several large-input figures in the nodes' help are not reached and the work is refused in words. Measured to work: JS Function with 6 MB of plain text or 3 MB of text outside Latin-1; a 0.5 MB CSV file parsed whole; JSON text of 0.75 MB; Compare and Combine on 5,000 records on two nodes at once. Refused: JSON text of 1 MB; *Summarize every* on two nodes at once gives one result, the other is refused.
 - Two large requests for working memory at the same moment can both be refused after waiting 30 seconds. Run them one after the other.
+- MQTT In: of several messages of a few MB arriving at the same moment, one is taken and the others are refused in words (sent again with *Keep messages while away*; with a clean session they are lost at the broker).
 - XML and YAML read whole: about 0.5 to 1 MB.
 - Sign, Compress, Encrypt and base64 on text: about 8 MB; on attachments: about 12 to 16 MB. A text file read whole: 10 to 16 MB. Unzip result: about 28 MB.
 - Encrypt and Decrypt with a passphrase: attachments under about 8 MB (with a key there is no such cost).
