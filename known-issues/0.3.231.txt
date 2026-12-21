@@ -16,7 +16,7 @@ Known issues in Modcron 0.3.231 (21 December 2026)
 ## Can end the server (512 MB heap)
 
 - A JS Function that keeps several large buffers or typed arrays alive at once (a few hundred MB in all). Measured on a real server: keeping 100 MB blocks ended it 7 times of 10, 30 MB blocks 5 of 10, two scripts at once 6 of 10. The time limit does not help.
-- WebSocket In (standard nodes 0.17.3, the version in this build): a large JSON message preceded by certain invisible characters is not counted and can end the server. Update the standard nodes to 0.17.4 (Settings › Plugins › Check for updates).
+- WebSocket In (standard nodes 0.17.3, the version in this build): a large JSON message preceded by certain invisible characters is not counted and can end the server. Update the standard nodes to 0.17.5 (Settings › Plugins › Check for updates).
 - MQTT In with *Payload as* `auto` or `json`: a JSON payload made of one very long text (around 80 MB at a 512 MB heap, up to the parser's limit of 100 million characters; 70 MB was delivered), because the parser's working copies of that text are not counted. For such payloads set *Payload as* to `text`. Standard nodes before 0.17.2: also one message of about 100 MB of any kind published at QoS 0.
 - Bridge In: one event from a paired app or server whose JSON holds very many small records (measured: 16 MB). The sender keeps the event and sends it again, so the server stops again until the sender's outbox is emptied. Only a paired side can send it.
 - A JS Function that builds one huge text in a single step, or grows an ArrayBuffer with `transfer`, may do the same; not measured at this size.
@@ -77,7 +77,6 @@ More memory lifts every one of these.
 
 ## Smaller things
 
-- HTTP Stream In: when the server has no room for another stream, the caller's 503 answer includes the server's own sizes and a setting's name.
 - Captured HTTP and "Would have received" are kept in memory only: gone after a restart, and dropped while the server is short of memory.
 - Captured HTTP does not cover WebSockets or HTTP a script makes itself; gzip bodies show as binary.
 - The update notice sends nothing about the server and can be switched off in Settings › Updates. One wall link's key holds 8 live views.
