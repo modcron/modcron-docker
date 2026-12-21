@@ -77,6 +77,7 @@ More memory lifts every one of these.
 
 ## Smaller things
 
+- HTTP Stream In: when the server has no room for another stream, the caller's 503 answer includes the server's own sizes and a setting's name.
 - Captured HTTP and "Would have received" are kept in memory only: gone after a restart, and dropped while the server is short of memory.
 - Captured HTTP does not cover WebSockets or HTTP a script makes itself; gzip bodies show as binary.
 - The update notice sends nothing about the server and can be switched off in Settings › Updates. One wall link's key holds 8 live views.
