@@ -1,0 +1,97 @@
+Known issues in Modcron 0.3.238 (21 December 2026, noon)
+
+## Read this first
+
+- Since build 0.3.230 Modcron is checked at a 512 MB heap. The image takes that by itself on a machine with more than 1 GB of memory. With less (a 1 GB board, a Pi Zero 2 W, a container limit under about 1 GB) it still runs, but that is best effort: see "Below 512 MB".
+- Did you copy our older `compose.yaml`? It has `mem_limit: 512m`, which gives a 128 MB heap on any machine. Remove that line (the new file has none) and start the container again. The first log line says the heap: `modcron: heap -Xmx512m`.
+
+## New in this build (the least proven parts)
+
+- Standard nodes 0.17.5: a large JSON message to WebSocket In that starts with certain invisible characters is now counted like any other (0.17.3 could end the server on it). A request body that can never fit is answered 413 "can never fit" (WebSocket: closed with those words) in place of "try again later". HTTP Stream In answers a full server in its own words, without the server's sizes.
+- Safe start: the alarm and the deploy warning say how to keep a node off (disable a trigger, pause a processing node) and name services only when one is held.
+- Since 0.3.230: a large JSON of very many small records is refused in words at HTTP In, HTTP Stream In, WebSocket In and MQTT In; "Start disabled" ticked on a node that safe start holds keeps it off; a setting an older build does not know no longer stops the start; the example compose files set no memory limit.
+- From the catalogue, not in the image: SOAR plugin 0.6.0 with SOAR Group In (needs SOAR 1.4.13). Checked against recorded answers of a real SOAR, not against a live one by us.
+
+## Can end the server (512 MB heap)
+
+- A JS Function that keeps several large buffers or typed arrays alive at once (a few hundred MB in all). Measured on a real server: keeping 100 MB blocks ended it 7 times of 10, 30 MB blocks 5 of 10, two scripts at once 6 of 10. The time limit does not help.
+- MQTT In with *Payload as* `auto` or `json`: a JSON payload made of one very long text (around 80 MB at a 512 MB heap, up to the parser's limit of 100 million characters; 70 MB was delivered), because the parser's working copies of that text are not counted. For such payloads set *Payload as* to `text`. Standard nodes before 0.17.2: also one message of about 100 MB of any kind published at QoS 0.
+- Bridge In: one event from a paired app or server whose JSON holds very many small records (measured: 16 MB). The sender keeps the event and sends it again, so the server stops again until the sender's outbox is emptied. Only a paired side can send it.
+- A JS Function that builds one huge text in a single step, or grows an ArrayBuffer with `transfer`, may do the same; not measured at this size.
+- A Native Function that builds very large values. It is trusted code and is not limited.
+- Builds before 0.3.224: an MQTT message too large for the server, kept by the broker (*Keep messages while away*), ends the server at every start. Update; or remove that client's session at the broker.
+- Downloading a large file (WhatsApp, Google Drive, Gmail, OneDrive and SharePoint, SOAR) with plugin versions older than the ones in this build may end the server. Tried with stand-ins, not the real services.
+
+## Below 512 MB (best effort)
+
+We no longer test these sizes with every build. What we measured at a 128 MB heap:
+
+- Scripts: everything in the section above happens with far smaller blocks (three 30 MB buffers; two scripts doubling arrays at once, 6 of 20 runs). Several workers each growing a large array at a raised time limit ended a busy server twice in 105 runs.
+- MQTT In: a JSON payload from about 15 MB published at QoS 0 ends the server. Of several messages of a few MB at the same moment, one is taken and the others are refused in words.
+- Large inputs are refused in words well below what a larger server takes: JSON text from about 1 MB, a CSV file read whole from about 1 MB, XML and YAML from about 0.5 MB, text into a script from about 8 MB, attachments into Sign, Compress, Encrypt or base64 from about 8 to 16 MB.
+- Two large pieces of work at the same moment can both be refused after waiting 30 seconds. Run them one after the other.
+- G1 chosen by hand at 128 MB (`MODCRON_GC=g1`) can end the server while parsing a few MB of XML or YAML.
+- About 40 inbound WebSockets and 27 streams at once (`modcron.connections.memory` raises it).
+
+More memory lifts every one of these.
+
+## Read before you go back to an older build
+
+- "Callers need a key": an older build ignores the setting and LETS EVERY CALLER IN. Switch the setting off first, or protect the address another way.
+- Builds before this one do not start when the settings file holds a setting they do not know ("is not a server setting"). Before going back, delete its line from `modcron.properties` in the data folder: `modcron.safe-start` (0.3.224), `modcron.stop-wait` (0.3.221), the two `modcron.engine.own-thread…` settings (0.3.214).
+- A flow that uses `{{secrets.name}}` fails on an older build ("Unknown path root 'secrets'") and sends nothing.
+- Users and saved Overviews are unknown to an older build. It leaves them untouched; they are back when you upgrade again.
+- A plugin you removed shows as disabled on the previous build. An older build ignores "Own thread".
+
+## Limits at any size
+
+- JSON of many small records costs about 30 times its size once it is a message. At a 512 MB heap about 4 MB of such JSON passes through a flow; more is refused in words.
+- WhatsApp, Google, Microsoft and SOAR nodes refuse a downloaded file over 50 MB in words, whatever the server's memory.
+- A result and the message it was made from must fit the inboxes together; a very large file passed on by one more node can be refused where the file alone fits.
+- A node with a thread of its own costs 100 to 200 KB outside the heap; at most 64 have one at a time (`modcron.engine.own-threads`), the rest stay on the shared threads and their log says so.
+- A message can be refused one step after HTTP In answered "accepted"; it leaves by the sending node's error output. Connect error outputs where that matters.
+
+## Secrets in fields
+
+- The value is never shown: logs, errors, events, the draft, exports and Debug show `‹secret name›`; captured HTTP shows `‹secret name›` for a secret a template filled in and `*****` for any other; the server log shows `*****`.
+- A Template or Change node that writes a secret into the message makes it message data: the message log and Debug then show it. The draft check warns.
+- Not hidden: text a node derives from a secret (a hash, a signature), and a value the far end repeats in its answer.
+- A missing secret is an error of that message; nothing is sent. Secrets under 4 characters cannot be hidden reliably. Scripts cannot read secrets.
+
+## Callers need a key
+
+- No key or an unknown key: 401, and the body is never held in memory. The 401 goes out when the caller has finished sending (at once with `Expect: 100-continue`).
+- Keys are the record keys of a store, kept as sent. Anyone who may write that store can add or remove callers.
+- Nothing limits wrong tries: limit them before the request reaches the server if the address is public.
+- Not supported: keys in the query string, WebSocket In.
+
+## Users
+
+- After 3 wrong passwords each further try waits (1 s, 2 s, 4 s … up to 30 s). A delay, never a lock.
+- A server run by users still keeps one whole-server Configure key: that is the way back in. No password reset by mail.
+- After a crash a session may end up to ten minutes early.
+
+## Smaller things
+
+- Bridge (the connecting side, plugin 0.6.0): if the other side stops reading at the moment a call is withdrawn, the pairing can hang at a stop or redeploy. Seen in tests only.
+- Updating plugins on many servers behind one address within an hour can be refused for a while ("GitHub's limit for requests from this address is reached"); the words say when it works again.
+- Captured HTTP and "Would have received" are kept in memory only: gone after a restart, and dropped while the server is short of memory.
+- Captured HTTP does not cover WebSockets or HTTP a script makes itself; gzip bodies show as binary.
+- The update notice sends nothing about the server and can be switched off in Settings › Updates. One wall link's key holds 8 live views.
+- Settings › About lists the wrong commit for the Email, Telegram and Push plugins; their versions are right.
+- "Keep waiting messages on disk": a journal holds at most 256 MB; the node's status says how many waiting messages are not on disk.
+- On one or two CPUs, a JS Function at its default 1 second limit that computes the whole second still holds up other flows for that second; so does any other node for its first second of computing.
+- HTTP Request: a GET or HEAD whose connection drops may be sent again by the runtime. Do not use GET for something that must not happen twice.
+- A Split saved before 15 December keeps "Keep the original in each part" on, which uses far more memory. Untick it if the nodes after it do not read the original.
+
+## Not checked by us
+
+- Runs longer than 24 hours; a real power cut (only a killed process).
+- Real accounts for WhatsApp, Telegram, Slack, mail and the other providers (Microsoft 365 and Google were tried); the Agent against a real model.
+- The Bridge between two real machines (one machine, through a proxy with TLS, was); a company proxy; a reverse proxy or HTTP/2 before a "Callers need a key" address.
+- A wall screen for hours (15 minutes were).
+- The update notice against the real list (a stand-in list was used).
+- The shared-thread-pool and slow-disk fixes on a real server (tests only).
+- "Own thread" on a Raspberry Pi. A board with 1 GB of memory (its heap is a little under 512 MB). Large downloads at 512 MB with real services (stand-ins were used).
+
+Tell us what you see.
