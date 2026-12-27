@@ -2,6 +2,7 @@
 # Moves a channel (bleeding, edge, latest) onto a published build number, by digest: the image is the very one that was tested.
 #   promote.sh bleeding|edge|latest <number> [--main] [--early] [--attest "<text>"] [--reason "<text>"]
 #   promote.sh --pull-back edge|latest <number> --reason "<text>"      (only on the maintainers' explicit word)
+#   Moving edge up (not a pull-back, not DRY) also needs PROMOTE_CONDITIONS=<folder> with a fresh file `passed` naming the number.
 # A channel only moves UP; a lower number is refused unless --pull-back. DRY=1 prints what it would do and changes nothing.
 #   edge   : the number's image exists, holds amd64 AND arm64, its label says that number, and known-issues/<number>.txt is
 #            committed here. Tags v<number> on modcron-core and modcron-ui (the commits named by the image's labels).
@@ -61,6 +62,11 @@ else
   fi
 fi
 
+if [ "$PULL" = 0 ] && [ "$CH" = edge ] && [ "$DRY" != 1 ]; then
+  # moving edge up needs the folder of conditions that its cut made (named by PROMOTE_CONDITIONS): a file `passed` holding this number and a recent time
+  pn=""; pt=0; read -r pn pt < "${PROMOTE_CONDITIONS:-/nonexistent}/passed" 2>/dev/null || true
+  [ "$pn" = "$N" ] && [[ "$pt" =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - pt )) -lt 21600 ] || die "refused: conditions not met"
+fi
 if [ "$PULL" = 0 ] && [ "$CH" != bleeding ]; then
   # multi-arch (an edge is amd64 + arm64; a bleeding build is amd64 only)
   $SK inspect --raw "docker://$REPO:$N" | python3 -c '
