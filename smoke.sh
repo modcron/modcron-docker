@@ -48,6 +48,15 @@ sleep 3; [ "$(grep -a -c '^WARNING:' "$T/fresh.log")" = 0 ] || fail "the JVM's o
 echo "no JVM WARNING: line at start"
 grep -a -q "Modcron pre-release. Copyright © 2026 Luumo Factory Limited. All rights reserved. For evaluation and non-commercial use only." "$T/fresh.log" || fail "the server's own licence notice (Modcron's statement, in full) is not in the start log"
 echo "the server prints the licence notice in full"
+# a numbered image carries the address of its version's known-issues page and nothing else: no list that could go stale, and the start line says "version"
+KIC=${CTRS[${#CTRS[@]}-1]}; KIM=$($S mount "$KIC" 2>/dev/null)
+if [ -n "$KIM" ] && sudo test -s "$KIM/opt/modcron/KNOWN-ISSUES-URL"; then
+  KIURL=$(sudo head -1 "$KIM/opt/modcron/KNOWN-ISSUES-URL")
+  [ "$(sudo cat "$KIM/opt/modcron/KNOWN-ISSUES.txt" | wc -l)" -le 1 ] && sudo cat "$KIM/opt/modcron/KNOWN-ISSUES.txt" | grep -q -F "$KIURL" || fail "a numbered image must carry only the address of its known-issues page (KNOWN-ISSUES.txt holds more than one line or not the address $KIURL)"
+  grep -a -q -F "modcron: known issues of this version: $KIURL" "$T/fresh.log" || fail "the start line 'modcron: known issues of this version: $KIURL' is not in the start log (found: $(grep -a -m1 'known issues' "$T/fresh.log" | cut -c1-120))"
+  ! grep -a -q 'known issues of this build' "$T/fresh.log" || fail "the start line still says 'known issues of this build'"
+  echo "known issues: the image carries only the address of its version's page ($KIURL); the start line says 'of this version'"
+else echo "known issues: not a numbered image (no address file), the address check is skipped"; fi
 grep -m1 '^modcron: .*bleeding' "$T/fresh.log" | cut -c1-110
 # a bundled plugin that reports a -SNAPSHOT version is allowed in a bleeding image, never in an edge image (the channel is in the image's label)
 CHAN=${SMOKE_CHANNEL:-$($S inspect "$IMG" | python3 -c 'import sys,json;d=json.load(sys.stdin);print((d.get("OCIv1",{}).get("config",{}).get("Labels") or d.get("Docker",{}).get("config",{}).get("Labels") or {}).get("com.modcron.channel",""))' 2>/dev/null)}

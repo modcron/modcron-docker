@@ -171,7 +171,7 @@ later `latest` are **channels**: names that point at a number and only move up.
   ```
   `promote.sh edge` needs `known-issues/$N.txt` committed here. `latest`: `./promote.sh latest 1.0.N --attest "..."` (from 1.0).
   Pulling back, only on the maintainers' word: `./promote.sh --pull-back edge 0.3.55 --reason "..."`.
-- The image carries the address of its known-issues page (`KNOWN-ISSUES-URL`, shown by the server at start and in About) and
+- The image carries the address of its known-issues page (`KNOWN-ISSUES-URL`, printed at start as "known issues of this version" and shown by the server in About; the smoke test fails an image with more than that address in it) and
   `BUILD-MANIFEST.json` (the commits of the UI, Node API and bundled plugins); `STATS_NO_CHANNEL=1` leaves the baked-in statistics channel out
   once the statistics server accepts that.
 
@@ -251,7 +251,7 @@ it must be reached from outside.
 
 What is known to be wrong in each version is on its own page, `https://modcron.com/known-issues/<version>` (for example
 `https://modcron.com/known-issues/0.3.210`). The server prints the address of its version at start and shows it in About, so the
-page you read is the one for the build you run.
+page you read is the one for the version you run. The image carries only that address (one line, `KNOWN-ISSUES-URL`), never the list itself: a list inside an image could not be corrected after the image is published.
 
 ## Plugins included
 
