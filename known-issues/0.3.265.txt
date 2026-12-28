@@ -1,0 +1,112 @@
+Known issues in Modcron 0.3.265 (28 December 2026)
+
+## Read this first
+
+- Since version 0.3.230 Modcron is checked at 512 MB of memory for the server. The image takes that by itself on a machine with more than 1 GB of memory. With less it still runs, but that is best effort: see "Below 512 MB".
+- Our older `compose.yaml` has `mem_limit: 512m`, which gives the server 128 MB of memory. Remove that line and start the container again; the first log line then says `modcron: heap -Xmx512m`.
+
+## New in this version (the least proven parts)
+
+- Corrected in this version: a message could leave by the error output although its node finished within the stop wait (30 seconds, setting `modcron.stop-wait`). This happened when the server stopped, or a deploy changed a node, while the node worked on a message. The message was not handled again, and it was lost if the error output was not connected. Nodes that could do this: the standard nodes JS Function, Combine Lists, List, CSV, XML, YAML, HTML Extract, Regex, File Read, Compress, Zip, Encrypt and Sign; the database plugins' MySQL Query (MySQL and MariaDB), SQL Server Query, PostgreSQL Query, InfluxDB Query, InfluxDB Write and MongoDB; and nodes of other plugins that read an answer from a web service, or download or list files. Seen in 10 of 10 runs with JS Function on a live server (0.3.263), and in the database plugins' own tests, each run once: 3 of 3 tests with SQL Server, and 1 of 1 each with MySQL and MariaDB; for the other nodes it is known from the code only. From this version on, a node that finishes within the stop wait keeps its result.
+- Seen on this version, for the correction above: a JS Function that worked for 3 seconds when the server stopped, or when a deploy changed it, kept its result (4 of 4 runs: 2 at a stop of the server, 2 at a deploy).
+- Corrected in this version: a plugin installed by hand while the server runs, under a file name that is not the plugin's id plus `.jar`, now keeps its data under its id from the start. At the first start of the server on this version, data that a version before this one kept under the file's name is moved to the folder of the plugin's id, and an event says so; when there is data under the id already, both folders stay and an event names the one that no plugin uses. Seen with the SSH nodes on this version: a changed key of the server it connects to was refused (2 of 2 runs, with the steps in the order in which the fault showed before; and 3 of 3 runs on a test version of this correction). Not run: the move with a plugin other than the SSH nodes.
+- When a node asks for more memory than the server can ever give it and already holds memory itself, the refusal now says how much it holds ("It already holds … MB").
+
+## Still to know from versions 0.3.257 to 0.3.264
+
+- JS Function, since standard nodes 0.18.3: arrays and buffers from about 0.5 MB count against *Big arrays and buffers (MB)*. A script that holds more than 8 MB of them for one message now fails with an error that names the setting, where it ran before; raise it. The script that stopped the server with standard nodes 0.18.2 (3 of 5 servers on version 0.3.249) was refused in words on 30 of 30 servers.
+- The id of a namespace called `_server` can no longer be changed. Such a namespace can only have come from a bundle (imported, or given at the start) or from a version before 0.3.210, and it keeps running. Its plugin data is in the folder where plugins keep data for the whole server, so a change of id would move that folder, and with it the data kept for the whole server. To get another id, duplicate the namespace, then delete the old one. The duplicate starts without the old plugin data, which stays in that folder. A change of its id that was left unfinished by an older version is finished, and the plugin data stays in that folder too. A new namespace can no longer be given the id `_server`.
+- Configure with a very large namespace: with 7,200 nodes (24 flows of 300) Configure first answers after 6 to 12 seconds (in 6 runs on a test machine that shares its processors), and opening a flow or a node takes 2 to 6 seconds; deleting a flow takes 10 to 12 seconds before it asks to confirm. Before this version, the page stayed frozen for more than 60 seconds. With 14,400 nodes the first answer took about 20 seconds (one run); at that size Configure is too slow to use.
+- For plugin authors: a plugin built for Node API 0.24 does not load on a server before version 0.3.264, and one built for 0.23 does not load before version 0.3.263. The server says so and keeps running.
+
+## Can stop the server (with 512 MB of memory)
+
+- Standard nodes before 0.18.3: a JS Function with 2 or more workers that keeps many arrays or buffers smaller than 1 MB, hundreds of MB in all, stopped the server in 10 of 29 runs at default settings. Update them.
+- A JS Function with *Big arrays and buffers (MB)* at 0 or raised to hundreds of MB that keeps many buffers alive. Six 100 MB buffers at 0 were refused in words in 9 of 9 runs. Other shapes are not measured.
+- MQTT In with *Payload as* `auto` or `json`: a JSON payload made of one very long text. 80 MB was delivered (one run); larger is not measured. For such payloads set *Payload as* to `text`.
+- A JS Function that builds one huge text in a single step may do the same; not measured.
+- A Native Function that builds very large values. It is trusted code and is not limited.
+- Downloading a large file with an old WhatsApp, Google, Microsoft or SOAR plugin: update them from the catalogue. Tried with stand-ins only.
+
+## Below 512 MB (best effort)
+
+Measured at 128 MB of memory; no longer tested with every version:
+
+- Scripts with the setting raised, or standard nodes before 0.18.0: far smaller blocks stop the server (three 30 MB buffers; two scripts doubling arrays at once, 6 of 20 runs). Several workers each growing a large array at a raised time limit: twice in 105 runs.
+- MQTT In: a JSON payload from about 15 MB published at QoS 0 stops the server. Of several messages of a few MB at the same moment, one is taken and the others are refused in words.
+- Large inputs are refused in words well below what a larger server takes: JSON text and a CSV file read whole from about 1 MB, XML and YAML from about 0.5 MB, text into a script from about 8 MB, attachments into Sign, Compress, Encrypt or base64 from about 8 to 16 MB.
+- Two large pieces of work at the same moment can both be refused after waiting 30 seconds.
+- About 40 inbound WebSockets and 27 streams at once (`modcron.connections.memory` raises it).
+
+## Read before you go back to an older version
+
+- Versions before 0.3.262: a WebSocket In that connects to another server can stop receiving with no alarm after a message over 16 MB (on a server with more than about 768 MB of memory, by calculation). Disable the node and enable it again to make it connect again; deploying an unchanged flow does not help.
+- "Callers need a key": an older version ignores the setting and LETS EVERY CALLER IN. Switch the setting off first, or protect the address another way.
+- Versions before this one do not start when the settings file holds a setting they do not know ("is not a server setting"). Before going back, delete its line from `modcron.properties` in the data folder: `modcron.safe-start` (0.3.224), `modcron.stop-wait` (0.3.221), the two `modcron.engine.own-thread…` settings (0.3.214).
+- A flow that uses `{{secrets.name}}` fails on an older version ("Unknown path root 'secrets'") and sends nothing.
+- Users and saved Overviews are unknown to an older version. It leaves them untouched; they are back when you upgrade again.
+
+## Limits at any size
+
+- JSON of many small records costs 30 to 50 times its size once it is a message. With 512 MB of memory 2 to 4 MB of such JSON passes through a flow; more is refused in words.
+- A message sent to several nodes at once is counted once for each: 4 MB of such JSON to three nodes is refused, and the words say it can never fit.
+- While another node holds a large block, a body that can never fit can still wait 30 seconds and get "try again later". From the code; not measured.
+- Bridge In: an event of 8 to 8.75 MB of very many small records is given up in words and the sender is told (4 of 4 runs at 8.75 MB). Memory use rose to about 420 MB.
+- Nodes that put a whole JSON answer on the message (UniFi Call, Home Assistant get states without a filter, Supabase call function, Proxmox Call, SOAR Request): an answer of about 10 MB of very many small records is refused in words. Measured with Home Assistant only (3 of 3 runs up).
+- When the server stops, or a deploy changes a node, the server waits for a node that is working on a message (30 seconds, setting `modcron.stop-wait`). A node that ends within that time keeps its result (Execute Script does not yet: see the next line). A node that works longer than the wait is cut, and its message leaves by the error output (tested with 45 seconds on HTTP Request and on JS Function); the message is lost if that output is not connected: connect it. Messages that wait in an inbox are saved and arrive after the start. Not tested: a server that is killed, Native Function, Agent, and nodes that hold messages (Batch, Join, Delay).
+- Execute Script: when a deploy changes the node while its script runs, the script is stopped at once, and what it had written so far goes on by the output `out` as a normal result, with exit code 143 and `truncated` false; the node does not say that the script was stopped. With *Non-zero exit is an error* on, it goes to the error output instead. Shown in a test with standard nodes 0.18.4, one deploy with each setting; a stop of the server takes the same path (from the code, not measured). If a flow must not act on half a result, turn on *Non-zero exit is an error* (then the message goes to the error output: connect it), or treat exit code 143 as a stop.
+- MySQL, MariaDB and PostgreSQL nodes with *Own thread* set to `always`: a write that is still running when the stop wait ends, at a stop of the server or a deploy, can still be saved by the database, while its message leaves by the error output as interrupted. It is not run a second time. In a test with the stop handling of this version, this happened in 30 of 30 runs (10 on each database); with *Own thread* on its default, `auto`, in none of 30. The test ran the current development code of the database plugins, which saves a write the same way as their released versions (from the code).
+- Versions before this one: a plugin installed by hand while the server runs (an uploaded jar, or a plugin that comes in a bundle) under a file name that is not the plugin's id plus `.jar` kept its own data in a folder named after that file until the next start of the server, and in a folder named after the plugin's id from then on, so after that restart it did not find the data it wrote before. Corrected in this version: see the second line under "New in this version". If you restarted a version before this one after such an install, the data from before that restart is not brought back by itself: it stays in the folder named after the file, and an event names that folder. For the SSH nodes this means: check the keys of the servers they connect to once more (on a version before this one, the first connection after that restart accepted a changed key of the server without saying so: 4 of 4 runs; 2 of the runs were on version 0.3.264).
+- WhatsApp, Google, Microsoft and SOAR nodes refuse a downloaded file over 50 MB in words, whatever the server's memory.
+- A result and the message it was made from must fit the inboxes together; a very large file passed on by one more node can be refused where the file alone fits.
+- At most 64 nodes have a thread of their own at a time (`modcron.engine.own-threads`); the rest stay on the shared threads and their log says so.
+- A message can be refused one step after HTTP In answered "accepted"; it leaves by the sending node's error output. Connect error outputs where that matters.
+
+## MQTT In
+
+- Corrected in standard nodes 0.18.4, which this version bundles:
+  - With *Keep messages while away* and a flow that takes more than 10 seconds for each message, the node no longer crashes and takes a QoS 1 message twice. Before, in six runs with Mosquitto: 17 of 120 messages arrived twice. Now, in runs on a release candidate of this version: none twice and no crash, 60 of 60 once in three runs (300 KB messages, Mosquitto at its default).
+  - JSON at QoS 1 or 2 that needs more memory than one node can ever get no longer blocks the messages behind it: it is acknowledged and dropped, with an alarm and a node error. With a 32 MB JSON message and a small one behind it, the small one arrived in the test.
+  - A message waiting for room is no longer left unread when room is given back at the same moment (shown in tests).
+- MQTT In at QoS 1 or 2 with *Keep messages while away*: a message larger than this server's connections memory (about 33 MB) cannot be read and is not acknowledged. The node keeps connecting; later messages are stuck or dropped. Without *Keep messages while away* the broker does not send it again, so it is lost (from the code). Remove this client's session at the broker, or raise `modcron.connections.memory`.
+- MQTT In at QoS 1 or 2: a message that was read but is more than the inboxes can ever hold is acknowledged and dropped, with an alarm and a node error. While a message too large for now waits at the broker, the next messages on that connection are acknowledged and dropped, with the alarm (this happened in 8 of 20 runs with an 8.7 MB message of very many small records, measured before standard nodes 0.18.4).
+- MQTT In at QoS 1 with a clean session and a flow that takes more than about 10 seconds for each message: most messages are lost (with Mosquitto, on a release candidate of standard nodes 0.18.4: 17 of 20 in each of 3 runs). The node ends the connection when a message has waited 10 seconds for room, and the broker drops what it held for this client. The node logs one line, and its alarm can end after about a second. Turn on *Keep messages while away*, and limit what the broker sends this client at once: see the next line.
+- MQTT In at QoS 1 or 2, with a flow that does not keep up: a broker connection holds at most 10 messages (and 1 MB) that the flow has not taken. When a broker sends more at once (Mosquitto sends up to 20 by default), the rest are acknowledged to the broker and dropped for good, with a warning in the node log and the alarm, also with *Keep messages while away*. In a test with Mosquitto at its default and 20 small messages, 8 to 10 of the 20 were dropped this way in each of 5 runs, with standard nodes 0.18.4 as with 0.18.3. What you can do now: set the broker to send this client at most 10 messages at once (in Mosquitto, the setting `max_inflight_messages 10`), and fewer for messages over 100 KB, to keep what it sends at once under 1 MB.
+- With *Keep messages while away* on, MQTT In can take a message a second time when it closes the connection for a message it has no room to read and its acknowledgement of the message before is lost with that close. From a test with a stand-in broker; not seen with Mosquitto (none twice in 60 messages).
+- With *Keep messages while away* on, MQTT In can lose QoS 2 messages when the server restarts (an update does that), or when the node is stopped and started again: a message the broker has already sent but the flow has not yet taken never arrives, and the node does not say so. In a test with Mosquitto, 10 of 20 QoS 2 messages were lost this way in each of 3 restarts (the broker sent at most 10 at once; at Mosquitto's default of 20, more can be lost). If this matters, use QoS 1: in each of 3 runs of the same test, MQTT In lost no message across a restart. A QoS 1 message can arrive twice (not seen in these runs), and another line on this page says a message can still be lost inside the flow at a stop.
+- MQTT In, a broker whose answer to a subscription MQTT In cannot read: the node crashes, saying the broker refused the subscription, and the server starts it again; with *Keep messages while away* a message being taken can then arrive twice. From a test with a stand-in broker.
+- MQTT In at QoS 1 or 2: when the last MQTT In node on a broker connection stops (a stop of the server, disabling the node, or a deploy that changes or removes it), a message that arrives at that moment is acknowledged and dropped, and the node does not say so. This is so with *Keep messages while away* too, because the broker has the acknowledgement. Shown in a test that holds that moment open, once at QoS 1 and once at QoS 2, with the current development code of the standard nodes; released versions stop the connection in the same order (from the code). How often it happens without holding that moment open is not measured.
+
+## Secrets in fields
+
+- The value is never shown: logs, errors, events, the draft, exports and Debug show `‹secret name›`; captured HTTP shows `‹secret name›` for a secret a template filled in and `*****` for any other; the server log shows `*****`.
+- A Template or Change node that writes a secret into the message makes it message data: the message log and Debug then show it. The draft check warns.
+- Not hidden: text a node derives from a secret (a hash, a signature), and a value the far end repeats in its answer.
+- A missing secret is an error of that message; nothing is sent. Secrets under 4 characters cannot be hidden reliably. Scripts cannot read secrets.
+
+## Callers need a key
+
+- No key or an unknown key: 401, and the body is never held in memory. The 401 goes out when the caller has finished sending (at once with `Expect: 100-continue`).
+- Keys are the record keys of a store, kept as sent. Anyone who may write that store can add or remove callers.
+- Nothing limits wrong tries: limit them before the request reaches the server if the address is public.
+- Not supported: keys in the query string, WebSocket In.
+
+## Users
+
+- After 3 wrong passwords each further try waits (1 second, 2 seconds, 4 seconds … up to 30 seconds). A delay, never a lock.
+- A server run by users still keeps one whole-server Configure key: that is the way back in. No password reset by mail.
+
+## Smaller things
+
+- Captured HTTP and "Would have received" are kept in memory only: gone after a restart, and dropped while the server is short of memory.
+- Updating plugins on many servers that share one address within an hour can be refused for a while; the words say when it works again.
+- "Keep waiting messages on disk": a journal holds at most 256 MB; the node's status says how many waiting messages are not on disk.
+- On one or two CPUs, a JS Function at its default 1 second limit that computes the whole second still holds up other flows for that second; so does any other node for its first second of computing.
+- HTTP Request: a GET or HEAD whose connection drops may be sent again by the runtime.
+
+## Not checked by us
+
+- Runs longer than 24 hours; a real power cut (only a killed process).
+- Real accounts for WhatsApp, Telegram, Slack, mail and the other providers (Microsoft 365 and Google were tried); the Agent against a real model.
+- The Bridge between two real machines (one machine, through a proxy with TLS, was); a company proxy; a reverse proxy or HTTP/2 before a "Callers need a key" address.
+- "Own thread" on a Raspberry Pi. A board with 1 GB of memory. Large downloads at 512 MB with real services (stand-ins were used).
