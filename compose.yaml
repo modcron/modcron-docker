@@ -1,8 +1,9 @@
 # Modcron: example. NOT for the open internet yet: put a reverse proxy (TLS, limits) in front of both ports
-# (see "Behind a reverse proxy" in modcron-core's README.md).
+# (see "Not for the open internet" in this repository's README.md).
 services:
   modcron:
-    image: ghcr.io/modcron/modcron:latest   # beta (0.3.x); use :edge for the newest build
+    container_name: modcron            # the name the README's `docker logs modcron` and `docker exec modcron` use
+    image: ghcr.io/modcron/modcron:latest   # beta (0.3.x); use :edge for the newest version
     restart: unless-stopped            # the server exits on out-of-memory; this starts it again
     stop_grace_period: 90s             # SIGTERM is a soft stop; give it time before SIGKILL
     # No memory limit here: the image sizes the Java heap from the machine (512 MB on a machine with more than 1 GB of memory; on a

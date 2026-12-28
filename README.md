@@ -12,8 +12,8 @@ headless; the web UI and bots use the same Server API.
 > Modcron, not for anything you depend on. What is known to be wrong in each version is listed on its known-issues page,
 > `https://modcron.com/known-issues/<version>` (the server prints the address at start and shows it in About).
 >
-> **`latest`** is the version we point you to (now **0.3.210**); **`edge`** is the newest cut, usually a little ahead of it and less proven;
-> **`bleeding`** is built from the development branches several times a day. Every image also has its own number tag (`0.3.210`).
+> **`latest`** is the version we point you to (now **0.3.264**); **`edge`** is the newest version, usually a little ahead of it and less proven;
+> **`bleeding`** is built from the development branches several times a day. Every image also has its own number tag (`0.3.264`).
 
 ## Run it
 
@@ -27,9 +27,11 @@ docker run -d --name modcron --restart unless-stopped --stop-timeout 90 \
 Then:
 
 1. Open **http://localhost:8080/**.
-2. Sign in with the **first access key**: `docker exec modcron cat /data/first-access-key.txt`
-   (made at the first start; it can configure the whole server, so keep it to yourself). If `/data` is a folder of
-   the host (a bind mount), the file belongs to user id 10001 and your own user cannot read it there: use `docker exec`.
+2. Connect with the **first-start code** the server printed: `docker logs modcron` (look for "First start?"; the
+   code lasts 15 minutes; a new one is printed when it runs out). No code after an upgrade? Use the
+   **first access key**: `docker exec modcron cat /data/first-access-key.txt` (made at the first start; it can configure the whole
+   server, so keep it to yourself). If `/data` is a folder of the host (a bind mount), the file belongs to user id 10001 and
+   your own user cannot read it there: use `docker exec`.
 3. A new server starts with three example flows already running, in the namespace **Examples**:
    *Every minute* (Schedule → Debug), *Change a message* (Schedule → Change → Debug, every 5 minutes) and
    *Trigger by hand* (Manual → Debug). Their Debug nodes write to the node log.
@@ -61,7 +63,7 @@ docker run -d --name modcron-bleeding --restart unless-stopped --stop-timeout 90
   -v modcron-bleeding-data:/data ghcr.io/modcron/modcron:bleeding
 ```
 
-Its address is `http://localhost:8090`; its first access key is in the volume (`docker exec modcron-bleeding cat
+Its address is `http://localhost:8090`; its first-start code is in `docker logs modcron-bleeding` (look for "First start?"), its first access key in the volume (`docker exec modcron-bleeding cat
 /data/first-access-key.txt`). To start over, remove the container and the `modcron-bleeding-data` volume.
 
 ## Ports and data
@@ -250,7 +252,7 @@ it must be reached from outside.
 ## Known issues
 
 What is known to be wrong in each version is on its own page, `https://modcron.com/known-issues/<version>` (for example
-`https://modcron.com/known-issues/0.3.210`). The server prints the address of its version at start and shows it in About, so the
+`https://modcron.com/known-issues/0.3.264`). The server prints the address of its version at start and shows it in About, so the
 page you read is the one for the version you run. The image carries only that address (one line, `KNOWN-ISSUES-URL`), never the list itself: a list inside an image could not be corrected after the image is published.
 
 ## Plugins included
@@ -296,12 +298,12 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## Tags
 
-- `latest`: the version we point you to (0.3.210 now; 0.3.x is a beta): a number that has been `edge`, moved by hand after our checks, never automatically with an `edge`. `latest-raspi` is its Raspberry Pi image (arm64 only).
-- `edge`: the newest cut (a numbered build), usually a little ahead of `latest`.
-- `0.3.N` and `0.3.N-raspi`: one numbered build, never moved.
-- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same build as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-5fe1df1`, digest `sha256:3fd22de7305539fd1d34dff6017eed7dd71cde911ff5227d5bb3cf929ef56cc6`.
+- `latest`: the version we point you to (0.3.264 now; 0.3.x is a beta): a number that has been `edge`, moved by hand after our checks, never automatically with an `edge`. `latest-raspi` is its Raspberry Pi image (arm64 only).
+- `edge`: the newest version (a numbered image), usually a little ahead of `latest`.
+- `0.3.N` and `0.3.N-raspi`: one numbered image, never moved.
+- `edge-raspi`: the Raspberry Pi image (arm64 only) of the same version as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-5fe1df1`, digest `sha256:3fd22de7305539fd1d34dff6017eed7dd71cde911ff5227d5bb3cf929ef56cc6`.
 - `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
-- `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one build, never moved. Labels on the image name every commit inside it
+- `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one image, never moved. Labels on the image name every commit inside it
   (`com.modcron.*.revision`).
 
 ## This build
