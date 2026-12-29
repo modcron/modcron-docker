@@ -4,4 +4,4 @@
 # daily-from: from this UTC instant on take-number.sh gives YY.M.DDNN (the UTC date; DD00 = the cut's first build of the day, DD01.. later builds; on the 1st: .0 then 101..); before it the counter above.
 line=0.3
 first=200
-daily-from=2026-12-31T07:00:00Z
+daily-from=2026-12-30T07:00:00Z
