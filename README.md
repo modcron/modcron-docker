@@ -18,7 +18,7 @@ headless; the web UI and bots use the same Server API.
 ## Run it
 
 ```
-docker run -d --name modcron --restart unless-stopped --stop-timeout 90 \
+docker run -d --name modcron --restart unless-stopped --stop-timeout 90 --pids-limit 16384 \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 \
   -v modcron-data:/data \
   ghcr.io/modcron/modcron:latest
@@ -57,7 +57,7 @@ Run it with **its own volume and ports**, beside a stable one, and never on the 
 what it writes):
 
 ```
-docker run -d --name modcron-bleeding --restart unless-stopped --stop-timeout 90 \
+docker run -d --name modcron-bleeding --restart unless-stopped --stop-timeout 90 --pids-limit 16384 \
   -p 127.0.0.1:8090:8080 -p 127.0.0.1:8091:8081 \
   -e MODCRON_PUBLIC_URL=http://localhost:8090 \
   -v modcron-bleeding-data:/data ghcr.io/modcron/modcron:bleeding
