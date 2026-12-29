@@ -366,9 +366,11 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Trigger:** An error on an SFTP connection to SFTP In (CVE-2026-120321 in the library Apache MINA SSHD).
 
-**Affects:** SSH plugin 0.6.4 and earlier
+**Affects:** SSH nodes 0.6.4 and earlier
 
-**Fix:** In progress
+**Workaround:** Update the SSH nodes to 0.6.5 in Settings › Plugins. The correction comes with a newer version of the library; we have not tested the fault itself.
+
+**Fix:** Fixed in SSH nodes 0.6.5
 
 ### A database write is saved although it is reported as interrupted {#issue-30}
 
