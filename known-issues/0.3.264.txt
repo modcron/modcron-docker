@@ -6,7 +6,7 @@ Issues that affect Modcron 0.3.264, grouped by who is affected, the most serious
 
 These issues affect every server, whatever its memory setting.
 
-### A node stops accepting messages until the server is restarted
+### A node stops accepting messages until the server is restarted {#issue-1}
 
 **What happens:** The node's inbox stays closed although it is empty, and every message sent to it is refused with "the inbox of NAME is closed for want of memory". No alarm is raised. Resetting the node, or disabling and enabling it, does not reopen the inbox.
 
@@ -18,7 +18,7 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** In progress
 
-### A server stop hangs or loses messages
+### A server stop hangs or loses messages {#issue-59}
 
 **What happens:** With 2 or more workers, the stop does not end, and all messages in the flow are lost when the server is killed. With 1 worker, the message in work is lost.
 
@@ -30,7 +30,7 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** Fixed in Modcron 0.3.272
 
-### An attachment replaces another one with the same name
+### An attachment replaces another one with the same name {#issue-2}
 
 **What happens:** When a node adds an attachment to a message that already has an attachment with that name, the first attachment is lost. Nothing is logged.
 
@@ -42,7 +42,7 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** In progress
 
-### A finished result goes to the error output at a stop or deploy
+### A finished result goes to the error output at a stop or deploy {#issue-60}
 
 **What happens:** A message leaves by the error output although its node finished within the stop wait. It is lost if that output is not connected.
 
@@ -54,7 +54,7 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** Fixed in Modcron 0.3.265
 
-### No alarm for a node that is Hard failed
+### No alarm for a node that is Hard failed {#issue-3}
 
 **What happens:** A node with the status Hard failed has stopped permanently, but no alarm is active. A trigger that keeps crashing loses its alarm at the first crash. The fault is visible only in the node's status and log.
 
@@ -66,7 +66,7 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** In progress
 
-### File Write can write outside the configured folder
+### File Write can write outside the configured folder {#issue-5}
 
 **What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. File Operations and XLSX Write use the same code.
 
@@ -78,7 +78,7 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** In progress
 
-### Container output can contain message content
+### Container output can contain message content {#issue-75}
 
 **What happens:** The container's output can contain parts of a message, including private data. The error is not written to the server log file. We have not seen an error that quotes a message.
 
@@ -90,7 +90,7 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** In progress
 
-### A large attachment is refused when a second node passes it on
+### A large attachment is refused when a second node passes it on {#issue-6}
 
 **What happens:** A node refuses to pass on a large attachment that the node before it accepted. The message leaves by the error output, and is lost if that output is not connected.
 
@@ -102,7 +102,7 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** Planned
 
-### The UI cannot download some attachments, or cuts their name
+### The UI cannot download some attachments, or cuts their name {#issue-7}
 
 **What happens:** The download of an attachment from the UI can fail when its name contains %, for example a%b.txt. When the name contains ;, the file is saved with the name cut at that character; its content is right. The attachment on the message is not changed.
 
@@ -120,7 +120,7 @@ You are not affected if the server has 512 MB of memory or more. The image sets 
 
 An older `compose.yaml` of ours has the line `mem_limit: 512m`, which leaves the server 128 MB. Remove the line and start the container again; the first log line then says `modcron: heap -Xmx512m`.
 
-### Scripts and large MQTT messages can stop the server
+### Scripts and large MQTT messages can stop the server {#issue-8}
 
 **What happens:** The server runs out of memory and stops.
 
@@ -132,7 +132,7 @@ An older `compose.yaml` of ours has the line `mem_limit: 512m`, which leaves the
 
 **Fix:** None planned: 512 MB is the smallest size we support; less is best effort
 
-### Large inputs are refused at lower sizes
+### Large inputs are refused at lower sizes {#issue-9}
 
 **What happens:** Inputs that a server with 512 MB accepts are refused. Two large pieces of work at the same time can both be refused after waiting 30 seconds.
 
@@ -148,7 +148,7 @@ An older `compose.yaml` of ours has the line `mem_limit: 512m`, which leaves the
 
 You are not affected if you use the default memory setting (512 MB) and have not changed the thread limits.
 
-### The UI and the Server API stop answering until the container is stopped and started
+### The UI and the Server API stop answering until the container is stopped and started {#issue-10}
 
 **What happens:** The UI and the Server API do not answer any more, also after the load has ended. The server process keeps running, and so did the flows in our own tests. No alarm can be read, and the container does not restart by itself.
 
@@ -164,7 +164,7 @@ You are not affected if you use the default memory setting (512 MB) and have not
 
 You are affected only if your scripts keep hundreds of MB in memory.
 
-### Scripts that keep hundreds of MB in memory can stop the server
+### Scripts that keep hundreds of MB in memory can stop the server {#issue-11}
 
 **What happens:** The server runs out of memory and stops.
 
@@ -178,7 +178,7 @@ You are affected only if your scripts keep hundreds of MB in memory.
 
 You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin that opens WebSocket connections.
 
-### Messages sent right after a WebSocket connection opens are lost or damaged
+### Messages sent right after a WebSocket connection opens are lost or damaged {#issue-63}
 
 **What happens:** The message is lost, or the flow receives it with wrong content as a normal message. The connection can stay open without receiving anything, and no alarm is raised.
 
@@ -188,7 +188,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Fix:** Fixed in Modcron 0.3.284
 
-### WebSocket In does not notice that a connection has ended
+### WebSocket In does not notice that a connection has ended {#issue-64}
 
 **What happens:** The node shows Enabled but receives nothing, does not connect again, and no alarm is raised.
 
@@ -200,7 +200,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Fix:** Fixed in Modcron 0.3.284
 
-### Text with half an emoji silences a WebSocket connection
+### Text with half an emoji silences a WebSocket connection {#issue-12}
 
 **What happens:** Nothing more is sent on the connection, and no alarm is raised. Messages queued behind the text can be lost; that loss was seen only in our own tests.
 
@@ -212,19 +212,19 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Fix:** In progress
 
-### A header without a value blocks all outgoing WebSocket connections
+### A header without a value blocks all outgoing WebSocket connections {#issue-13}
 
 **What happens:** No node can open a WebSocket connection to another server any more. The connections memory used by each failed attempt is not released.
 
-**Trigger:** A WebSocket In node with Mode connect has a header whose value is null. By our calculation, one such node uses up the memory in about 5 hours. The editor cannot save such a header; a flow saved through the Server API can contain one.
+**Trigger:** A WebSocket In node with Mode connect has a header whose value is null. By our calculation, one such node uses up the memory in about 5 hours. A flow saved through the Server API can contain such a header; we have not tried to save one in the editor.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Delete the node, deploy, then restart the server.
+**Workaround:** Give the header a value or remove it, deploy, then restart the server; without the restart, the connections stay blocked. We have tested this on Modcron 0.3.284 only. On 0.3.264, we tested deleting the node, a deploy and a restart.
 
 **Fix:** In progress
 
-### A full inbox keeps other nodes from opening WebSocket connections
+### A full inbox keeps other nodes from opening WebSocket connections {#issue-65}
 
 **What happens:** Other nodes fail with "the opening was not answered within 30 seconds" and try again. It ends by itself, after about 30 seconds for each message that had no room.
 
@@ -234,7 +234,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Fix:** Fixed in Modcron 0.3.284
 
-### Messages sent right after a ws:// connection opens can be lost
+### Messages sent right after a ws:// connection opens can be lost {#issue-14}
 
 **What happens:** Messages that the other server sends immediately after the connection opens are lost, in the worst case often.
 
@@ -246,7 +246,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Fix:** In progress
 
-### WebSocket In does not notice that the other server hangs
+### WebSocket In does not notice that the other server hangs {#issue-15}
 
 **What happens:** The node shows Enabled but receives nothing, and no alarm is raised.
 
@@ -260,7 +260,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 You are affected only if a flow uses MQTT In.
 
-### A very large JSON payload can stop the server
+### A very large JSON payload can stop the server {#issue-16}
 
 **What happens:** The server can run out of memory and stop.
 
@@ -270,7 +270,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** Planned
 
-### A slow flow loses messages when the broker sends more than 10 at once
+### A slow flow loses messages when the broker sends more than 10 at once {#issue-66}
 
 **What happens:** MQTT In holds at most 10 messages (and 1 MB) per broker connection that the flow has not taken. The rest are acknowledged and dropped, with an alarm, also with Keep messages while away.
 
@@ -282,7 +282,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** Fixed in Standard nodes 0.18.6
 
-### QoS 2 messages are lost when the server or the node restarts
+### QoS 2 messages are lost when the server or the node restarts {#issue-67}
 
 **What happens:** QoS 2 messages that the broker has sent but the flow has not yet taken are lost. Nothing is logged.
 
@@ -294,7 +294,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** Fixed in Standard nodes 0.19.0
 
-### A slow flow loses most of its messages with a clean session
+### A slow flow loses most of its messages with a clean session {#issue-17}
 
 **What happens:** MQTT In closes the broker connection when a message has waited 10 seconds for room, and the broker drops the messages it held for this client.
 
@@ -306,7 +306,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** Planned
 
-### The update to Modcron 0.3.284 can lose QoS 2 messages
+### The update to Modcron 0.3.284 can lose QoS 2 messages {#issue-18}
 
 **What happens:** Most QoS 2 messages that the broker has sent but the flow has not yet taken are lost during the update, some of them without a log line.
 
@@ -318,7 +318,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** None planned: it happens once, at the update
 
-### A message is lost when the last MQTT In node on a connection stops
+### A message is lost when the last MQTT In node on a connection stops {#issue-68}
 
 **What happens:** A message that arrives at that moment is acknowledged and dropped, also with Keep messages while away. Nothing is logged.
 
@@ -328,7 +328,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** Fixed in Standard nodes 0.18.5
 
-### A message larger than the connections memory blocks or loses others
+### A message larger than the connections memory blocks or loses others {#issue-19}
 
 **What happens:** MQTT In cannot read the message and reconnects repeatedly. Later messages are delayed or dropped. With Keep messages while away off, the large message is lost.
 
@@ -338,7 +338,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** Planned
 
-### A message that needs too much memory holds up the ones behind it
+### A message that needs too much memory holds up the ones behind it {#issue-69}
 
 **What happens:** MQTT In leaves the message at the broker although the server can never take it, and the messages behind it wait.
 
@@ -348,7 +348,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** Fixed in Modcron 0.3.267
 
-### Changing the Client id leaves stored messages behind
+### Changing the Client id leaves stored messages behind {#issue-20}
 
 **What happens:** QoS 2 messages stored on disk under the old client id do not reach the flow. Nothing is logged.
 
@@ -360,7 +360,7 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** Planned
 
-### MQTT In ends up Hard failed after the broker refuses it
+### MQTT In ends up Hard failed after the broker refuses it {#issue-21}
 
 **What happens:** The node crashes at the first refusal, is restarted 3 times and is then Hard failed. It does not reconnect by itself.
 
@@ -374,7 +374,7 @@ You are affected only if a flow uses MQTT In.
 
 You are affected only if a flow uses Mail In.
 
-### Mail In is Hard failed after the mail server closes connections
+### Mail In is Hard failed after the mail server closes connections {#issue-23}
 
 **What happens:** The node becomes Hard failed after 8 to 9 minutes and reads no more mail. Its alarm ends at the first crash, and no alarm is raised after that.
 
@@ -386,7 +386,7 @@ You are affected only if a flow uses Mail In.
 
 **Fix:** Fixed in Email plugin 0.3.4
 
-### Mail In is Hard failed after a temporary fault
+### Mail In is Hard failed after a temporary fault {#issue-24}
 
 **What happens:** The node becomes Hard failed and does not start again when the fault is over.
 
@@ -396,7 +396,7 @@ You are affected only if a flow uses Mail In.
 
 **Fix:** In progress
 
-### A wrong password can lock the mail account
+### A wrong password can lock the mail account {#issue-25}
 
 **What happens:** Mail In tries a refused password about 20 times before it stops. Mail servers that limit failed sign-ins can lock the account.
 
@@ -410,7 +410,7 @@ You are affected only if a flow uses Mail In.
 
 You are affected only if the SOAR plugin is installed.
 
-### Resetting, disabling or deploying a SOAR trigger can silence all SOAR triggers of that service
+### Resetting, disabling or deploying a SOAR trigger can silence all SOAR triggers of that service {#issue-76}
 
 **What happens:** All event triggers that use the same SOAR service (SOAR Group In, SOAR Integration Datatable In, SOAR Integration Bot In) stop receiving events. They show Listening, and no alarm is raised. Another reset of one node does not help.
 
@@ -418,11 +418,11 @@ You are affected only if the SOAR plugin is installed.
 
 **Affects:** SOAR plugin 0.8.3 and later
 
-**Workaround:** Restart the server after you reset, disable, or change and deploy a SOAR trigger. Events that were sent in the meantime then arrive.
+**Workaround:** Avoid these actions while two or more triggers use the service. After one of them, restart the server; events that were sent in the meantime then arrive. We have tested the restart after a reset only.
 
 **Fix:** In progress
 
-### SOAR triggers lose or falsify events after empty answers
+### SOAR triggers lose or falsify events after empty answers {#issue-26}
 
 **What happens:** Event triggers clear their alarm, miss the events in between and poll SOAR without a pause (thousands of requests a second). SOAR Datatable In reports every record as left, and later as entered again.
 
@@ -432,7 +432,7 @@ You are affected only if the SOAR plugin is installed.
 
 **Fix:** In progress
 
-### SOAR triggers stay stopped until the server is restarted
+### SOAR triggers stay stopped until the server is restarted {#issue-27}
 
 **What happens:** The trigger receives nothing more and does not recover by itself, in some cases without an alarm.
 
@@ -448,7 +448,7 @@ You are affected only if the SOAR plugin is installed.
 
 You are affected only if you use the node or plugin that the issue names.
 
-### SFTP and FTP nodes can leave the configured folder
+### SFTP and FTP nodes can leave the configured folder {#issue-70}
 
 **What happens:** The node reads, lists, writes, moves or deletes files outside the folder named in its setting, and reports success.
 
@@ -460,7 +460,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Fixed in SSH nodes 0.6.4 and FTP nodes 0.2.2
 
-### Execute Script passes on half a result as a normal one
+### Execute Script passes on half a result as a normal one {#issue-61}
 
 **What happens:** The script is ended at once, and what it had written so far leaves by the normal output, with exit code 143 and truncated false.
 
@@ -472,7 +472,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Fixed in Modcron 0.3.267
 
-### Large downloads can stop the server
+### Large downloads can stop the server {#issue-28}
 
 **What happens:** The server can run out of memory and stop. Seen only in our own tests.
 
@@ -484,7 +484,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Fixed in Google plugin 0.5.5, WhatsApp plugin 0.5.3, Microsoft 365 plugin 0.6.3 and SOAR plugin 0.5.6
 
-### The Bridge loses attachments with the same name
+### The Bridge loses attachments with the same name {#issue-73}
 
 **What happens:** When an app sends two attachments with the same name in one message or answer, only the last is kept. Nothing is logged.
 
@@ -496,7 +496,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Fixed in Bridge plugin 0.7.3
 
-### Microsoft Mail loses attachments with the same name
+### Microsoft Mail loses attachments with the same name {#issue-72}
 
 **What happens:** When a mail has two attachments with the same name, only the last is put on the message, while the result lists both.
 
@@ -508,7 +508,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Fixed in Microsoft 365 plugin 0.6.4
 
-### A plugin installed by hand loses its stored data at the next restart
+### A plugin installed by hand loses its stored data at the next restart {#issue-62}
 
 **What happens:** After the restart the plugin does not find the data it stored before: the known server keys of the SSH nodes, the pairings of the Bridge, or the position of MongoDB In.
 
@@ -520,7 +520,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Fixed in Modcron 0.3.265
 
-### SFTP In does not close files after some errors
+### SFTP In does not close files after some errors {#issue-29}
 
 **What happens:** File handles stay open. Over time, the server can reach its limit of open files.
 
@@ -530,7 +530,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** In progress
 
-### A database write is saved although it is reported as interrupted
+### A database write is saved although it is reported as interrupted {#issue-30}
 
 **What happens:** The database commits the write, but the message leaves by the error output as interrupted. A flow that then repeats the write stores the data twice.
 
@@ -542,7 +542,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Planned
 
-### Send Email sends a damaged email
+### Send Email sends a damaged email {#issue-74}
 
 **What happens:** The receiver gets broken headers for the attachment. The node reports success.
 
@@ -554,7 +554,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Fixed in Email plugin 0.3.3
 
-### Microsoft Files passes on a name it should refuse
+### Microsoft Files passes on a name it should refuse {#issue-31}
 
 **What happens:** Some values that contain ".." are sent to Microsoft Graph as a file name or folder instead of being refused. We have not checked what Microsoft does with them.
 
@@ -566,7 +566,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Planned
 
-### Microsoft Files and Microsoft Excel pass on names they should refuse
+### Microsoft Files and Microsoft Excel pass on names they should refuse {#issue-71}
 
 **What happens:** Names and folders that contain ".." are sent to Microsoft Graph instead of being refused. We have not checked what Microsoft does with them.
 
@@ -578,7 +578,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Planned
 
-### Ping reports a wrong result in the container image
+### Ping reports a wrong result in the container image {#issue-32}
 
 **What happens:** A host that answers ping but drops TCP port 7 is reported as not reachable; a host that drops ping but refuses port 7 is reported as reachable.
 
@@ -588,7 +588,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** In progress
 
-### HTTP In turns very large JSON numbers into text
+### HTTP In turns very large JSON numbers into text {#issue-57}
 
 **What happens:** The flow receives the text "Infinity" or "-Infinity" instead of the number. The caller gets a normal answer, and the server log has no warning or error.
 
@@ -604,7 +604,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 You are affected only if you replace Modcron 0.3.264 by an older version.
 
-### "Callers need a key" is ignored: every caller gets in
+### "Callers need a key" is ignored: every caller gets in {#issue-33}
 
 **What happens:** The older version does not know the setting Callers need a key and accepts requests without a key.
 
@@ -616,7 +616,7 @@ You are affected only if you replace Modcron 0.3.264 by an older version.
 
 **Fix:** Fixed in Modcron 0.3.211
 
-### The older version does not start
+### The older version does not start {#issue-36}
 
 **What happens:** The server refuses to start because modcron.properties contains a setting it does not know.
 
@@ -628,7 +628,7 @@ You are affected only if you replace Modcron 0.3.264 by an older version.
 
 **Fix:** Fixed in Modcron 0.3.224
 
-### Flows with secrets in fields fail
+### Flows with secrets in fields fail {#issue-58}
 
 **What happens:** A flow with {{secrets.name}} in a field fails with "Unknown path root 'secrets'" and sends nothing.
 
@@ -638,7 +638,7 @@ You are affected only if you replace Modcron 0.3.264 by an older version.
 
 **Fix:** Fixed in Modcron 0.3.211
 
-### WebSocket In stops receiving after a message over 16 MB
+### WebSocket In stops receiving after a message over 16 MB {#issue-38}
 
 **What happens:** A WebSocket In node that connects to another server receives nothing more, and no alarm is raised.
 
@@ -659,11 +659,8 @@ These are limits by design; no change is planned. A refused message leaves by th
 - **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
-- **JS Function:** 8 MB of arrays and buffers per message. Big arrays and buffers (MB) raises it.
-- **Own threads:** At most 64 nodes at a time have a thread of their own (modcron.engine.own-threads); the others share threads.
 - **One or two CPUs:** A node that computes holds up other flows for up to one second.
 - **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.
-- **Keep waiting messages on disk:** At most 256 MB per node. The node's status shows how many waiting messages are not on disk.
 - **MQTT In, repeated messages:** MQTT In can deliver a message twice when the server is short of memory (at-least-once delivery, with Keep messages while away on).
 - **MQTT In, stored QoS 2 messages:** Standard nodes 0.19.0 and later store these messages on disk, but do not force each one to disk, so a power cut can lose them. A clean stop and a restart keep them.
 - **Captured HTTP requests:** Kept in memory only; gone after a restart.
