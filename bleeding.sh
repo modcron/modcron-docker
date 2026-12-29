@@ -49,11 +49,12 @@ for r in $REPOS; do
   git clone -q --branch "$b" "$GH/$r.git" "$B/modcron-core/.build/$r" || die "clone of $r"
 done
 # the build (about 10 minutes): build-edge.sh in this repository
-sudo buildah --storage-driver vfs rm -a >/dev/null 2>&1
+# no "rm -a": this script removes only the container it makes itself (by its id, below); a leftover of a crashed run is removed by hand, by id
 WORK=$B CHANNEL=bleeding ARCHS=amd64 MODCRON_BUILD_NUMBER=$NUMBER TAGBASE=$TAGBASE CORE=$CORE PINS="${PINS# }" BUNDLED_SKIP=modcron-nodes-standard,modcron-nodes-microsoft,modcron-nodes-google,modcron-nodes-gowa "$HERE/build-edge.sh" > "$WORK/build.log" 2>&1 \
   || die "the build failed ($(grep -m1 -E 'rror|failed|unknown licen' "$WORK/build.log" | cut -c1-140))"
 grep -q '^OK: every shipped component has a known licence' "$WORK/build.log" || die "the licence check did not pass"
 # the layers: nothing private
+c=""; trap '[ -z "$c" ] || sudo buildah --storage-driver vfs rm "$c" >/dev/null 2>&1' EXIT
 c=$(sudo buildah --storage-driver vfs from localhost/modcron:$TAGBASE-amd64 | tail -1); m=$(sudo buildah --storage-driver vfs mount "$c")
 bad=$(sudo find "$m/opt" "$m/data" \( -name .git -o -name settings.xml -o -name '*.key' -o -name .npmrc -o -name '.env' -o -name 'first-access*' \) 2>/dev/null | head -3)
 tok=$(sudo buildah --storage-driver vfs inspect localhost/modcron:$TAGBASE-amd64 | grep -c -E 'gh[opsu]_[A-Za-z0-9]{30}|github_pat_')
