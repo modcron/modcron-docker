@@ -1,52 +1,70 @@
-# Modcron on a Raspberry Pi (arm64, 64-bit Raspberry Pi OS): example. NOT for the open internet: this file uses the Pi's own
-# network, so Modcron listens on every address of the Pi (ports 8080 and 8081): use it on your own network only, or behind a
-# reverse proxy. An image cannot give itself access to the Pi's hardware: the devices below are what lets the
-# GPIO, I2C and SPI nodes reach it. No `privileged: true` is needed.
-# Take out the device lines for hardware your Pi does not have: Docker refuses to start a container with a device that is missing.
+# Modcron on a Raspberry Pi (arm64, 64-bit Raspberry Pi OS): example. NOT for
+# the open internet: this file uses the Pi's own network, so Modcron listens on
+# every address of the Pi (ports 8080 and 8081): use it on your own network
+# only, or behind a reverse proxy. An image cannot give itself access to the
+# Pi's hardware: the devices below are what lets the GPIO, I2C and SPI nodes
+# reach it. No `privileged: true` is needed. Take out the device lines for
+# hardware your Pi does not have: Docker refuses to start a container with a
+# device that is missing.
 services:
   modcron:
     image: ghcr.io/modcron/modcron:latest-raspi   # beta (0.3.x); arm64 only
     restart: unless-stopped
     stop_grace_period: 90s
     pids_limit: 16384                  # the most threads the container may have
-    # No memory limit here: the image sizes the Java heap from the Pi's own memory (512 MB on a Pi with more than 1 GB; on a
-    # 1 GB board or smaller the Pi's memory minus 450 MB, at least 128 MB: a 1 GB board reports a little under 1 GB, so expect
-    # a heap of about 450 to 500 MB). A `mem_limit:` line (heap = the limit minus 450 MB, e.g.
-    # `mem_limit: 1g` gives a 574 MB heap) only counts once memory control groups are switched on (README: On a Raspberry Pi).
-    # The Pi's own network: Modcron is reachable from your other machines at http://<the Pi's address>:8080, and nodes that
-    # listen (TCP In, UDP In, SSH In) need no port lines. If you want only the Pi itself to reach it, take out `network_mode`
-    # and use this instead:
+    # No memory limit here: the image sizes the Java heap from the Pi's own
+    # memory (512 MB on a Pi with more than 1 GB; on a 1 GB board or smaller the
+    # Pi's memory minus 450 MB, at least 128 MB: a 1 GB board reports a little
+    # under 1 GB, so expect a heap of about 450 to 500 MB). A `mem_limit:` line
+    # (heap = the limit minus 450 MB, e.g. `mem_limit: 1g` gives a 574 MB heap)
+    # only counts once memory control groups are switched on (README: On a
+    # Raspberry Pi). The Pi's own network: Modcron is reachable from your other
+    # machines at http://<the Pi's address>:8080, and nodes that listen (TCP In,
+    # UDP In, SSH In) need no port lines. If you want only the Pi itself to
+    # reach it, take out `network_mode` and use this instead:
     #   ports:
     #     - "127.0.0.1:8080:8080"      # UI and Server API
     #     - "127.0.0.1:8081:8081"      # flows: /hooks/<namespace ID>/<path>
     # A second Modcron on the same Pi needs other ports of its own: add
     #   command: ["--server.port=8190", "--modcron.flow-listener-port=8191"]
-    # (the health check follows the --server.port you give) and its own volume name.
+    # (the health check follows the --server.port you give) and its own volume
+    # name.
     network_mode: host
     environment:
-      # The address your browser reaches it at (OAuth redirect URL): the Pi's own address, e.g. http://raspberrypi.local:8080
+      # The address your browser reaches it at (OAuth redirect URL): the Pi's
+      # own address, e.g. http://raspberrypi.local:8080
       MODCRON_PUBLIC_URL: "http://raspberrypi.local:8080"
-      MODCRON_SERVER_LOG_CONSOLE_COLOUR: "always"   # colour in `docker logs` (remove it for plain text)
-      # Bluetooth plugin: the host's own BlueZ is used through its D-Bus socket (nothing runs inside the container).
-      # The Pi needs a user with number 10001 in its bluetooth group, once (README: Raspberry Pi image).
+      # colour in `docker logs` (remove it for plain text)
+      MODCRON_SERVER_LOG_CONSOLE_COLOUR: "always"
+      # Bluetooth plugin: the host's own BlueZ is used through its D-Bus socket
+      # (nothing runs inside the container). The Pi needs a user with number
+      # 10001 in its bluetooth group, once (README: Raspberry Pi image).
       DBUS_SYSTEM_BUS_ADDRESS: "unix:path=/run/dbus/system_bus_socket"
       # MODCRON_HEAP: "1g"
     devices:
-      - /dev/gpiochip0:/dev/gpiochip0  # GPIO header (on every current Raspberry Pi OS, Pi 4 and Pi 5)
-      # - /dev/gpiochip4:/dev/gpiochip4  # older Pi 5 kernels name the header chip 4; where it exists mapping it too is harmless
-      - /dev/i2c-1:/dev/i2c-1          # I2C (switch it on with raspi-config first)
-      - /dev/spidev0.0:/dev/spidev0.0  # SPI (switch it on with raspi-config first)
+      # GPIO header (on every current Raspberry Pi OS, Pi 4 and Pi 5)
+      - /dev/gpiochip0:/dev/gpiochip0
+      # older Pi 5 kernels name the header chip 4; where it exists mapping it
+      # too is harmless
+      # - /dev/gpiochip4:/dev/gpiochip4
+      # I2C (switch it on with raspi-config first)
+      - /dev/i2c-1:/dev/i2c-1
+      # SPI (switch it on with raspi-config first)
+      - /dev/spidev0.0:/dev/spidev0.0
       - /dev/spidev0.1:/dev/spidev0.1
-    # Groups by NUMBER (the image's user has no name entry). The numbers differ between systems: read them on the Pi with
+    # Groups by NUMBER (the image's user has no name entry). The numbers differ
+    # between systems: read them on the Pi with
     #   stat -c %g /dev/gpiochip0 /dev/i2c-1 /dev/spidev0.0
-    # and set GPIO_GID, I2C_GID and SPI_GID (in a .env file beside this one). The values here are from one Raspberry Pi OS (Debian 13) install.
+    # and set GPIO_GID, I2C_GID and SPI_GID (in a .env file beside this one).
+    # The values here are from one Raspberry Pi OS (Debian 13) install.
     group_add:
       - "${GPIO_GID:-986}"
       - "${I2C_GID:-988}"
       - "${SPI_GID:-989}"
     volumes:
       - modcron-data:/data
-      - /run/dbus:/run/dbus:ro         # Bluetooth only; take it out if you do not use the Bluetooth plugin
+      # Bluetooth only; take it out if you do not use the Bluetooth plugin
+      - /run/dbus:/run/dbus:ro
 
 volumes:
   modcron-data:
