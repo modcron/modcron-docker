@@ -390,11 +390,13 @@ You are affected only if a flow uses Mail In.
 
 **What happens:** The node becomes Hard failed and does not start again when the fault is over.
 
-**Trigger:** The mail folder is missing for a time. Or the mail server refuses the sign-in for a temporary reason (IMAP UNAVAILABLE), which Mail In treats as a wrong password; we have not seen this second case end in Hard failed.
+**Trigger:** The mail folder is missing for a time, or the mail server refuses the sign-in for a temporary reason (IMAP UNAVAILABLE), which Mail In treats as a wrong password.
 
-**Affects:** Email plugin 0.3.2 and later
+**Affects:** Email plugin 0.3.2 to 0.3.4
 
-**Fix:** In progress
+**Workaround:** Update the Email plugin to 0.4.0 in Settings › Plugins, then reset each Mail In node that is Hard failed. Mail In then keeps trying and goes on by itself.
+
+**Fix:** Fixed in Email plugin 0.4.0
 
 ### A wrong password can lock the mail account {#issue-25}
 
@@ -402,9 +404,11 @@ You are affected only if a flow uses Mail In.
 
 **Trigger:** The password is wrong or has been changed at the mail server.
 
-**Affects:** Email plugin 0.3.2 and later
+**Affects:** Email plugin 0.3.2 to 0.3.4
 
-**Fix:** In progress
+**Workaround:** Update the Email plugin to 0.4.0 in Settings › Plugins. Mail In then stops after 5 refused sign-ins and keeps its alarm. Correct the account, then reset the node.
+
+**Fix:** Fixed in Email plugin 0.4.0
 
 ## SOAR nodes
 
