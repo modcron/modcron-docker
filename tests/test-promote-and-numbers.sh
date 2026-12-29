@@ -25,6 +25,9 @@ git init -q --bare "$T/r2.git"; git -C "$T/src" push -q "$T/r2.git" HEAD:refs/he
 [ "$(tk 2027-01-02T07:00:00Z 1 | tr '\n' ' ')" = "27.1.200 rc=0 " ]; ok $? "the 2nd: 27.1.200"
 for i in 1 2 3 4 5 6; do NUMBERS_DAILY_FROM=2026-12-30T07:00:00Z NUMBERS_NOW=2027-02-10T12:00:00Z "$HERE/take-number.sh" "$C" >"$T/d$i" 2>/dev/null & done; wait
 [ "$(cat "$T"/d? | sort -u | wc -l)" = 6 ] && [ "$(cat "$T"/d? | sort -t. -k3 -n | head -1)" = 27.2.1001 ]; ok $? "six at once on one day: six different numbers 27.2.1001 ... 27.2.1006"
+[ "$(NUMBERS_EXACT=26.12.0 NUMBERS_NOW=2026-12-30T12:00:00Z tk 2026-12-30T12:00:00Z 0 | tr '\n' ' ')" = "26.12.0 rc=0 " ]; ok $? "a number can be taken by hand (NUMBERS_EXACT): 26.12.0"
+[ "$(NUMBERS_EXACT=26.12.0 tk 2026-12-30T13:00:00Z 0 | tr '\n' ' ')" = "rc=1 " ]; ok $? "a number taken by hand is not given twice"
+[ "$(NUMBERS_EXACT=abc tk 2026-12-30T13:00:00Z 0 | tr '\n' ' ')" = "rc=1 " ]; ok $? "a hand number must look like a build number"
 # the numbers compare as numbers: 0.3.293 < 26.12.3000 < 26.12.3001 < 27.1.0 < 27.1.101 (promote.sh key())
 k() { python3 -c 'import sys;print("%020d.%020d.%020d" % tuple(int(x) for x in sys.argv[1].split(".")))' "$1"; }
 [ "$(printf '%s\n' 27.1.101 26.12.3001 0.3.293 27.1.0 26.12.3000 | while read v; do echo "$(k $v) $v"; done | sort | awk '{print $2}' | tr '\n' ' ')" = "0.3.293 26.12.3000 26.12.3001 27.1.0 27.1.101 " ]; ok $? "the numbers sort as numbers (key() of promote.sh)"

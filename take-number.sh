@@ -36,8 +36,14 @@ G="git -C $CACHE"
 $G fetch -q "$REMOTE" "$CORE" 2>/dev/null || $G fetch -q "$REMOTE" "+refs/heads/*:refs/remotes/o/*" || { echo "take-number: cannot fetch $CORE from $REMOTE" >&2; exit 1; }
 FULL=$($G rev-parse --verify -q "$CORE^{commit}") || { echo "take-number: $CORE is not a commit of $REMOTE" >&2; exit 1; }
 ME=${NUMBERS_BY:-$(id -un)}
+# NUMBERS_EXACT=<a.b.c>: take exactly that number by hand (e.g. the monthly 26.12.0, built from the same pins as a day's first build); it fails when it is taken.
+EXACT=${NUMBERS_EXACT:-}
+[ -z "$EXACT" ] || [[ "$EXACT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "take-number: NUMBERS_EXACT '$EXACT' is not a build number like 26.12.0" >&2; exit 1; }
 for try in 1 2 3 4 5 6 7 8; do
-  if [ "$DAILY" = 1 ]; then
+  if [ -n "$EXACT" ]; then
+    line=${EXACT%.*}; n=${EXACT##*.}
+    [ -z "$(git ls-remote "$REMOTE" "$NS/$EXACT")" ] || { echo "take-number: $EXACT is taken already" >&2; exit 1; }
+  elif [ "$DAILY" = 1 ]; then
     todays=$(git ls-remote "$REMOTE" "$NS/$line.*" | sed -n "s#.*$NS/$line\.\([0-9][0-9]*\)\$#\1#p" | awk -v b=$DBASE -v f=$DFIRST '$1==f || ($1>b && $1<=b+99)' | sort -n)
     if [ "${NUMBERS_FIRST_OF_DAY:-0}" = 1 ]; then
       grep -qx "$DFIRST" <<<"$todays" && { echo "take-number: the day's first number $line.$DFIRST is taken already" >&2; exit 1; }
@@ -70,6 +76,7 @@ $NOTE}"
   fi
   fi
   $G tag -d "$tag" >/dev/null 2>&1 || true
+  [ -z "$EXACT" ] || { echo "take-number: $num is taken already" >&2; exit 1; }
   echo "take-number: $num was taken meanwhile, trying again" >&2; sleep 1
 done
 echo "take-number: no number could be taken after 8 tries (is the remote $REMOTE writable?)" >&2; exit 1
