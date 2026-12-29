@@ -310,15 +310,15 @@ You are affected only if a flow uses Mail In.
 
 You are affected only if the SOAR plugin is installed.
 
-### Resetting a SOAR trigger can silence all SOAR triggers of that service
+### Resetting, disabling or deploying a SOAR trigger can silence all SOAR triggers of that service
 
 **What happens:** All event triggers that use the same SOAR service (SOAR Group In, SOAR Integration Datatable In, SOAR Integration Bot In) stop receiving events. They show Listening, and no alarm is raised. Another reset of one node does not help.
 
-**Trigger:** Two or more event triggers use the same SOAR service, and the one that started first is reset, once or twice. Seen only in our own tests.
+**Trigger:** Two or more event triggers use the same SOAR service, and the one that started first is reset, disabled and enabled again, or changed and deployed; once or twice is enough. Seen only in our own tests, with SOAR Group In; the other two nodes use the same poll.
 
 **Affects:** SOAR plugin 0.8.3 and later
 
-**Workaround:** Do not reset SOAR triggers. If they are silent, restart the server: events that were sent in the meantime then arrive.
+**Workaround:** Restart the server after you reset, disable, or change and deploy a SOAR trigger. Events that were sent in the meantime then arrive.
 
 **Fix:** In progress
 
