@@ -6,9 +6,7 @@ services:
     image: ghcr.io/modcron/modcron:latest   # beta (0.3.x); use :edge for the newest version
     restart: unless-stopped            # the server exits on out-of-memory; this starts it again
     stop_grace_period: 90s             # SIGTERM is a soft stop; give it time before SIGKILL
-    # The most threads the container may have. Podman's own limit (2,048) can be too low for a server with 2 GB of memory or more:
-    # see the known issues on modcron.com.
-    pids_limit: 16384
+    pids_limit: 16384                  # the most threads the container may have
     # No memory limit here: the image sizes the Java heap from the machine (512 MB on a machine with more than 1 GB of memory; on a
     # 1 GB board or smaller the machine's memory minus 450 MB, at least 128 MB: a 1 GB board reports a little under 1 GB, so
     # expect a heap of about 450 to 500 MB). To limit the container, add a line such as `mem_limit: 1g`:
