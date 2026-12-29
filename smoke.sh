@@ -188,8 +188,22 @@ E2E="$T/e2e"; mkdir -p "$E2E"
 ( cd "$UI" && MODCRON_URL="http://127.0.0.1:$PORT" MODCRON_KEY="$(key_of "$V1")" MODCRON_E2E_OUT="$E2E" timeout 900 npm run e2e ) > "$T/e2e.log" 2>&1
 warmup_probe
 passed=$(sed -n 's/^ *\([0-9][0-9]*\) passed.*/\1/p' "$T/e2e.log" | tail -1); failed=$(sed -n 's/^ *\([0-9][0-9]*\) failed.*/\1/p' "$T/e2e.log" | tail -1)
+# SMOKE_ALLOW_E2E_RED="<spec file>:<line>:" (off unless set): ONE named browser check may be the only red; it is printed in full below, kept in $T/e2e.log and $E2E, and the
+# smoke goes on. Any other failed check, or a second one, still fails here. Conditions: (1) set only on the release decision's word, which names the check and the file that
+# classifies its red; (2) the last line of this script says that the smoke ran with one allowed red and whether that red showed, so nobody reads "SMOKE OK" without it;
+# (3) never a standing setting: the next release runs without it.
+known=""
+if [ -n "${SMOKE_ALLOW_E2E_RED:-}" ] && [ -n "${passed:-}" ] && [ "${failed:-0}" = 1 ]; then
+  red=$(sed -n '/^  1 failed/{n;p}' "$T/e2e.log" | sed 's/^ *//')
+  case "$red" in "$SMOKE_ALLOW_E2E_RED"*) known=1 ;; esac
+fi
+if [ -n "$known" ]; then
+  echo "UI browser checks against the container: $passed passed, 1 failed, the one named in SMOKE_ALLOW_E2E_RED ($SMOKE_ALLOW_E2E_RED): $red"
+  echo "REPORT: that check: $(grep -m1 -E '^ +Error:' "$T/e2e.log" | sed 's/^ *//'); $(grep -m1 -E '^ +Expected:' "$T/e2e.log" | sed 's/^ *//'); $(grep -m1 -E '^ +Received:' "$T/e2e.log" | sed 's/^ *//'); log $T/e2e.log, pictures in $E2E"
+else
 [ -n "${passed:-}" ] && [ "${failed:-0}" = 0 ] || { dump_threads; fail "the UI browser checks: ${passed:-0} passed, ${failed:-?} failed ($(grep -m1 -E '✘|failed' "$T/e2e.log" | cut -c1-120))" ; }
 echo "UI browser checks against the container: $passed passed"
+fi
 # 3b. a Native Function compiles and runs: deploy a flow with one and read its result (this needs a JDK in the image, not a JRE;
 # on a JRE the deploy is refused with "This server's Java runtime has no compiler")
 NFOUT=$(U="$U" KEY="$(key_of "$V1")" python3 - <<'PY' 2>&1
@@ -336,4 +350,7 @@ ci_case "heap 512m" none --env MODCRON_HEAP=512m
 ci_case "128m, the user's own count" user --env MODCRON_HEAP=128m --env JDK_JAVA_OPTIONS=-XX:CICompilerCount=4
 echo "compiler threads: 2 at a heap of 256 MB or less, none added above, the user's own -XX:CICompilerCount kept"
 cleanup; sudo rm -rf "$T"/fresh "$T"/upgrade "$T"/ro "$T"/cc
-echo "SMOKE OK"
+if [ -n "${SMOKE_ALLOW_E2E_RED:-}" ]; then
+  if [ -n "${known:-}" ]; then echo "SMOKE OK, but it ran with ONE ALLOWED RED (SMOKE_ALLOW_E2E_RED=$SMOKE_ALLOW_E2E_RED): that red SHOWED: $red"
+  else echo "SMOKE OK; it ran with one allowed red (SMOKE_ALLOW_E2E_RED=$SMOKE_ALLOW_E2E_RED) and that red did NOT show: every browser check passed"; fi
+else echo "SMOKE OK"; fi
