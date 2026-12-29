@@ -418,7 +418,7 @@ You are affected only if the SOAR plugin is installed.
 
 **Affects:** SOAR plugin 0.8.3 and later
 
-**Workaround:** Avoid these actions while two or more triggers use the service. After one of them, restart the server; events that were sent in the meantime then arrive. We have tested the restart after a reset only.
+**Workaround:** Avoid these actions while two or more triggers use the service. After one of them, restart the server; events that were sent in the meantime then arrive.
 
 **Fix:** In progress
 
