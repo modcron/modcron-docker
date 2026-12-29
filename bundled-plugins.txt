@@ -6,7 +6,7 @@ modcron-nodes-llm modcron-nodes-llm v0.5.0 0.5.0 0219fd348d87529826f2b62f74bd679
 modcron-nodes-mcp modcron-nodes-mcp v0.3.1 0.3.1 43b0dc6c0e501a739ec41ef8c062923662b09967fad922707442b106297fee1d image
 modcron-nodes-email modcron-nodes-messaging modcron-nodes-email/v0.3.4 0.3.4 7cb56a3bded9d861f572f46c5bc2bb673794a568622a3f7667cbc6c37f322d74 image
 modcron-nodes-ssh modcron-nodes-ssh v0.6.5 0.6.5 c7f10f33c49c0a04cca8f0f43c17573de9d8a3edd21a27114b54363256783348 image
-modcron-nodes-bridge modcron-nodes-bridge v0.7.3 0.7.3 041b0aedc17eaee60dbfac206db68ebc16333e960344b7da8d2606e494e795da image
+modcron-nodes-bridge modcron-nodes-bridge v0.7.4 0.7.4 e863f756f5c58819d3d21fd7d5d941c6dfede88091f4e358e2deef79847cb44c image
 modcron-nodes-telegram modcron-nodes-messaging modcron-nodes-telegram/v0.3.1 0.3.1 dbe5f6cb6751b57a4d3f09de775b1dbaefe75a59abb127e19fe7b581adda7d20 image
 modcron-nodes-rss modcron-nodes-rss v0.1.0 0.1.0 e3e0546f6421dab8a1e3e2013f7abc7f7a94f564ca5c5d9ad846d31a35244b2b image
 modcron-nodes-xlsx modcron-nodes-xlsx v0.1.0 0.1.0 d14906b9e10e5320101d2ad1f5b85e27d87f91a87e2cb5da92fb8d8eec1811bb image
