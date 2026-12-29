@@ -17,6 +17,19 @@ NS=${NUMBERS_NS:-refs/numbers}
 CACHE=${NUMBERS_CACHE:-$HOME/build/numbers.git}
 line=$(sed -n 's/^line=//p' "$HERE/version-line"); first=$(sed -n 's/^first=//p' "$HERE/version-line")
 [[ "$line" =~ ^[0-9]+\.[0-9]+$ && "$first" =~ ^[0-9]+$ ]] || { echo "take-number: version-line is not line=<a.b> and first=<n>" >&2; exit 1; }
+# The daily numbers: from daily-from on, a number is YY.M.DDNN of the UTC date: the day's first build DD00 (the cut's, taken with
+# NUMBERS_FIRST_OF_DAY=1), later ones DD01, DD02, ... (at most DD99); on the 1st of a month the first is .0, then 101, 102, ... Before daily-from the old
+# counter above. A caller that is not the day's first (bleeding) gets exit 75 and no number while the day's first is not taken yet and it is before
+# 09:00 UTC (the cut's pin is at 07:00); after 09:00 it takes DD01 anyway, so a late pin never blocks bleeding for a day.
+# NUMBERS_NOW=<UTC iso time> and NUMBERS_DAILY_FROM=<UTC iso time> are for the tests.
+DAILY_FROM=${NUMBERS_DAILY_FROM-$(sed -n 's/^daily-from=//p' "$HERE/version-line")}
+NOW_ISO=${NUMBERS_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
+DAILY=0; [ -n "$DAILY_FROM" ] && [[ ! "$NOW_ISO" < "$DAILY_FROM" ]] && DAILY=1
+if [ "$DAILY" = 1 ]; then
+  [[ "$NOW_ISO" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}): ]] || { echo "take-number: cannot read the time '$NOW_ISO'" >&2; exit 1; }
+  YY=$(( 10#${BASH_REMATCH[1]} % 100 )); MM=$(( 10#${BASH_REMATCH[2]} )); DD=$(( 10#${BASH_REMATCH[3]} )); HH=$(( 10#${BASH_REMATCH[4]} ))
+  line=$YY.$MM; DBASE=$(( DD * 100 )); DFIRST=$DBASE; [ "$DD" = 1 ] && DFIRST=0
+fi
 mkdir -p "$(dirname "$CACHE")"; exec 9>"$CACHE.lock"; flock 9   # callers on this machine one at a time (other machines: the remote refuses a second push)
 [ -d "$CACHE" ] || { mkdir -p "$CACHE"; git init -q --bare "$CACHE"; }
 G="git -C $CACHE"
@@ -24,8 +37,20 @@ $G fetch -q "$REMOTE" "$CORE" 2>/dev/null || $G fetch -q "$REMOTE" "+refs/heads/
 FULL=$($G rev-parse --verify -q "$CORE^{commit}") || { echo "take-number: $CORE is not a commit of $REMOTE" >&2; exit 1; }
 ME=${NUMBERS_BY:-$(id -un)}
 for try in 1 2 3 4 5 6 7 8; do
+  if [ "$DAILY" = 1 ]; then
+    todays=$(git ls-remote "$REMOTE" "$NS/$line.*" | sed -n "s#.*$NS/$line\.\([0-9][0-9]*\)\$#\1#p" | awk -v b=$DBASE -v f=$DFIRST '$1==f || ($1>b && $1<=b+99)' | sort -n)
+    if [ "${NUMBERS_FIRST_OF_DAY:-0}" = 1 ]; then
+      grep -qx "$DFIRST" <<<"$todays" && { echo "take-number: the day's first number $line.$DFIRST is taken already" >&2; exit 1; }
+      n=$DFIRST
+    else
+      if ! grep -qx "$DFIRST" <<<"$todays" && [ "$HH" -lt 9 ]; then echo "take-number: the day's first build ($line.$DFIRST) is not taken yet: wait (until 09:00 UTC)" >&2; exit 75; fi
+      last=$(tail -1 <<<"$todays"); n=$(( ${last:-$DBASE} + 1 )); [ "$n" -gt "$DBASE" ] || n=$(( DBASE + 1 ))
+      [ "$n" -le $(( DBASE + 99 )) ] || { echo "take-number: more than 99 builds today" >&2; exit 1; }
+    fi
+  else
   last=$(git ls-remote "$REMOTE" "$NS/$line.*" | sed -n "s#.*$NS/$line\.\([0-9][0-9]*\)\$#\1#p" | sort -n | tail -1)
   n=$(( ${last:-$((first-1))} + 1 )); [ "$n" -ge "$first" ] || n=$first
+  fi
   num=$line.$n
   tag=numbers-$num-$$
   MSG="build number $num taken by $ME at $(date -u +%Y-%m-%dT%H:%M:%SZ) for core $FULL${NOTE:+

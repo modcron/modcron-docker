@@ -37,7 +37,10 @@ if [ "${FORCE:-0}" != 1 ] && [ "$(cat "$STATE/last-heads" 2>/dev/null)" = "$HEAD
 # says 0.3.0-dev, like a build from source.
 TS=$(date -u +%Y%m%d-%H%M)
 if [ "${PUSH:-1}" = 0 ] || [ -z "$REPO" ]; then NUMBER=""; TAGBASE=test-$TS-${CORE:0:7}
-else NUMBER=$("$HERE/take-number.sh" "$CORE" "bleeding.sh on $(hostname): $HEADS") || die "no build number could be taken"; TAGBASE=$NUMBER; fi
+else NUMBER=$("$HERE/take-number.sh" "$CORE" "bleeding.sh on $(hostname): $HEADS"); rc=$?
+  # 75: the daily numbers (version-line daily-from): the day's first build is the cut's; bleeding waits for it until 09:00 UTC
+  if [ "$rc" = 75 ]; then echo "BLEEDING skipped: waiting for the day's first build (the cut's number)"; exit 0; fi
+  [ "$rc" = 0 ] || die "no build number could be taken"; TAGBASE=$NUMBER; fi
 echo "heads: $HEADS"; echo "tag: $TAGBASE"
 # the checkouts: exactly the heads above
 B=$WORK/b; sudo rm -rf "$B"; mkdir -p "$B"

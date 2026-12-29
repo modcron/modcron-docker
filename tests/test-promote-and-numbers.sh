@@ -6,21 +6,40 @@ ok() { if [ "$1" = 0 ]; then echo "ok   $2"; else echo "FAIL $2"; FAILS=$((FAILS
 # --- take-number: six at once get six different numbers, none twice
 git init -q --bare "$T/remote.git"; git init -q "$T/src"; ( cd "$T/src" && git commit -q --allow-empty -m x && git remote add o "$T/remote.git" && git push -q o HEAD:refs/heads/next )
 C=$(git -C "$T/src" rev-parse HEAD)
-export NUMBERS_REMOTE=$T/remote.git NUMBERS_NS=refs/numbers-test NUMBERS_CACHE=$T/cache.git
+export NUMBERS_REMOTE=$T/remote.git NUMBERS_NS=refs/numbers-test NUMBERS_CACHE=$T/cache.git NUMBERS_NOW=2026-12-29T12:00:00Z   # before daily-from: the old counter
 for i in 1 2 3 4 5 6; do "$HERE/take-number.sh" "$C" >"$T/n$i" 2>/dev/null & done; wait
 [ "$(cat "$T"/n? | sort -u | wc -l)" = 6 ]; ok $? "six callers, six different numbers"
 [ "$(cat "$T"/n? | sort -V | head -1)" = 0.3.200 ]; ok $? "the first number is 0.3.200"
-unset NUMBERS_REMOTE NUMBERS_NS NUMBERS_CACHE
+# --- take-number, daily numbers YY.M.DDNN (from daily-from in version-line)
+tk() { NUMBERS_DAILY_FROM=2026-12-30T07:00:00Z NUMBERS_NOW=$1 NUMBERS_FIRST_OF_DAY=${2:-0} "$HERE/take-number.sh" "$C" 2>/dev/null; echo "rc=$?"; }
+git init -q --bare "$T/r2.git"; git -C "$T/src" push -q "$T/r2.git" HEAD:refs/heads/next; export NUMBERS_REMOTE=$T/r2.git NUMBERS_CACHE=$T/cache2.git
+[ "$(tk 2026-12-30T07:30:00Z 0 | tr '\n' ' ')" = "rc=75 " ]; ok $? "before the day's first build is taken (07:30, before 09:00 UTC) a later build waits (exit 75)"
+[ "$(tk 2026-12-30T07:00:00Z 1 | tr '\n' ' ')" = "26.12.3000 rc=0 " ]; ok $? "the cut's first build of a day is DD00 (26.12.3000)"
+[ "$(tk 2026-12-30T07:05:00Z 1 | tr '\n' ' ')" = "rc=1 " ]; ok $? "the day's first number is not given twice"
+[ "$(tk 2026-12-30T08:00:00Z 0 | tr '\n' ' ')" = "26.12.3001 rc=0 " ]; ok $? "the next build that day is 26.12.3001"
+[ "$(tk 2026-12-30T09:30:00Z 0 | tr '\n' ' ')" = "26.12.3002 rc=0 " ]; ok $? "and then 26.12.3002"
+[ "$(tk 2026-12-31T10:00:00Z 0 | tr '\n' ' ')" = "26.12.3101 rc=0 " ]; ok $? "after 09:00 UTC a later build takes DD01 when the day's first was never taken (26.12.3101)"
+[ "$(tk 2027-01-01T07:00:00Z 1 | tr '\n' ' ')" = "27.1.0 rc=0 " ]; ok $? "the first build on the 1st of a month is .0 (27.1.0)"
+[ "$(tk 2027-01-01T08:00:00Z 0 | tr '\n' ' ')" = "27.1.101 rc=0 " ]; ok $? "and the next that day 27.1.101"
+[ "$(tk 2027-01-01T09:00:00Z 0 | tr '\n' ' ')" = "27.1.102 rc=0 " ]; ok $? "then 27.1.102"
+[ "$(tk 2027-01-02T07:00:00Z 1 | tr '\n' ' ')" = "27.1.200 rc=0 " ]; ok $? "the 2nd: 27.1.200"
+for i in 1 2 3 4 5 6; do NUMBERS_DAILY_FROM=2026-12-30T07:00:00Z NUMBERS_NOW=2027-02-10T12:00:00Z "$HERE/take-number.sh" "$C" >"$T/d$i" 2>/dev/null & done; wait
+[ "$(cat "$T"/d? | sort -u | wc -l)" = 6 ] && [ "$(cat "$T"/d? | sort -t. -k3 -n | head -1)" = 27.2.1001 ]; ok $? "six at once on one day: six different numbers 27.2.1001 ... 27.2.1006"
+# the numbers compare as numbers: 0.3.293 < 26.12.3000 < 26.12.3001 < 27.1.0 < 27.1.101 (promote.sh key())
+k() { python3 -c 'import sys;print("%020d.%020d.%020d" % tuple(int(x) for x in sys.argv[1].split(".")))' "$1"; }
+[ "$(printf '%s\n' 27.1.101 26.12.3001 0.3.293 27.1.0 26.12.3000 | while read v; do echo "$(k $v) $v"; done | sort | awk '{print $2}' | tr '\n' ' ')" = "0.3.293 26.12.3000 26.12.3001 27.1.0 27.1.101 " ]; ok $? "the numbers sort as numbers (key() of promote.sh)"
+unset NUMBERS_REMOTE NUMBERS_NS NUMBERS_CACHE NUMBERS_NOW
 # --- promote
 mkdir "$T/fx"; mk() { echo "{\"manifests\":[$(for a in $3; do printf '{"platform":{"architecture":"%s"}},' $a; done | sed 's/,$//')]}" > "$T/fx/$1.raw"
   echo "{\"Labels\":{\"org.opencontainers.image.version\":\"$2\",\"com.modcron.core.revision\":\"unknown\"}}" > "$T/fx/$1.labels"; echo "sha256:$1" > "$T/fx/$1.digest"; }
 mk 0.3.200 0.3.200 "amd64"; mk 0.3.201 0.3.201 "amd64"; mk 0.3.202 0.3.202 "amd64 arm64"; mk 0.3.203 bad "amd64 arm64"
-P() { env FX="$T/fx" SKOPEO="$HERE/tests/fake-skopeo.sh" PROMOTE_STATE="$T/state" "$HERE/promote.sh" "$@" 2>&1; }
+mkdir "$T/cond"; P() { env FX="$T/fx" SKOPEO="$HERE/tests/fake-skopeo.sh" PROMOTE_STATE="$T/state" PROMOTE_CONDITIONS="$T/cond" "$HERE/promote.sh" "$@" 2>&1; }
+cond() { echo "$1 $(date +%s)" > "$T/cond/passed"; }   # the conditions file of a cut: the number and a recent time
 P bleeding 0.3.201 | grep -q '|bleeding|0.3.201|'; ok $? "bleeding moves to 0.3.201"
 P bleeding 0.3.200 | grep -q "only moves up"; ok $? "bleeding refuses a lower number"
 P bleeding 0.3.201 | grep -q "at 0.3.201 already"; ok $? "the same number is a no-op"
-P edge 0.3.201 | grep -q "amd64 and arm64"; ok $? "edge refuses an amd64-only build"
-P edge 0.3.202 | grep -q "known-issues/0.3.202.txt is missing"; ok $? "edge refuses a number without a known-issues file"
+cond 0.3.201; P edge 0.3.201 | grep -q "amd64 and arm64"; ok $? "edge refuses an amd64-only build"
+cond 0.3.202; P edge 0.3.202 | grep -q "known-issues/0.3.202.txt is missing"; ok $? "edge refuses a number without a known-issues file"
 P edge 0.3.203 | grep -q "mistagged"; ok $? "a mistagged image is refused"
 P latest 0.3.202 | grep -q "known-issues/0.3.202.txt is missing"; ok $? "latest (0.x) is allowed in principle but needs the known-issues file like edge"
 P --pull-back bleeding 0.3.200 --reason x | grep -q "never pulled back"; ok $? "bleeding is never pulled back"
