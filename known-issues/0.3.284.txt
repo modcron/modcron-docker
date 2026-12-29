@@ -78,6 +78,18 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** Planned
 
+### The UI cannot download some attachments, or cuts their name
+
+**What happens:** The download of an attachment from the UI can fail when its name contains %, for example a%b.txt. When the name contains ;, the file is saved with the name cut at that character; its content is right. The attachment on the message is not changed.
+
+**Trigger:** The attachment name contains % or ;.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Do not use % or ; in attachment names.
+
+**Fix:** Planned
+
 ## Servers with less than 512 MB of memory
 
 You are not affected if the server has 512 MB of memory or more. The image sets 512 MB on a machine with more than 1 GB.
@@ -298,6 +310,18 @@ You are affected only if a flow uses Mail In.
 
 You are affected only if the SOAR plugin is installed.
 
+### Resetting a SOAR trigger can silence all SOAR triggers of that service
+
+**What happens:** All event triggers that use the same SOAR service (SOAR Group In, SOAR Integration Datatable In, SOAR Integration Bot In) stop receiving events. They show Listening, and no alarm is raised. Another reset of one node does not help.
+
+**Trigger:** Two or more event triggers use the same SOAR service, and the one that started first is reset, once or twice. Seen only in our own tests.
+
+**Affects:** SOAR plugin 0.8.3 and later
+
+**Workaround:** Do not reset SOAR triggers. If they are silent, restart the server: events that were sent in the meantime then arrive.
+
+**Fix:** In progress
+
 ### SOAR triggers lose or falsify events after empty answers
 
 **What happens:** Event triggers clear their alarm, miss the events in between and poll SOAR without a pause (thousands of requests a second). SOAR Datatable In reports every record as left, and later as entered again.
@@ -308,17 +332,7 @@ You are affected only if the SOAR plugin is installed.
 
 **Fix:** In progress
 
-### Resetting one SOAR trigger can silence all SOAR triggers of that service
-
-**What happens:** All event triggers that use the same SOAR service can stop receiving events. They show Listening, and no alarm is raised.
-
-**Trigger:** One of the triggers of that service is reset. This happens rarely; seen only in our own tests.
-
-**Affects:** SOAR plugin 0.8.3 and later
-
-**Fix:** In progress
-
-### SOAR triggers stay stopped until they are reset
+### SOAR triggers stay stopped until the server is restarted
 
 **What happens:** The trigger receives nothing more and does not recover by itself, in some cases without an alarm.
 
@@ -326,7 +340,7 @@ You are affected only if the SOAR plugin is installed.
 
 **Affects:** SOAR plugin 0.8.3 and later
 
-**Workaround:** Reset the node when SOAR is back. For an unknown group, table or address, first disable the other nodes that use the same SOAR service. A deploy without changes does not help.
+**Workaround:** When SOAR is back, or the group, table or address exists again, restart the server. Do not reset the trigger: a reset can silence all SOAR triggers of the service. A deploy without changes does not help. We have tested the restart for SOAR Integration Bot In only.
 
 **Fix:** In progress
 
