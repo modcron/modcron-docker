@@ -219,11 +219,11 @@ If you do not update: leave modcron.files.allow-any-path at its default, false. 
 
 ### The server can lose count of what its inboxes hold and take more than the memory set for them {#issue-116}
 
-**What happens:** The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted. The inboxes can then take messages past the memory set for them. No message is lost. The server does not report that the count is wrong.
+**What happens:** The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted. The inboxes can then take messages past the memory set for them. As long as the server runs, no message is lost. The server does not report that the count is wrong.
 
 **Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
 
-Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings: after about 25 minutes of a load made for the test, the inboxes held about 190 MB, where about 146 MB is the most they may hold. The server went on running in that test; we have not run it for longer. We have not run older versions.
+Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings: after about 25 minutes of a load made for the test, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In a longer test, the server ran out of memory and stopped after about 38 minutes. We do not know yet whether the wrong count caused that. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
 
