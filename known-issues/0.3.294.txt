@@ -258,6 +258,18 @@ You are affected only if a flow uses MQTT In.
 
 **Fix:** In progress
 
+### Stored QoS 2 messages can arrive in the wrong order {#issue-88}
+
+**What happens:** MQTT In passes on the QoS 2 messages that it stored on disk in a random order. None is lost. The node log says "QoS 2 messages kept on disk from an earlier session, which the broker no longer has: handed over now".
+
+**Trigger:** MQTT In at QoS 2 with Keep messages while away on, messages stored on disk when the server or the node stops, and a broker that has lost the session when MQTT In connects again, for example because the broker was restarted without its stored data. If the broker still has the session, the order is kept.
+
+Seen only in our own tests, with standard nodes 0.19.0.
+
+**Affects:** Standard nodes 0.19.0 and later
+
+**Fix:** In progress
+
 ### MQTT In ends up Hard failed after the broker refuses it {#issue-21}
 
 **What happens:** The node crashes at the first refusal, is restarted 3 times and is then Hard failed. It does not reconnect by itself.
