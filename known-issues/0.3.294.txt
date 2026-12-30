@@ -149,6 +149,22 @@ Do not press Discard: it sets the whole draft, in all namespaces, back to the ru
 
 **Fix:** In progress
 
+### An edit that was not saved can disappear without a message {#issue-107}
+
+**What happens:** The UI shows "not saved". When it then reads the draft again, for example because somebody else adds a flow or deploys, your unsaved change is gone, and no message says so. "Not saved" stays on the page, although nothing unsaved is left. The change cannot be brought back: the server did not have it, and Undo is not available.
+
+**Trigger:** One of your saves failed, for example because the storage is full (507) or the server answered with an error (500), or because somebody else changed the same flow five times in a row while you saved. Then the draft or the running version changes.
+
+Seen only in our own tests, where we made the save fail, with Modcron 0.3.294 (26.12.0): with 507 in the browser, and after five refused saves in a test of the code of the same UI. The error 500 is from the code, not run, and so is that older versions have the issue too.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** When "not saved" is shown and its cause is gone, make another small change in the same flow, before anybody else changes the draft: the UI then saves both changes. A change in another flow does not do that. In our tests, one for each case, it was so.
+
+Reloading the page or pressing Discard does not bring the change back; Discard also throws away everybody's changes that are not deployed.
+
+**Fix:** In progress
+
 ### File Write can write outside the configured folder {#issue-5}
 
 **What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. By the code, the File node and XLSX Write do the same.
@@ -609,6 +625,26 @@ For Airtable, HubSpot and Notion, we have no tested way to prevent it.
 
 **Fix:** In progress for Airtable, HubSpot and Notion; fixed in UniFi plugin 0.2.0, Supabase plugin 0.1.5 and Home Assistant plugin 0.2.3
 
+### Some triggers do not go on after a refused password or key is corrected {#issue-113}
+
+**What happens:** After a trigger stopped because its sign-in was refused 5 times, correcting the password or key is not enough: reset the node; what was missed then arrives. The alarm says "Polling has stopped: … refused the sign-in 5 times. …", or with SOAR "SOAR refused the integration key 5 times in a row …". A deploy after correcting only the password or key does not start it either.
+
+**Trigger:** The service or its server refuses the sign-in of one of these triggers 5 times, for example because the password or key is wrong, missing or expired:
+
+- Mail In (Email plugin 0.4.0 and 0.4.1)
+- FTP In (FTP nodes 0.3.0)
+- UniFi In (UniFi plugin 0.2.0)
+- SOAR Group In (SOAR plugin 0.9.1); from the code, not run, also SOAR Datatable In (integration) and SOAR Bot In (integration)
+- Gmail In, Google Calendar In and Google Drive In (Google plugin 0.6.0)
+
+Seen only in our own tests, with stand-ins for the services: Google on Modcron 0.3.284, the others on Modcron 0.3.294 (26.12.0).
+
+**Affects:** Email plugin 0.4.0 and 0.4.1, FTP nodes 0.3.0, UniFi plugin 0.2.0, SOAR plugin 0.9.1 and Google plugin 0.6.0 with Modcron 0.3.264 and later
+
+**Workaround:** Correct the password or key, or sign the service in again, then reset the node. In our tests, everything that had come in meanwhile then arrived once.
+
+**Fix:** In progress
+
 ### FTP In stops after the FTP server refuses to list the folder {#issue-79}
 
 **What happens:** FTP In gets no connection any more and reads no files, also when the server lists the folder again. Its error says that all FTP connections are busy. Other FTP nodes with the same server settings share these connections and can be blocked too.
@@ -622,6 +658,26 @@ For Airtable, HubSpot and Notion, we have no tested way to prevent it.
 If you stay on 0.2.2: when the server lists the folder again, reset FTP In if it is the only node that uses the FTP service. If other nodes use the same service, restart the server; to reset them, or to disable and enable them, does not help.
 
 **Fix:** Fixed in FTP nodes 0.3.0
+
+### S3 can take a web page for a successful upload, download or deletion {#issue-110}
+
+**What happens:** Put of the S3 node gives a normal result on the normal output, without an error, although the object was not stored. If an object with that key was there before, its old content stays.
+
+Get gives the web page as the content of the object, also as a normal result. From the code, not run, S3 In with Download on gives the web page as the content of the object, too.
+
+Delete says that the object is deleted, although it is still there.
+
+**Trigger:** The storage service, or something between it and Modcron, answers with status 200 and a web page instead of its own answer, for example a maintenance page.
+
+Seen only in our own tests, with S3 storage nodes 0.2.0 and a stand-in for the storage service: Put on Modcron 0.3.284 and 0.3.294 (26.12.0), Get, Delete and the workaround on Modcron 0.3.284.
+
+**Affects:** S3 storage nodes 0.2.0 and earlier
+
+**Workaround:** For Put of a new object: after it, use List of the S3 node with the key as the Prefix, and then a Router that lets a message through only when payload.s3.count is greater than 0. In our tests, it did not let the message through when the object was not stored, and let it through when it was.
+
+This does not work when Put replaces an object, or when another key begins with the same text: List then finds that object. For these cases, and for Get and Delete, we have no tested way out.
+
+**Fix:** In progress
 
 ### Two S3 nodes that read very large objects at once can stop the server {#issue-86}
 
