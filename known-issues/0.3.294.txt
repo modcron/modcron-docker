@@ -6,6 +6,20 @@ Issues that affect Modcron 0.3.294, grouped by who is affected, the most serious
 
 These issues affect every server, whatever its memory setting.
 
+### A trigger that is reset while its start is refused can stay down without an alarm {#issue-91}
+
+**What happens:** The trigger shows Enabled but does not listen: its schedule, webhook or connection does nothing. No alarm is raised.
+
+**Trigger:** The start of a trigger is refused, and the trigger is reset at that very moment. By the code, a start is refused when the context is full, the port is in use or the server is too busy; and disabling and enabling the trigger that quickly does the same as a reset.
+
+Seen only in our own tests, with a test trigger; and rarely, even with resets aimed at this moment.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Reset the trigger again, or disable it and enable it. A deploy that does not change the trigger does not help.
+
+**Fix:** In progress
+
 ### An attachment replaces another one with the same name {#issue-2}
 
 **What happens:** When a node adds an attachment to a message that already has an attachment with that name, the first attachment is lost. Nothing is logged.
@@ -32,9 +46,15 @@ These issues affect every server, whatever its memory setting.
 
 ### A node that is stopped just before it begins to wait can lose messages {#issue-90}
 
-**What happens:** The messages that the node has in hand leave by its error output instead of being kept. If the error output is not connected, they are lost. By the code, Delay then loses the message it is working on, and Batch all messages it has collected so far. After a server stop, the shutdown event says how many messages were lost and at which node.
+**What happens:** The messages that the node has in hand leave by its error output instead of being kept. If the error output is not connected, they are lost. By the code, Delay and nodes that call a service then lose the message they are working on, and Batch all messages it has collected so far. After a server stop, the shutdown event says how many messages were lost and at which node.
 
-**Trigger:** The server stops, or a deploy replaces the node, in the moment before the node's next wait begins. A node that is already waiting keeps its messages. By the code, a plugin update can do the same, and the nodes concerned are Delay, Batch, Ping, Stream Collect, JS Function, Buffer and Load Balancer.
+**Trigger:** The server stops, or a deploy replaces the node, and the node begins to wait only after that. A node that is already waiting keeps its messages.
+
+By the code, a plugin update can do the same, and these nodes are concerned:
+
+- Delay, Batch, Ping, Stream Collect, JS Function, Buffer and Load Balancer: in the short moment before their next wait.
+- Most plugin nodes that call a service, such as those for Google, Microsoft 365 and S3: while a request is under way, if its answer (for example HTTP 429) makes the node wait before it tries again.
+- Send Email and the database nodes: in the short moment before they wait for a connection.
 
 Seen only in our own tests, with a test node and with this moment forced.
 
@@ -46,15 +66,17 @@ Seen only in our own tests, with a test node and with this moment forced.
 
 ### File Write can write outside the configured folder {#issue-5}
 
-**What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. File Operations and XLSX Write use the same code.
+**What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. By the code, the File node and XLSX Write do the same.
 
 **Trigger:** The File setting takes part of the path from the message, and that value contains "..".
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Standard nodes 0.19.1 and earlier, XLSX nodes 0.1.0 and earlier
 
-**Workaround:** Leave modcron.files.allow-any-path at its default, false. This limits the effect to the file area.
+**Workaround:** Update the standard nodes to 0.19.2 and the XLSX nodes to 0.1.1. The nodes then refuse such a value, and the message leaves by the error output.
 
-**Fix:** In progress
+If you do not update: leave modcron.files.allow-any-path at its default, false. This limits the effect to the file area.
+
+**Fix:** Fixed in Standard nodes 0.19.2 and XLSX nodes 0.1.1
 
 ### Container output can contain message content {#issue-75}
 
@@ -77,6 +99,20 @@ Seen only in our own tests, with a test node and with this moment forced.
 **Affects:** Modcron 0.3.264 and later
 
 **Workaround:** Connect the error output.
+
+**Fix:** Planned
+
+### Two nodes that each work on a large message can block each other for 30 seconds {#issue-93}
+
+**What happens:** One node has finished, and its result waits for room in the inboxes. The other node waits for working memory that the first one still holds. After 30 seconds, at least one of the two messages is refused, sometimes both. A refused message leaves by the error output, sometimes without its payload.
+
+**Trigger:** Two nodes work at the same time on messages so large that the server gives the memory for them to only one node at a time.
+
+Seen in our own tests with two Compare Lists nodes after the same trigger, each with two lists of 50,000 to 60,000 small records, with Modcron 0.3.294 and 512 MB of memory. With other memory sizes the limits are different; we have not measured them. That older versions have the fault too is from the code.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Send the refused message again from its source when the other node has finished. In our tests, it was then handled.
 
 **Fix:** Planned
 
@@ -220,11 +256,15 @@ You are affected only if a flow uses MQTT In.
 
 **Trigger:** MQTT In passes on a message of about 100 MB or more as text (Payload as is text, or it is auto and the message is not JSON), and the text contains characters outside Latin-1, such as Chinese characters or emoji. Seen only in our own tests, at QoS 0, with standard nodes 0.19.1 and 512 MB of memory; there, messages of this kind of up to 90 MB did not stop the server. We have not tested QoS 1 and 2, other memory sizes, or a server that is busy with other flows.
 
-**Affects:** Standard nodes 0.18.4 and later
+**Affects:** Standard nodes 0.18.4 to 0.19.1
 
-**Workaround:** Set Payload as to binary: the message is then passed on as an attachment, or refused with a line in the node log. While the flow holds such a message, other messages can be dropped for want of room. Or limit the size of messages at the broker, for example to 25 MB; messages of that size were passed on in our tests. Do not set Payload as to text for large JSON messages, although the log and the alarm of MQTT In suggest it when such a message has no room. With auto, JSON messages of up to 200 MB did not stop the server in our tests, but the larger ones were not always passed on.
+**Workaround:** Update the standard nodes to 0.19.2. The server then keeps running, but in our tests with 512 MB of memory, most messages of this kind were refused. When there is no room for such a message, MQTT In drops it at QoS 0; at QoS 1, it waits at the broker. By the code, QoS 2 is handled like QoS 1, and a message for which the server can never have room is dropped at every QoS. The node log and the alarm say so.
 
-**Fix:** In progress
+To receive messages of this size, with any version, set Payload as to binary. The message is then passed on as an attachment. In our tests with 512 MB of memory, this worked with messages of up to 135 MB; one of 190 MB was refused with a line in the node log. While the flow holds such a message, other messages can be dropped for want of room; after one of 135 MB, most of the small messages sent right behind it were. Or limit the size of messages at the broker, for example to 25 MB; messages of that size were passed on in our tests.
+
+Before standard nodes 0.19.2, do not set Payload as to text for large JSON messages, although the log and the alarm of MQTT In suggest it when such a message has no room. With auto, JSON messages of up to 200 MB did not stop the server in our tests, but the larger ones were not always passed on.
+
+**Fix:** Fixed in Standard nodes 0.19.2
 
 ### A slow flow loses most of its messages with a clean session {#issue-17}
 
