@@ -4,3 +4,5 @@ The known issues of Modcron 0.3.272 are no longer kept up to date here.
 
 - Known issues of the version on `latest`: https://modcron.com/known-issues/latest
 - Known issues of the version on `edge`: https://modcron.com/known-issues/edge
+
+This version does not show updates to versions from 26.12 on. To update, pull the `latest` or `edge` image.
