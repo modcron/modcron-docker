@@ -46,17 +46,19 @@ Seen only in our own tests, with a test trigger; and rarely, even with resets ai
 
 ### A node that is stopped just before it begins to wait can lose messages {#issue-90}
 
-**What happens:** The messages that the node has in hand leave by its error output instead of being kept. If the error output is not connected, they are lost. By the code, Delay and nodes that call a service then lose the message they are working on, and Batch all messages it has collected so far. After a server stop, the shutdown event says how many messages were lost and at which node.
+**What happens:** The messages that the node has in hand leave by its error output instead of being kept. If the error output is not connected, they are lost. Most nodes then lose the message they are working on; by the code, Batch loses all messages it has collected so far.
 
-**Trigger:** The server stops, or a deploy replaces the node, and the node begins to wait only after that. A node that is already waiting keeps its messages.
+After a deploy, the node log says "Unhandled error: the node was stopped or replaced by a deploy while handling this message". After a server stop, the shutdown event says how many messages were lost and at which node.
 
-By the code, a plugin update can do the same, and these nodes are concerned:
+**Trigger:** The server stops, or a deploy replaces the node, and the node begins to wait only after that. A node that is already waiting keeps its messages. By the code, a plugin update can do the same.
 
+By the code, these nodes are concerned:
+
+- Most plugin nodes that call a service, such as those for Google, Microsoft 365, S3 and Home Assistant: while a request is under way, if its answer (for example HTTP 429) makes the node wait before it tries again.
 - Delay, Batch, Ping, Stream Collect, JS Function, Buffer and Load Balancer: in the short moment before their next wait.
-- Most plugin nodes that call a service, such as those for Google, Microsoft 365 and S3: while a request is under way, if its answer (for example HTTP 429) makes the node wait before it tries again.
 - Send Email and the database nodes: in the short moment before they wait for a connection.
 
-Seen only in our own tests, with a test node and with this moment forced.
+Seen in our own tests: on a server with Modcron 0.3.294, Home Assistant lost each message for which a deploy or a stop fell into such a request. Delay and Batch lost none there, in 300 deploys and 20 stops under load; a test node lost its messages when we forced the moment.
 
 **Affects:** Modcron 0.3.264 and later
 
@@ -77,6 +79,20 @@ Seen only in our own tests, with a test node and with this moment forced.
 If you do not update: leave modcron.files.allow-any-path at its default, false. This limits the effect to the file area.
 
 **Fix:** Fixed in Standard nodes 0.19.2 and XLSX nodes 0.1.1
+
+### LLM Completion can send a file from outside the configured folder {#issue-95}
+
+**What happens:** By the code, the node reads a file outside the folder named in the Files setting, but inside the file area, and sends it to the LLM provider. With modcron.files.allow-any-path set to true, it can be any file that the server can read. By the code, the older node LLM (before 0.5) does the same.
+
+**Trigger:** The Files setting takes part of a path from the message, and that value contains "..".
+
+**Affects:** LLM plugin 0.5.0 and earlier
+
+**Workaround:** Update the LLM plugin to 0.5.1. LLM Completion (by the code, the older node too) then refuses such a value, and the message leaves by the error output.
+
+If you do not update: leave modcron.files.allow-any-path at its default, false. This limits the effect to the file area.
+
+**Fix:** Fixed in LLM plugin 0.5.1
 
 ### Container output can contain message content {#issue-75}
 
