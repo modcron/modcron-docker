@@ -66,6 +66,18 @@ Seen in our own tests, on a server with Modcron 0.3.294: when we made a deploy o
 
 **Fix:** In progress
 
+### JS Function nodes with a backlog can hold up other nodes and HTTP calls {#issue-94}
+
+**What happens:** Other nodes wait a long time or handle nothing until the backlog is done. An HTTP Request node can fail meanwhile, for example with "The call took longer than 30 seconds". A busy JS Function node can fail a message too, with "The script ran longer than the time limit of 1000 ms", although its own work was short (100 ms a message in our tests). A message that fails leaves by the node's error output.
+
+**Trigger:** As many JS Function nodes as the server has shared threads (the threads that the work of the nodes shares) work through a backlog at the same time. That is four with our image on 2 CPUs and by default on 4 CPUs, and two on 2 CPUs without the image.
+
+Seen only in our own tests, with Modcron 0.3.294, 512 MB of memory and four shared threads. With three busy nodes, the calls of an HTTP Request node were not held up. With four, they waited up to about a minute, and some failed. With eight, they waited up to about a minute and a half, some failed, and in some runs none of the 25 calls arrived within 100 seconds. That older Modcron versions have the fault too is from the code.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** Planned
+
 ### File Write can write outside the configured folder {#issue-5}
 
 **What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. By the code, the File node and XLSX Write do the same.
@@ -173,6 +185,20 @@ Seen in our own tests with two Compare Lists nodes after the same trigger, each 
 **Affects:** Modcron 0.3.264 and later
 
 **Workaround:** Send the body again after the time in the Retry-After header; in our tests, it was then taken.
+
+**Fix:** In progress
+
+### HTTP In can wrongly refuse a large body as too large when several arrive at once {#issue-96}
+
+**What happens:** HTTP In answers with 413 ("Body too large"), although it would take the same body alone.
+
+**Trigger:** The body limit (modcron.http.flow-body-bytes) is raised, and several large bodies arrive at the same time. By the code, this does not happen with the default limit.
+
+Seen only in our own tests, with Modcron 0.3.284, 512 MB of memory, the limit at 100 MB, four senders and bodies of 23.5 MB. A body of more than about 24 MB is always refused there, however high the limit is set.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Send the body again when no other large body is being received. In our tests, it was then taken.
 
 **Fix:** In progress
 
@@ -626,7 +652,7 @@ These are limits by design; no change is planned. A refused message leaves by th
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
 - **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power.
-- **One or two CPUs:** A node that computes holds up other flows for up to one second.
+- **One CPU:** A node that computes can hold up other flows. We have not measured for how long.
 - **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.
 - **MQTT In, repeated messages:** MQTT In can deliver a message twice when the server is short of memory (at-least-once delivery, with Keep messages while away on).
 - **MQTT In, stored QoS 2 messages:** Standard nodes 0.19.0 and later store these messages on disk, but do not force each one to disk, so a power cut can lose them. A clean stop and a restart keep them.
