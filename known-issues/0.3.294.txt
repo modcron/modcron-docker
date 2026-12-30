@@ -162,17 +162,17 @@ You are affected only if your scripts keep hundreds of MB in memory.
 
 You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin that opens WebSocket connections.
 
-### Messages sent right after a ws:// connection opens can be lost {#issue-14}
+### Messages sent right after a WebSocket connection opens can be lost {#issue-14}
 
 **What happens:** Messages that the other server sends immediately after the connection opens are lost, in the worst case often.
 
-**Trigger:** The other server ends the connection at once without a WebSocket close frame. Also, without such an end, in the cases that Modcron 0.3.284 did not correct: the host name of the other server ends in a dot or has a part longer than 63 characters, or a plugin whose HTTP client follows redirects opens the connection.
+**Trigger:** On ws:// and wss://: the other server sends the message right with the opening and ends the connection at once, without a WebSocket close frame. On wss://, this happens most often when that server ends TLS properly first; we have seen it on wss:// only in our own tests, with Modcron 0.3.264, 0.3.284 and 0.3.294. Also, on ws:// and without such an end, in the cases that Modcron 0.3.284 did not correct: the host name of the other server ends in a dot or has a part longer than 63 characters, or a plugin whose HTTP client follows redirects opens the connection.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** With Modcron 0.3.284 or later, let the other server send a close frame before it ends the connection. We have not tested this on older versions.
+**Workaround:** With Modcron 0.3.284 or later, let the other server send a close frame before it ends the connection. We have not tested this on older versions or on wss://.
 
-**Fix:** In progress
+**Fix:** In progress for ws://; planned for wss://
 
 ### WebSocket In does not notice that the other server hangs {#issue-15}
 
@@ -192,9 +192,11 @@ You are affected only if a flow uses MQTT In.
 
 **What happens:** The server runs out of memory and stops.
 
-**Trigger:** MQTT In passes on a message of about 100 MB or more as text (Payload as is text, or it is auto and the message is not JSON), and the text contains characters outside Latin-1, such as Chinese characters or emoji. Seen only in our own tests, with standard nodes 0.19.1 and 512 MB of memory; we have not tested smaller messages of this kind. JSON messages of up to 200 MB did not stop the server.
+**Trigger:** MQTT In passes on a message of about 100 MB or more as text (Payload as is text, or it is auto and the message is not JSON), and the text contains characters outside Latin-1, such as Chinese characters or emoji. Seen only in our own tests, at QoS 0, with standard nodes 0.19.1 and 512 MB of memory; we have not tested smaller messages of this kind, or QoS 1 and 2.
 
 **Affects:** Standard nodes 0.18.4 and later
+
+**Workaround:** Do not set Payload as to text for large JSON messages, although the log and the alarm of MQTT In suggest it when such a message has no room. With auto, JSON messages of up to 200 MB did not stop the server in our tests, but the larger ones were not always passed on.
 
 **Fix:** In progress
 
