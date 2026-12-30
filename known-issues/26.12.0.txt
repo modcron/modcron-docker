@@ -151,6 +151,20 @@ Or restart the server.
 
 **Fix:** In progress
 
+### A saved change can be lost when somebody else changes the draft at the same time {#issue-119}
+
+**What happens:** The UI puts an older version of your flow back on the page, without the change that you have just saved. Your next change to this flow then saves that older version, and the change that you saved first is gone from the draft on the server. The mark says "saved" all the time.
+
+**Trigger:** Two people work in the same draft. Somebody else changes a flow, and the UI reads the draft again. While it reads, you change another flow, and that change is saved before the answer arrives: for example with a large draft or over a slow connection.
+
+Seen only in a test of the UI of Modcron 0.3.294 (26.12.0), not in a browser. We have not run older versions.
+
+**Affects:** Modcron 0.3.294 and later
+
+**Workaround:** We have no tested way to prevent it.
+
+**Fix:** In progress
+
 ### When two people edit the same flow, an older value can replace a newer one {#issue-106}
 
 **What happens:** The UI saves an older value of the other person over the newer one, or brings back a node that the other person removed. The mark says "saved", and a banner says "also changed by them, yours kept", although you did not change that value yourself. The newer value is gone from the draft; if it was deployed before, it is still in that version.
@@ -280,6 +294,10 @@ From the code, not run, this does not grow: a node keeps at most one such messag
 Seen only in our own tests with Modcron 0.3.294 (26.12.0), not on a whole server. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
+
+**Workaround:** Reset the node: in our test, the message was then gone from memory.
+
+To avoid it, set Own thread to Always on nodes that work on a message for a long time: in our test, such a node kept no message. Change another setting of the node in the same deploy (see "A change of only Own thread is deployed but does not take effect" on this page).
 
 **Fix:** In progress
 
