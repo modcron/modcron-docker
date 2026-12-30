@@ -1,22 +1,22 @@
 # The plugins bundled in the image: ONLY released jars (the maintainer's release, checked by sha256), one jar per plugin id.
 # <plugin id> <repo> <tag> <version> <sha256> <image|pi>
 # image = in the standard image (and the Pi image); pi = added by the Raspberry Pi image only. Fetched and checked by fetch-plugins.sh.
-modcron-nodes-standard modcron-nodes v0.19.1 0.19.1 6a3ace6d941ed94523352ac184f531243472bac54eb4c19632e3baa22fec5072 image
-modcron-nodes-llm modcron-nodes-llm v0.5.0 0.5.0 0219fd348d87529826f2b62f74bd679a250541c63dbf9a59cb941e520a74d00e image
-modcron-nodes-mcp modcron-nodes-mcp v0.3.1 0.3.1 43b0dc6c0e501a739ec41ef8c062923662b09967fad922707442b106297fee1d image
-modcron-nodes-email modcron-nodes-messaging modcron-nodes-email/v0.4.0 0.4.0 b60211e7173c7a39f213b6c340aea0a721fc70da299b184713c787101c1f88c9 image
+modcron-nodes-standard modcron-nodes v0.19.2 0.19.2 0933524e1558dad794f9402084cece2a8ec76cefaf8d790634fd9a192cc0f2b1 image
+modcron-nodes-llm modcron-nodes-llm v0.5.1 0.5.1 12a780ba16b306899e3d5d3b5ac0dbe5bce4a45b1d0a64a1728237600421f94e image
+modcron-nodes-mcp modcron-nodes-mcp v0.3.2 0.3.2 3c5ac9669a3ef01e69e334f0d6111620d73c9aa98695121b908375d0922d8693 image
+modcron-nodes-email modcron-nodes-messaging modcron-nodes-email/v0.4.1 0.4.1 4db80f68189d551f61a492207bfc9dab9cc49f06610b14cd65985ae2dabcc134 image
 modcron-nodes-ssh modcron-nodes-ssh v0.6.5 0.6.5 c7f10f33c49c0a04cca8f0f43c17573de9d8a3edd21a27114b54363256783348 image
-modcron-nodes-bridge modcron-nodes-bridge v0.7.4 0.7.4 e863f756f5c58819d3d21fd7d5d941c6dfede88091f4e358e2deef79847cb44c image
+modcron-nodes-bridge modcron-nodes-bridge v0.7.5 0.7.5 68735cfa62407e227dded67ab73d09c8be619edb35188bfc925483f1282cb78c image
 modcron-nodes-telegram modcron-nodes-messaging modcron-nodes-telegram/v0.3.1 0.3.1 dbe5f6cb6751b57a4d3f09de775b1dbaefe75a59abb127e19fe7b581adda7d20 image
 modcron-nodes-rss modcron-nodes-rss v0.1.0 0.1.0 e3e0546f6421dab8a1e3e2013f7abc7f7a94f564ca5c5d9ad846d31a35244b2b image
-modcron-nodes-xlsx modcron-nodes-xlsx v0.1.0 0.1.0 d14906b9e10e5320101d2ad1f5b85e27d87f91a87e2cb5da92fb8d8eec1811bb image
+modcron-nodes-xlsx modcron-nodes-xlsx v0.1.1 0.1.1 45058d14152640252cfcb6447867eae6ca9202a7e8d2474ea05aac9cd8e40ad5 image
 modcron-nodes-push modcron-nodes-messaging modcron-nodes-push/v0.2.1 0.2.1 a761f06868d7a86013050875eb7bfc809f1ff126ae9bb1af37832243f32b188d image
 modcron-nodes-microsoft modcron-nodes-microsoft v0.6.4 0.6.4 c907fcfa9cbd2e361d0442f9a7ee5513e135ff6e50badba71bfe89d30c93ab76 image
-modcron-nodes-google modcron-nodes-google v0.5.5 0.5.5 b71c0389282d13e5643f5c8e17e92d0ba6f1a6646b341cd10d92b09be9675086 image
+modcron-nodes-google modcron-nodes-google v0.6.1 0.6.1 6952fc31317672963369a21189b0dc6cf4036d0b0474df9cc56b4966b83f7498 image
 modcron-nodes-slack modcron-nodes-messaging modcron-nodes-slack/v0.2.1 0.2.1 24090b76ecec7f812f459afe049763b2b992e9d3bd304f15daaf97ef02d12f7f image
-modcron-nodes-homeassistant modcron-nodes-homeassistant v0.2.2 0.2.2 f0d314ceeb8085be5d826b510e59a6144bde9c95fe1a0dad7f7e804286f6cd23 image
+modcron-nodes-homeassistant modcron-nodes-homeassistant v0.2.3 0.2.3 fc7174a3c32938dbfb1473bee65f64ad76c93a926d5f6b89acd93ed22d58784a image
 modcron-nodes-s3 modcron-nodes-s3 v0.2.0 0.2.0 181103b0233f711475c60334d11f30c836c1ecf3d2a2ef91db105b50b258e5f4 image
-modcron-nodes-ftp modcron-nodes-ftp v0.2.2 0.2.2 324420d9d2addf4f4aaf84e3459ca99ac6f7265c103e29d755eac9b83b979f7c image
-modcron-nodes-gowa modcron-nodes-gowa v0.5.3 0.5.3 fb4809ac8c1b50c6c29c807e86ff112b3696a0938b419077cba77880bd861dd2 image
-modcron-nodes-gpio modcron-nodes-gpio v0.2.2 0.2.2 3cebc54863e9223e371b7cbaf816b1c6156f679465b5a0236b44cd4dc843c602 pi
+modcron-nodes-ftp modcron-nodes-ftp v0.3.0 0.3.0 df49bdfe24149233e850686b7b406d66f16146119c9afd0b6184c9a5096060a8 image
+modcron-nodes-gowa modcron-nodes-gowa v0.5.4 0.5.4 791fd870f2e68423e3e3c858b054755cebe9c40a2d91cc7d89f3622d5451698d image
+modcron-nodes-gpio modcron-nodes-gpio v0.2.3 0.2.3 6046a92cc54b6349bf2d156235d0574debf36aad2fe7b2b4a64b931871d2bc30 pi
 modcron-nodes-bluetooth modcron-nodes-bluetooth v0.1.2 0.1.2 f05f52e3de32ede62e52662eab520a39a2f0db6dfdd5cf8c1efcfb2130ed0c46 pi
