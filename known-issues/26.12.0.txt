@@ -559,6 +559,22 @@ The UI does not show reliably whether messages are still waiting. None is waitin
 
 **Fix:** None planned: it happens once, at the update
 
+### A QoS 2 message can come twice after the password is corrected {#issue-120}
+
+**What happens:** MQTT In can send the same message to the flow twice.
+
+In tests of the node, not on a server, the stored copy of a newer message was deleted as well; that message would be lost if the server then stopped or crashed before the flow had taken it.
+
+**Trigger:** QoS of MQTT In is 2 and Keep messages while away is on. The broker refuses the sign-in, for example because the password was changed there, and the password is corrected in the MQTT broker service while a message still waits for room in the flow: the status line of MQTT In then says "waiting for room in" and the name of a node. That message can come twice.
+
+Seen only in our own tests, with standard nodes 0.19.2. We have not run older versions.
+
+**Affects:** Standard nodes 0.19.2 and later
+
+**Workaround:** Keep to this order: first disable MQTT In, then correct the password in the MQTT broker service, then enable MQTT In again. In three tests, every message then came once.
+
+**Fix:** In progress
+
 ### A message larger than the connections memory blocks or loses others {#issue-19}
 
 **What happens:** MQTT In cannot read the message and reconnects repeatedly. Later messages are delayed or dropped. With Keep messages while away off, the large message is lost.
