@@ -6,6 +6,35 @@ Issues that affect Modcron 26.12.0, grouped by who is affected, the most serious
 
 These issues affect every server, whatever its memory setting.
 
+### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
+
+**What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
+
+Other nodes wait, too. An HTTP Request node can fail meanwhile, for example with "The call took longer than 30 seconds". A JS Function node with a backlog can fail a message with "The script ran longer than the time limit of 1000 ms", although its own work was short (100 milliseconds a message in our tests). A message that fails leaves by the node's error output.
+
+**Trigger:** As many JS Function nodes as the server has shared threads (the threads that nodes share) work through a backlog at the same time. That is four with our image on 2 CPUs and by default on 4 CPUs, and two on 2 CPUs without the image.
+
+Seen only in our own tests, all with Modcron 0.3.294 (26.12.0), 2 CPUs and 512 MB of memory. While the backlog lasted, 90 webhooks were sent and 45 scheduled runs were due:
+
+- Four shared threads, as in our image, and 4 nodes with a backlog (two runs): 69 and 16 webhooks were answered, and 1 and 0 scheduled runs happened.
+- Four shared threads and 8 nodes with a backlog (two runs): all webhooks were answered, most of them late (only after the caller had waited more than 10 seconds); 4 and 5 scheduled runs happened.
+- Two shared threads and 3 nodes with a backlog (two runs): 0 and 90 webhooks were answered, 51 of the 90 late; 0 and 4 scheduled runs happened.
+- Four shared threads and 3 nodes with a backlog (one run), and two shared threads and 1 such node (two runs): all webhooks were answered at once, and all scheduled runs happened.
+
+That Modcron versions before 0.3.294 have the issue too is from the code, not run.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 0.3.294 (26.12.0).
+
+More shared threads than JS Function nodes with a backlog: add -Djdk.virtualThreadScheduler.parallelism=16 to the environment variable JAVA_TOOL_OPTIONS and restart the server. With 8 such nodes and 16 threads, and with 3 nodes and 8 threads (two runs each), all webhooks were answered at once, all scheduled runs happened and no script failed. With 8 nodes and 8 threads, the issue was back. We have not run more than 16 threads.
+
+A higher time limit, with up to 32 such nodes: set Script time limit (milliseconds) of these nodes to 10000. With 8 and 32 nodes, all webhooks were answered at once, all scheduled runs happened and no script failed. With 64 nodes, 10000 is not enough: in one of four starts of the server, the first messages of every node failed at the limit. With 30000, none failed in three starts. With 80, calls were held up again: a server gives at most 64 nodes a thread of their own by default (modcron.engine.own-threads). The limit applies to every message of those nodes: an endless script then ends only after 10 or 30 seconds instead of 1 second.
+
+You can deploy the new limit while the backlog lasts. Pause these nodes first and wait until they have finished the message that they are handling; then deploy and resume them. In two tests with 8 nodes and no new messages coming in, the deploy was then answered at once and no message failed. Without the pause, the deploy can take until the stop wait (modcron.stop-wait, 30 seconds by default) has run out, and each node with a backlog can fail the message that it is handling.
+
+**Fix:** In progress
+
 ### A trigger that is reset while its start is refused can stay down without an alarm {#issue-91}
 
 **What happens:** The trigger shows Enabled but does not listen: its schedule, webhook or connection does nothing. No alarm is raised.
@@ -83,24 +112,6 @@ Seen in our own tests, on a server with Modcron 0.3.294: when we made a deploy o
 Check first what the node has already done for the message: it is done again. In our tests with Notion, the page was already there with a part of its blocks.
 
 **Fix:** Planned
-
-### JS Function nodes with a backlog can hold up other nodes and HTTP calls {#issue-94}
-
-**What happens:** Other nodes wait a long time or handle nothing until the backlog is done. An HTTP Request node can fail meanwhile, for example with "The call took longer than 30 seconds". A busy JS Function node can fail a message too, with "The script ran longer than the time limit of 1000 ms", although its own work was short (100 milliseconds a message in our tests). A message that fails leaves by the node's error output.
-
-**Trigger:** As many JS Function nodes as the server has shared threads (the threads that the work of the nodes shares) work through a backlog at the same time. That is four with our image on 2 CPUs and by default on 4 CPUs, and two on 2 CPUs without the image.
-
-Seen only in our own tests, with Modcron 0.3.294, 512 MB of memory and four shared threads. With three busy nodes, the calls of an HTTP Request node were not held up. With four, they waited up to about a minute, some failed, and in one run none of the 25 calls arrived within 60 seconds. With eight, they waited up to about a minute and a half, some failed, and in some runs none of the 25 calls arrived within 100 seconds. That older Modcron versions have the fault too is from the code.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** With up to 32 such nodes, set Script time limit (milliseconds) of the busy JS Function nodes to 10000. In our tests on 2 CPUs, with scripts that compute for about 100 milliseconds a message, no call was then held up and no script failed with 8 and 32 such nodes.
-
-With 64 such nodes, 10000 is not enough: in one of four starts of the server, the first messages of every node failed at the limit. With 30000, none failed in three starts. With 80, the calls were held up again: a server gives at most 64 nodes a thread of their own by default (modcron.engine.own-threads).
-
-The limit applies to every message of those nodes: a script that does not end is then stopped only after 10 or 30 seconds instead of 1 second.
-
-**Fix:** In progress
 
 ### A change of only Own thread is deployed but does not take effect {#issue-101}
 
@@ -332,6 +343,18 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Fix:** In progress
 
+### The server can close a WebSocket client that reads everything it is sent {#issue-104}
+
+**What happens:** The server closes the client's connection with code 1013 and the reason "too slow: the client does not read what is sent", although the client reads everything. The message is not sent; when WebSocket Out sends to one connection, the message leaves by its error output.
+
+**Trigger:** A client is connected to a WebSocket path of the server, and the memory that the server keeps for requests and WebSocket messages (modcron.http.in-flight-bytes) is used up at the moment when the server sends to the client, for example by a few large requests at the same time. By the code, it can also happen when the server sends one very large message.
+
+Seen only in our own tests, with Modcron 26.12.0 and this memory set to 1 MB. We have not measured how easily it happens with the default setting. That older versions have the issue too is from the code.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** In progress
+
 ## MQTT In
 
 You are affected only if a flow uses MQTT In.
@@ -522,7 +545,9 @@ If you stay on 0.2.2: when the server lists the folder again, reset FTP In if it
 
 **What happens:** The server runs out of memory and stops.
 
-**Trigger:** Two S3 nodes repeatedly read an object of about 300 MB at the same time, the storage service does not send the length of the object, and Largest object of these nodes is raised far above its default of 8 MB. Seen only in our own tests, with S3 storage nodes 0.2.0, Largest object at 512 MB and 512 MB of memory.
+**Trigger:** Two S3 nodes repeatedly read objects of about 200 MB or more at the same time, the storage service does not send the length of the objects, and Largest object of these nodes is raised far above its default of 8 MB.
+
+Seen only in our own tests, with 512 MB of memory. With S3 storage nodes 0.2.0 and Largest object at 512 MB, objects of 300 MB stopped the server, and objects of 150 MB did not; we have not run sizes between them. In a test of the plugins' shared reading code, without S3, two answers of 200 MB each stopped the server in 2 of 5 runs.
 
 **Affects:** S3 storage nodes 0.2.0 and earlier
 
