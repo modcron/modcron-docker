@@ -6,6 +6,24 @@ Issues that affect Modcron 0.3.294, grouped by who is affected, the most serious
 
 These issues affect every server, whatever its memory setting.
 
+### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
+
+**What happens:** The server can run out of memory and stop. Messages that wait only in its memory are then lost; as long as the server runs, no message is lost.
+
+There are two causes. The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted; the inboxes then take more than the memory set for them. And messages that wait at nodes with Inbox limit set do not count against the memory of the inboxes. The server does not report that the count is wrong.
+
+**Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
+
+Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
+
+**Affects:** Modcron 0.3.294 and later
+
+**Workaround:** Restart the server: in our test, the count was then right again, and the waiting messages were kept. It can happen again under the same load.
+
+Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503).
+
+**Fix:** In progress
+
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
 **What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
@@ -20,6 +38,8 @@ Seen only in our own tests, all with Modcron 0.3.294 (26.12.0), 2 CPUs and 512 M
 - Four shared threads and 8 nodes with a backlog (two runs): all webhooks were answered, most of them late (only after the caller had waited more than 10 seconds); 4 and 5 scheduled runs happened.
 - Two shared threads and 3 nodes with a backlog (two runs): 0 and 90 webhooks were answered, 51 of the 90 late; 0 and 4 scheduled runs happened.
 - Four shared threads and 3 nodes with a backlog (one run), and two shared threads and 1 such node (two runs): all webhooks were answered at once, and all scheduled runs happened.
+
+The counts vary from run to run and with what else the computer is doing.
 
 That Modcron versions before 0.3.294 have the issue too is from the code, not run.
 
@@ -232,22 +252,6 @@ If you do not update: leave modcron.files.allow-any-path at its default, false. 
 **Workaround:** Connect the error output.
 
 **Fix:** Planned
-
-### The server can lose count of what its inboxes hold and take more than the memory set for them {#issue-116}
-
-**What happens:** The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted. The inboxes can then take messages past the memory set for them. As long as the server runs, no message is lost. The server does not report that the count is wrong.
-
-**Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
-
-Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings: after about 25 minutes of a load made for the test, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes. We do not know yet whether the wrong count caused that. We have not run older versions.
-
-**Affects:** Modcron 0.3.294 and later
-
-**Workaround:** Restart the server: in our test, the count was then right again, and the waiting messages were kept. It can happen again under the same load.
-
-Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503).
-
-**Fix:** In progress
 
 ### Two nodes that each work on a large message can block each other for 30 seconds {#issue-93}
 
