@@ -8,7 +8,7 @@ These issues affect every server, whatever its memory setting.
 
 ### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
 
-**What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
+**What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. In memory, such a message is much larger: for one of 0.6 MB as sent, the server counted about 11 MB at one node. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
 
 There are two causes. The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted; the inboxes then take more than the memory set for them. And messages that wait at nodes with Inbox limit set do not count against the memory of the inboxes. The server does not report that the count is wrong.
 
@@ -153,15 +153,15 @@ Or restart the server.
 
 ### A saved change can be lost when somebody else changes the draft at the same time {#issue-119}
 
-**What happens:** The UI puts an older version of your flow back on the page, without the change that you have just saved. Your next change to this flow then saves that older version, and the change that you saved first is gone from the draft on the server. The mark says "saved" all the time.
+**What happens:** The UI puts an older version of your flow back on the page, without the change that you have just saved: for example, a node that you moved jumps back to its old place. Your next change to this flow then saves that older version, and the change that you saved first is gone from the draft on the server. The mark says "saved" all the time.
 
 **Trigger:** Two people work in the same draft. Somebody else changes a flow, and the UI reads the draft again. While it reads, you change another flow, and that change is saved before the answer arrives: for example with a large draft or over a slow connection.
 
-Seen only in a test of the UI of Modcron 0.3.294 (26.12.0), not in a browser. We have not run older versions.
+Seen only in our own tests, in a browser with Modcron 0.3.294 (26.12.0); we delayed the server's answer on purpose. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
 
-**Workaround:** We have no tested way to prevent it.
+**Workaround:** If a change of yours disappears from the page, check that the mark says "saved", then reload the page before you change this flow again. In our tests, the saved change was then there again.
 
 **Fix:** In progress
 
