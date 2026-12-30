@@ -439,6 +439,8 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 When WebSocket Out sends to one connection, the message leaves by its error output. When it sends to a path, the message leaves by the normal output, although not every client got it; only the node log says so.
 
+While clients that do not read hold the memory that the server keeps for requests and WebSocket messages, the server can also refuse requests with large bodies (503). In our tests, with Modcron 26.12.0 and the default setting of that memory, it refused such requests for about 4 to 14 seconds; in some runs, it refused none.
+
 **Trigger:** A client is connected to a WebSocket path of the server, and the memory that the server keeps for requests and WebSocket messages (modcron.http.in-flight-bytes) is used up at the moment when the server sends to the client, for example by a few large requests at the same time. By the code, it can also happen when the server sends one very large message.
 
 Seen only in our own tests, with Modcron 26.12.0 and this memory set to 1 MB. We have not measured how easily it happens with the default setting. That older versions have the issue too is from the code.
@@ -776,22 +778,22 @@ Seen only in our own tests, with Modcron 26.12.0 and a stand-in for each service
 - Airtable (plugin 0.1.3), create with more than 10 records: the first records twice.
 - Telegram (plugin 0.3.1), send a message of more than 4,096 characters with Split long text on, when Telegram asks the node to wait: the first parts twice. From the code, not run, the same happens when Telegram cannot be reached.
 - InfluxDB (plugin 0.1.0), Write with more points than one request holds, when the service asks the node to wait: the first points that have no time of their own are written twice. From the code, not run, the same happens when the service cannot be reached.
+- MCP (plugin 0.3.2), MCP Call with an MCP server that uses sessions, when the MCP server asks the node to try again later as the node ends the session: the tool is called twice. From the code, not run, the same happens when the MCP server cannot be reached at that moment.
 
 By the code, these nodes are concerned too; we have not run them:
 
 - Microsoft Mail, adding several attachments to a draft, when Microsoft asks the node to wait: the first files are on the draft twice.
-- MCP Call with servers that use sessions, when the request that ends the session has to be tried again: the tool is called twice.
 - SOAR Bot (ask), and SOAR Integration Bot when it waits longer than 120 seconds, when they pause between two looks for the answer: the message is sent to the bot twice.
 
-**Affects:** Notion plugin 0.1.2 and earlier, Airtable plugin 0.1.3 and earlier, and the MCP, SOAR, Telegram, Microsoft 365 and InfluxDB plugins (all versions released so far) with Modcron 0.3.264 and later
+**Affects:** Notion plugin 0.1.2 and earlier, Airtable plugin 0.1.3 and earlier, InfluxDB plugin 0.1.0, and the MCP, SOAR, Telegram and Microsoft 365 plugins (all versions released so far) with Modcron 0.3.264 and later
 
-**Workaround:** Notion and Airtable: update to Notion plugin 0.1.3 and Airtable plugin 0.1.4 when none of their nodes is working on a message: if the update comes between two requests, that message can be sent once more from the beginning. Connect the error output of these nodes: a message that a stop, a deploy or an update cuts off later goes there. The error, or the node log if it came during a request, says how much was sent.
+**Workaround:** Notion, Airtable and InfluxDB: update to Notion plugin 0.1.3, Airtable plugin 0.1.4 and InfluxDB plugin 0.1.1 when none of their nodes is working on a message: if the update comes between two requests, that message can be sent once more from the beginning. Connect the error output of these nodes: a message that a stop, a deploy or an update cuts off later goes there. The error, or the node log if it came during a request, says how much was sent.
 
 With these versions, some of a message can still be sent twice in two cases: the server is killed before the node has saved how much was sent, and Keep waiting messages on disk is on; or the node's context is full.
 
 The others: stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
 
-**Fix:** In progress for Telegram and InfluxDB; fixed in Notion plugin 0.1.3 and Airtable plugin 0.1.4; planned for the others
+**Fix:** In progress for Telegram and MCP; fixed in Notion plugin 0.1.3, Airtable plugin 0.1.4 and InfluxDB plugin 0.1.1; planned for the others
 
 ### Large downloads can stop the server {#issue-28}
 
