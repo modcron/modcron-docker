@@ -348,11 +348,13 @@ You are affected only if you use the node or plugin that the issue names.
 
 **What happens:** The server runs out of memory and stops.
 
-**Trigger:** Two S3 nodes read an object of about 300 MB at the same time, the storage service does not send the length of the object, and Largest object of these nodes is raised that far (the default is 8 MB). Seen only in our own tests, with S3 storage nodes 0.2.0 and 512 MB of memory.
+**Trigger:** Two S3 nodes repeatedly read an object of about 300 MB at the same time, the storage service does not send the length of the object, and Largest object of these nodes is raised far above its default of 8 MB. Seen only in our own tests, with S3 storage nodes 0.2.0, Largest object at 512 MB and 512 MB of memory.
 
 **Affects:** S3 storage nodes 0.2.0 and earlier
 
-**Workaround:** Let only one S3 node at a time read such objects. In our tests, the node then refused the object with an error, and the server kept running.
+**Workaround:** Set Largest object of the S3 nodes to 100 MB or less. A larger object is then refused with an error, and the server keeps running.
+
+If you need a higher setting, let only one S3 node at a time read such objects.
 
 **Fix:** Planned
 
