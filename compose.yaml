@@ -5,7 +5,7 @@ services:
   modcron:
     # the name the README's `docker logs modcron` and `docker exec modcron` use
     container_name: modcron
-    # beta (0.3.x); use :edge for the newest version
+    # beta; use :edge for the newest version
     image: ghcr.io/modcron/modcron:latest
     # the server exits on out-of-memory; this starts it again
     restart: unless-stopped

@@ -1,4 +1,4 @@
-# Modcron (beta, 0.3.x)
+# Modcron (beta)
 
 **Modcron by [Luumo Factory](https://luumo.ai)** · [modcron.com](https://modcron.com)
 
@@ -8,12 +8,12 @@ Modcron is an automation server: **flows** of **nodes** pass **messages** to eac
 HTTP request, a trigger by hand) makes a message; each processing node handles it and sends the result on. It runs
 headless; the web UI and bots use the same Server API.
 
-> **This is a beta (version 0.3.x).** It may break, and an upgrade to a later version may not keep your data. Use it to try
+> **This is a beta.** It may break, and an upgrade to a later version may not keep your data. Use it to try
 > Modcron, not for anything you depend on. What is known to be wrong in each version is listed on its known-issues page,
 > `https://modcron.com/known-issues/<version>` (the server prints the address at start and shows it in About).
 >
-> **`latest`** is the version we point you to (now **0.3.264**); **`edge`** is the newest version, usually a little ahead of it and less proven;
-> **`bleeding`** is built from the development branches several times a day. Every image also has its own number tag (`0.3.264`).
+> **`latest`** is the version we point you to; **`edge`** is the newest version, usually a little ahead of it and less proven;
+> **`bleeding`** is built from the development branches several times a day. Every image also has its own number tag (`26.12.0`).
 
 ## Run it
 
@@ -252,7 +252,7 @@ it must be reached from outside.
 ## Known issues
 
 What is known to be wrong in each version is on its own page, `https://modcron.com/known-issues/<version>` (for example
-`https://modcron.com/known-issues/0.3.264`). The server prints the address of its version at start and shows it in About, so the
+`https://modcron.com/known-issues/26.12.0`). The server prints the address of its version at start and shows it in About, so the
 page you read is the one for the version you run. The image carries only that address (one line, `KNOWN-ISSUES-URL`), never the list itself: a list inside an image could not be corrected after the image is published.
 
 ## Plugins included
@@ -298,9 +298,9 @@ Third-party software inside the image keeps its own licence: see `/opt/modcron/T
 
 ## Tags
 
-- `latest`: the version we point you to (0.3.264 now; 0.3.x is a beta): a number that has been `edge`, moved by hand after our checks, never automatically with an `edge`. `latest-raspi` is its Raspberry Pi image (arm64 only).
+- `latest`: the version we point you to (Modcron is a beta): an image that we move by hand after our checks, never automatically with an `edge`. `latest-raspi` is its Raspberry Pi image (arm64 only).
 - `edge`: the newest version (a numbered image), usually a little ahead of `latest`.
-- `0.3.N` and `0.3.N-raspi`: one numbered image, never moved.
+- `0.3.N` / `26.12.0` and their `-raspi`: one numbered image, never moved. Up to Modcron 0.3.294 the numbers were 0.3.N; from 26.12.0 on they begin with the year and the month, as in 26.12.3001: then the day and the build of that day.
 - `edge-raspi`: the Raspberry Pi image (arm64 only) of the same version as `edge`; `edge-raspi-<commit>` never moves. Current: `edge-raspi-5fe1df1`, digest `sha256:3fd22de7305539fd1d34dff6017eed7dd71cde911ff5227d5bb3cf929ef56cc6`.
 - `0.3.0-rc1`: the first release candidate of 0.3.0, the same image as `edge-ce3cf08`. Never moved.
 - `edge-<commit>` (and `edge-<commit>-r<n>` for a rebuild of the same core commit): one image, never moved. Labels on the image name every commit inside it

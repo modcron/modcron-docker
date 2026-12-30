@@ -8,7 +8,7 @@
 # device that is missing.
 services:
   modcron:
-    image: ghcr.io/modcron/modcron:latest-raspi   # beta (0.3.x); arm64 only
+    image: ghcr.io/modcron/modcron:latest-raspi   # beta; arm64 only
     restart: unless-stopped
     stop_grace_period: 90s
     pids_limit: 16384                  # the most threads the container may have
