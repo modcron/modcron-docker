@@ -394,6 +394,20 @@ If you need a higher setting, let only one S3 node at a time read such objects.
 
 **Fix:** Planned
 
+### Google triggers can lose mail or changes while every call to Google is refused {#issue-87}
+
+**What happens:** Gmail In, Google Calendar In or Google Drive In deletes its saved place and starts from now. What arrived between its last good poll and the new start is not sent. The node log says "is now signed in as a different account (… → an account that cannot be read): starting afresh", although the account is the same.
+
+With First run set to "existing", Gmail In and Google Calendar In start with the mail or the upcoming events that are there, and can send some of them again.
+
+**Trigger:** Every call to Google is answered with HTTP 403 or 404 for a time, for example by a proxy that blocks it or because the Google API is switched off, and in that time the trigger starts again (also by itself, after repeated errors) or gets a new access token. A rate limit, HTTP 401, a 5xx status or a lost connection does not cause it.
+
+Seen only in our own tests with a stand-in for Google. All three triggers deleted their saved place there. The loss itself was seen with Google Drive In; for Gmail In and Google Calendar In it follows from the code.
+
+**Affects:** Google plugin 0.5.5 and earlier
+
+**Fix:** In progress
+
 ### Google Drive In can skip changes after an error at Google {#issue-80}
 
 **What happens:** Changes made between the last good poll and the error are not sent. The node log says "Drive no longer accepts the page token", although the saved place was still valid.
