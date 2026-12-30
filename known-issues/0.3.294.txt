@@ -779,11 +779,8 @@ Seen only in our own tests, with Modcron 26.12.0 and a stand-in for each service
 - Telegram (plugin 0.3.1), send a message of more than 4,096 characters with Split long text on, when Telegram asks the node to wait: the first parts twice. From the code, not run, the same happens when Telegram cannot be reached.
 - InfluxDB (plugin 0.1.0), Write with more points than one request holds, when the service asks the node to wait: the first points that have no time of their own are written twice. From the code, not run, the same happens when the service cannot be reached.
 - MCP (plugin 0.3.2), MCP Call with an MCP server that uses sessions, when the MCP server asks the node to try again later as the node ends the session: the tool is called twice. From the code, not run, the same happens when the MCP server cannot be reached at that moment.
-
-By the code, these nodes are concerned too; we have not run them:
-
-- Microsoft Mail, adding several attachments to a draft, when Microsoft asks the node to wait: the first files are on the draft twice.
-- SOAR Bot (ask), and SOAR Integration Bot when it waits longer than 120 seconds, when they pause between two looks for the answer: the message is sent to the bot twice.
+- Microsoft Mail (Microsoft 365 plugin 0.6.4), adding several attachments to a draft, when Microsoft asks the node to wait: the first files are on the draft twice.
+- SOAR Bot (SOAR plugin 0.9.1), ask, when it pauses between two looks for the answer: the message is sent to the bot twice. SOAR Bot (integration) does the same when Wait for the reply is longer than 120 seconds.
 
 **Affects:** Notion plugin 0.1.2 and earlier, Airtable plugin 0.1.3 and earlier, InfluxDB plugin 0.1.0, and the MCP, SOAR, Telegram and Microsoft 365 plugins (all versions released so far) with Modcron 0.3.264 and later
 
@@ -793,7 +790,7 @@ With these versions, some of a message can still be sent twice in two cases: the
 
 The others: stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
 
-**Fix:** In progress for Telegram and MCP; fixed in Notion plugin 0.1.3, Airtable plugin 0.1.4 and InfluxDB plugin 0.1.1; planned for the others
+**Fix:** In progress for Telegram, MCP, Microsoft 365 and SOAR; fixed in Notion plugin 0.1.3, Airtable plugin 0.1.4 and InfluxDB plugin 0.1.1
 
 ### Large downloads can stop the server {#issue-28}
 
