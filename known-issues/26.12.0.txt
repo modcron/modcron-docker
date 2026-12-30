@@ -8,13 +8,13 @@ These issues affect every server, whatever its memory setting.
 
 ### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
 
-**What happens:** The server can run out of memory and stop. Messages that wait only in its memory are then lost; as long as the server runs, no message is lost.
+**What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
 
 There are two causes. The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted; the inboxes then take more than the memory set for them. And messages that wait at nodes with Inbox limit set do not count against the memory of the inboxes. The server does not report that the count is wrong.
 
 **Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
 
-Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
+Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes; there, each message was a list of 8,000 to 24,000 small records. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
 
@@ -444,20 +444,6 @@ You are not affected if you use the default memory setting (512 MB) and have not
 **Workaround:** Stop the container and start it again. To prevent it, set pids_limit: 16384 in the compose file, or set MODCRON_HTTP_API_THREADS well below the container's limit (1,500 for a limit of 2,048). Do not expose the Server API port to untrusted networks.
 
 **Fix:** In progress
-
-## JS Function and Native Function
-
-You are affected only if your scripts keep hundreds of MB in memory.
-
-### Scripts that keep hundreds of MB in memory can stop the server {#issue-11}
-
-**What happens:** The server runs out of memory and stops.
-
-**Trigger:** JS Functions that together keep hundreds of MB in arrays or buffers, mainly with Big arrays and buffers (MB) at 0 or raised to hundreds of MB; or a script that builds one very large text in a single step. A Native Function has no memory limit.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Fix:** None planned: JavaScript memory cannot be limited exactly, and a Native Function is trusted code
 
 ## WebSocket nodes
 
@@ -1070,6 +1056,7 @@ These are limits by design; no change is planned. A refused message leaves by th
 
 - **JSON of many small records:** It takes 30 to 50 times its size in memory. With 512 MB, 2 to 4 MB of such JSON passes through a flow; more is refused.
 - **One message to several nodes:** It is counted once per node, so 4 MB of such JSON to three nodes is refused.
+- **Scripts that keep hundreds of MB in memory:** The server can run out of memory and stop when JS Functions together keep hundreds of MB in arrays or buffers, mainly with Big arrays and buffers (MB) at 0 (no limit of its own) or raised to hundreds of MB, or when a script builds one very large text in a single step. JavaScript memory cannot be limited exactly, and a Native Function has no memory limit.
 - **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
