@@ -711,11 +711,17 @@ Seen only in our own tests, with the Proxmox plugin 0.1.1, Modcron 26.12.0 and a
 
 **Affects:** Proxmox plugin 0.1.1 and earlier
 
-**Workaround:** Turn off Wait for the task in these nodes, and deploy this change when none of them is waiting for a task. In our tests with the setting off, each message sent its command once. The node then gives the task's id as soon as Proxmox has started the task, and the flow goes on while the task runs. It no longer says how the task ended: a task that fails does not go to the error output.
+**Workaround:** Update the Proxmox plugin to 0.1.2 when no Proxmox node is waiting for a task: if the update comes during the wait, the command can be sent once more.
+
+With Proxmox plugin 0.1.2, the node goes on waiting for the same task. If the stop, the deploy or the update comes just as the node looks at the task, the message goes to the error output instead; the task's id is in the node log.
+
+The command can still be sent again in two cases: the server is killed before the node has saved the task's id, and Keep waiting messages on disk is on; or the node's context is full.
+
+With Proxmox plugin 0.1.1: turn off Wait for the task in these nodes, and deploy this change when none of them is waiting for a task. In our tests with the setting off, each message sent its command once. The node then gives the task's id as soon as Proxmox has started the task, and the flow goes on while the task runs. It no longer says how the task ended: a task that fails does not go to the error output.
 
 Or leave it on, and stop the server, deploy a change to these nodes or update the plugin only when none of them is waiting for a task.
 
-**Fix:** In progress
+**Fix:** Fixed in Proxmox plugin 0.1.2
 
 ### S3 nodes can take a web page for the answer of the storage service {#issue-98}
 
@@ -761,11 +767,15 @@ By the code, these nodes are concerned too; we have not run them:
 - MCP Call with servers that use sessions, when the request that ends the session has to be tried again: the tool is called twice.
 - SOAR Bot (ask), and SOAR Integration Bot when it waits longer than 120 seconds, when they pause between two looks for the answer: the message is sent to the bot twice.
 
-**Affects:** Notion, Airtable, MCP, SOAR, Telegram, Microsoft 365 and InfluxDB plugins (all versions released so far) with Modcron 0.3.264 and later
+**Affects:** Notion plugin 0.1.2 and earlier, Airtable plugin 0.1.3 and earlier, and the MCP, SOAR, Telegram, Microsoft 365 and InfluxDB plugins (all versions released so far) with Modcron 0.3.264 and later
 
-**Workaround:** Stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
+**Workaround:** Notion and Airtable: update to Notion plugin 0.1.3 and Airtable plugin 0.1.4 when none of their nodes is working on a message: if the update comes between two requests, that message can be sent once more from the beginning. Connect the error output of these nodes: a message that a stop, a deploy or an update cuts off later goes there. The error, or the node log if it came during a request, says how much was sent.
 
-**Fix:** In progress for Notion, Airtable and Telegram; planned for the others
+With these versions, some of a message can still be sent twice in two cases: the server is killed before the node has saved how much was sent, and Keep waiting messages on disk is on; or the node's context is full.
+
+The others: stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
+
+**Fix:** In progress for Telegram and InfluxDB; fixed in Notion plugin 0.1.3 and Airtable plugin 0.1.4; planned for the others
 
 ### Large downloads can stop the server {#issue-28}
 
