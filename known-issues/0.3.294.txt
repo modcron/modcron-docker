@@ -414,9 +414,13 @@ With First run set to "existing", Gmail In and Google Calendar In start with the
 
 **Trigger:** Every call to Google is answered with HTTP 403 or 404 for a time, for example by a proxy that blocks it or because the Google API is switched off, and in that time the trigger starts again (also by itself, after repeated errors) or gets a new access token. A rate limit, HTTP 401, a 5xx status or a lost connection does not cause it.
 
-Seen only in our own tests with a stand-in for Google. All three triggers deleted their saved place there. The loss itself was seen with Google Drive In; for Gmail In and Google Calendar In it follows from the code.
+Seen only in our own tests with a stand-in for Google. All three triggers deleted their saved place there. The loss itself was seen with Gmail In and Google Drive In; for Google Calendar In it follows from the code.
 
 **Affects:** Google plugin 0.5.5 and earlier
+
+**Workaround:** For a Gmail In that is Hard failed: when Google accepts calls again, do not reset the node. Set First run to "existing" and deploy. Gmail In then sends the newest mail that matches its label and search, up to Existing mail limit (50 by default). This includes the missed mail within that limit, but also mail that was sent before or is older than the node.
+
+This does not help once Gmail In has polled again with First run at "from-now". For Google Calendar In and Google Drive In, we have no tested way to get the missed changes.
 
 **Fix:** In progress
 
