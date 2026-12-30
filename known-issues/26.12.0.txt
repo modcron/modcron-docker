@@ -58,7 +58,7 @@ By the code, these nodes are concerned:
 - Delay, Batch, Ping, Stream Collect, JS Function, Buffer and Load Balancer: in the short moment before their next wait.
 - Send Email and the database nodes: in the short moment before they wait for a connection.
 
-Seen in our own tests: on a server with Modcron 0.3.294, Home Assistant lost each message for which a deploy or a stop fell into such a request. Delay and Batch lost none there, in 300 deploys and 20 stops under load; a test node lost its messages when we forced the moment.
+Seen in our own tests, on a server with Modcron 0.3.294: when we made a deploy or a stop fall into such a request, Home Assistant lost each message. We do not know how often this happens on its own. Delay and Batch lost none there, in 300 deploys and 20 stops under load. In a test of the engine alone, a test node lost its messages when we forced the moment.
 
 **Affects:** Modcron 0.3.264 and later
 
