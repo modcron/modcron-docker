@@ -547,6 +547,7 @@ These are limits by design; no change is planned. A refused message leaves by th
 - **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
+- **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power.
 - **One or two CPUs:** A node that computes holds up other flows for up to one second.
 - **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.
 - **MQTT In, repeated messages:** MQTT In can deliver a message twice when the server is short of memory (at-least-once delivery, with Keep messages while away on).
