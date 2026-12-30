@@ -649,7 +649,7 @@ For Google Calendar In and Google Drive In, we have no tested way to get the mis
 
 **Affects:** Google plugin 0.5.5 and earlier
 
-**Workaround:** If a Gmail In is Hard failed, read [issue 87](#issue-87) before you update. Then update the Google plugin to 0.6.0 in Settings › Plugins.
+**Workaround:** If a Gmail In is Hard failed, first read "Google triggers can lose mail or changes while every call to Google is refused" on this page. Then update the Google plugin to 0.6.0 in Settings › Plugins.
 
 **Fix:** Fixed in Google plugin 0.6.0
 
