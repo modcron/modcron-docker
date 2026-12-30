@@ -44,6 +44,20 @@ Seen only in our own tests, with a test trigger; and rarely, even with resets ai
 
 **Fix:** In progress
 
+### A save in Saved inboxes cannot be restored, although there is room for it {#issue-97}
+
+**What happens:** At a start, the server set waiting messages aside, because the inboxes had no room for them: they are in Saved inboxes. Restoring the save is refused, although the messages would fit now. The error names far more memory than the save needs, for example "This save needs about 2.8 GB once loaded; the inboxes have 300 MB free of 300 MB" for a save of 93 MB. The save stays in Saved inboxes, also after a restart, and nothing is lost.
+
+**Trigger:** Many messages in the save come from one large message, for example the parts of a Split. The server counts what they share again for each of them.
+
+Seen only in our own tests, with Modcron 26.12.0, 512 MB and 1 GB of memory, and 3,000 parts from 100 arrays. That older versions have the fault too is from the code.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Leave the save in Saved inboxes, and do not discard it. Do not raise the limit (modcron.inboxes.memory) for it: the size in the error is far more than the save holds. A restart does not put the messages back into the inboxes.
+
+**Fix:** In progress
+
 ### A node that is stopped just before it begins to wait can lose messages {#issue-90}
 
 **What happens:** The messages that the node has in hand leave by its error output instead of being kept. If the error output is not connected, they are lost. Most nodes then lose the message they are working on; by the code, Batch loses all messages it has collected so far.
@@ -68,13 +82,17 @@ Seen in our own tests, on a server with Modcron 0.3.294: when we made a deploy o
 
 ### JS Function nodes with a backlog can hold up other nodes and HTTP calls {#issue-94}
 
-**What happens:** Other nodes wait a long time or handle nothing until the backlog is done. An HTTP Request node can fail meanwhile, for example with "The call took longer than 30 seconds". A busy JS Function node can fail a message too, with "The script ran longer than the time limit of 1000 ms", although its own work was short (100 ms a message in our tests). A message that fails leaves by the node's error output.
+**What happens:** Other nodes wait a long time or handle nothing until the backlog is done. An HTTP Request node can fail meanwhile, for example with "The call took longer than 30 seconds". A busy JS Function node can fail a message too, with "The script ran longer than the time limit of 1000 ms", although its own work was short (100 milliseconds a message in our tests). A message that fails leaves by the node's error output.
 
 **Trigger:** As many JS Function nodes as the server has shared threads (the threads that the work of the nodes shares) work through a backlog at the same time. That is four with our image on 2 CPUs and by default on 4 CPUs, and two on 2 CPUs without the image.
 
-Seen only in our own tests, with Modcron 0.3.294, 512 MB of memory and four shared threads. With three busy nodes, the calls of an HTTP Request node were not held up. With four, they waited up to about a minute, and some failed. With eight, they waited up to about a minute and a half, some failed, and in some runs none of the 25 calls arrived within 100 seconds. That older Modcron versions have the fault too is from the code.
+Seen only in our own tests, with Modcron 0.3.294, 512 MB of memory and four shared threads. With three busy nodes, the calls of an HTTP Request node were not held up. With four, they waited up to about a minute, some failed, and in one run none of the 25 calls arrived within 60 seconds. With eight, they waited up to about a minute and a half, some failed, and in some runs none of the 25 calls arrived within 100 seconds. That older Modcron versions have the fault too is from the code.
 
 **Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Set Script time limit (milliseconds) of the busy JS Function nodes to 10000. In our tests on 2 CPUs (one test each), with scripts that compute for about 100 milliseconds a message, no call was then held up and no script failed with 8, 32 and 64 such nodes. With 80, the calls were held up again: a server gives at most 64 nodes a thread of their own by default (modcron.engine.own-threads).
+
+The limit applies to every message of those nodes: a script that does not end is then stopped after 10 seconds instead of 1 second.
 
 **Fix:** Planned
 
@@ -196,7 +214,7 @@ Letting the two nodes run one after the other avoids the block, as long as the m
 
 **Trigger:** The body limit (modcron.http.flow-body-bytes) is raised, and several large bodies arrive at the same time. By the code, this does not happen with the default limit.
 
-Seen only in our own tests, with Modcron 0.3.284, 512 MB of memory, the limit at 100 MB, four senders and bodies of 23.5 MB. A body of more than about 24 MB is always refused there, however high the limit is set.
+Seen only in our own tests, with Modcron 0.3.284 and 0.3.294, 512 MB of memory, the limit at 100 MB, four senders and bodies of 20 and 23.5 MB. A body of more than about 24 MB is always refused there, however high the limit is set.
 
 **Affects:** Modcron 0.3.264 and later
 
