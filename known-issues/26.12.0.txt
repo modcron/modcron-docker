@@ -56,6 +56,8 @@ Seen only in our own tests, with Modcron 26.12.0, 512 MB and 1 GB of memory, and
 
 **Workaround:** Leave the save in Saved inboxes, and do not discard it. Do not raise the limit (modcron.inboxes.memory) for it: the size in the error is far more than the save holds. A restart does not put the messages back into the inboxes.
 
+In our test, a test version with the correction restored all 3,000 messages. The update alone does not restore the save: press Restore.
+
 **Fix:** In progress
 
 ### A node that is stopped just before it begins to wait can lose messages {#issue-90}
@@ -695,7 +697,7 @@ These are limits by design; no change is planned. A refused message leaves by th
 - **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
-- **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power.
+- **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power. With Keep waiting messages on disk on (Engine tab), a node keeps the messages that had waited longer than its Write after time and were not finished; it handles them after the next start. A message that had waited less than that time is lost with the setting on, too. A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
 - **One CPU:** A node that computes can hold up other flows. We have not measured for how long.
 - **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.
 - **MQTT In, repeated messages:** MQTT In can deliver a message twice when the server is short of memory (at-least-once delivery, with Keep messages while away on).
