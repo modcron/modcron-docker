@@ -142,6 +142,8 @@ Seen in our own tests with two Compare Lists nodes after the same trigger, each 
 
 **Workaround:** Send the refused message again from its source when the other node has finished. In our tests, it was then handled.
 
+Letting the two nodes run one after the other avoids the block, as long as the message does not grow too large on the way: the result of the first node travels along. In our tests, this worked with lists of 50,000 and 55,000 records; with 60,000, the second node refused the message, and sending it again does not help then.
+
 **Fix:** Planned
 
 ### The UI cannot download some attachments, or cuts their name {#issue-7}
@@ -553,6 +555,20 @@ For Google Calendar In and Google Drive In, we have no tested way to get the mis
 **Affects:** Modcron 0.3.264 and later
 
 **Fix:** In progress
+
+### Bridge library: files of a call that is given up fill the app's disk {#issue-92}
+
+**What happens:** When Modcron gives up a call to an app that uses the Modcron Bridge library, the app can keep the files that came with the call on its disk until its next start. They are in the folder incoming of its data folder (data/bridge/incoming by default in a Spring Boot app). If this happens again and again, the disk fills. The Modcron server is not affected.
+
+**Trigger:** Modcron calls the app with a file and gives the call up while it waits in the app behind another message with the same name.
+
+The fault was seen in our own tests, with the library before the fix; that the released versions have it is from the code.
+
+**Affects:** Modcron Bridge for Java 0.3.2 and earlier
+
+**Workaround:** Update the library in the app to 0.3.3.
+
+**Fix:** Fixed in Modcron Bridge for Java 0.3.3
 
 ### HTTP In turns very large JSON numbers into text {#issue-57}
 
