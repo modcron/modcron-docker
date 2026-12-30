@@ -165,6 +165,22 @@ Reloading the page or pressing Discard does not bring the change back; Discard a
 
 **Fix:** In progress
 
+### A change can be saved to another server if you disconnect before it is saved {#issue-117}
+
+**What happens:** The UI writes the change through the next connection. If the server that you connect to then has a flow with the same id, for example because it is a copy of the first one, the change goes into the draft of that flow. The page shows it there as your change, with the mark "saved". If the other server has no flow with this id, nothing is written.
+
+If it is the same server with another key that may change the flow, the change is saved with that key. The same goes for components and for the drawings of a namespace. Both are from the code, not run. Only the draft changes; nothing is deployed.
+
+**Trigger:** A change is still being saved when you disconnect in the UI and connect to another server or with another key. After that, the first server refuses the save because somebody else has changed the flow, or a second change to the same flow was waiting behind the first.
+
+Seen only in our own tests, with Modcron 0.3.294 (26.12.0): the refused save in the browser, with two servers; the waiting second change in a test of the UI's code. We have not run older versions.
+
+**Affects:** Modcron 0.3.294 and later
+
+**Workaround:** Wait until the mark says "saved" before you disconnect. In our test, nothing was then written to the other server.
+
+**Fix:** In progress
+
 ### File Write can write outside the configured folder {#issue-5}
 
 **What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. By the code, the File node and XLSX Write do the same.
@@ -223,13 +239,13 @@ If you do not update: leave modcron.files.allow-any-path at its default, false. 
 
 **Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
 
-Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings: after about 25 minutes of a load made for the test, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In a longer test, the server ran out of memory and stopped after about 38 minutes. We do not know yet whether the wrong count caused that. We have not run older versions.
+Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings: after about 25 minutes of a load made for the test, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes. We do not know yet whether the wrong count caused that. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
 
 **Workaround:** Restart the server: in our test, the count was then right again, and the waiting messages were kept. It can happen again under the same load.
 
-Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503): in our test, 370 of 761 new messages were refused, and none with the limit set.
+Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503).
 
 **Fix:** In progress
 
@@ -248,6 +264,20 @@ Seen in our own tests with two Compare Lists nodes after the same trigger, each 
 Letting the two nodes run one after the other avoids the block, as long as the message does not grow too large on the way: the result of the first node travels along. In our tests, this worked with lists of 50,000 and 55,000 records; with 60,000, the second node refused the message, and sending it again does not help then.
 
 **Fix:** Planned
+
+### A node can keep one large message in memory after handling it {#issue-118}
+
+**What happens:** The node keeps the message in memory, with its attachments, also after it has handled further messages. It is gone at the latest when the server is restarted. The memory that the server reports for the inboxes does not include it.
+
+From the code, not run, this does not grow: a node keeps at most one such message for each of its workers.
+
+**Trigger:** Own thread of the node is Auto, and the node works on a message for more than about a second, so that the server gives it a thread of its own. The node keeps that message.
+
+Seen only in our own tests with Modcron 0.3.294 (26.12.0), not on a whole server. We have not run older versions.
+
+**Affects:** Modcron 0.3.294 and later
+
+**Fix:** In progress
 
 ### Two results that are too large can keep the results of other nodes from reaching a node for a time {#issue-112}
 
