@@ -71,6 +71,8 @@ Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a t
 
 **Workaround:** Sign in to the service again. If the client secret is wrong or has expired, correct it first.
 
+A Microsoft 365 trigger that is Hard failed by then does not start by itself: reset it after you have signed in. In our test with Microsoft 365 plugin 0.6.4, it then sent what had come in meanwhile.
+
 **Fix:** In progress
 
 ### A save in Saved inboxes cannot be restored, although there is room for it {#issue-97}
@@ -126,6 +128,24 @@ Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a J
 **Workaround:** Change Time limit per message (seconds) in the Engine tab, or the node's configuration (for example, add a comment to the script of a JS Function node), in the same deploy as Own thread or in a later one: the change of Own thread then takes effect.
 
 Or restart the server.
+
+**Fix:** In progress
+
+### When two people edit the same flow, an older value can replace a newer one {#issue-106}
+
+**What happens:** The UI saves an older value of the other person over the newer one, or brings back a node that the other person removed. The mark says "saved", and a banner says "also changed by them, yours kept", although you did not change that value yourself. The newer value is gone from the draft; if it was deployed before, it is still in that version.
+
+Reloading the page after "not saved" does not prevent this: in our tests, the reload itself saved the older value.
+
+**Trigger:** Two people, or two tabs, change the same flow at the same time. The saves of one of them are refused five times in a row ("not saved: Flow … changed since revision …"), and the other one changes the same field again. Then the first one makes another change or reloads the page.
+
+Seen only in our own tests, where we forced the five refusals, with Modcron 0.3.294 (26.12.0). That a removed node comes back was seen in a test of the code of its UI only, not in the browser. That older versions have the issue too is from the code, not run.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it. Afterwards, ask the other person to check the latest changes and to enter them again if they are missing; in our test, they were then kept.
+
+Do not press Discard: it sets the whole draft, in all namespaces, back to the running version, so the changes of the other person that are not deployed are gone, too. Undo is not available after "not saved".
 
 **Fix:** In progress
 
@@ -197,6 +217,18 @@ Letting the two nodes run one after the other avoids the block, as long as the m
 
 **Fix:** Planned
 
+### Two results that are too large can keep the results of other nodes from reaching a node for a time {#issue-112}
+
+**What happens:** The node gets no results from other nodes until the result wait ends (30 seconds by default). Both large results are then refused, where one would have been enough. Each refused result leaves by the error output of the node that sent it.
+
+**Trigger:** The memory of the inboxes is full, two results that are too large wait for the same node, and one more result from another node is sent to that node at the wrong moment.
+
+Seen only in our own tests of the code of Modcron 0.3.294 (26.12.0), with test nodes and a shorter result wait, not on a whole server. We have not run older versions.
+
+**Affects:** Modcron 0.3.294 and later
+
+**Fix:** In progress
+
 ### The UI cannot download some attachments, or cuts their name {#issue-7}
 
 **What happens:** The download of an attachment from the UI can fail when its name contains %, for example a%b.txt. By the code, it fails with / too, for example a/b.txt. When the name contains ;, the file is saved with the name cut at that character; its content is right. The attachment on the message is not changed.
@@ -254,6 +286,20 @@ Seen only in our own tests, with Modcron 0.3.284 and 0.3.294, 512 MB of memory, 
 **Affects:** Modcron 0.3.264 and later
 
 **Workaround:** Send the body again when no other large body is being received. In our tests, it was then taken.
+
+**Fix:** In progress
+
+### HTTP In and stores turn very large JSON numbers into text {#issue-57}
+
+**What happens:** The number becomes the text "Infinity" or "-Infinity": in the message that HTTP In sends into the flow, or in the record of the store. The digits cannot be brought back. The caller gets a normal answer, and neither the server log nor the node log has a warning.
+
+**Trigger:** HTTP In receives a JSON body with a number outside the range of a 64-bit floating-point number (about 1.8 × 10^308), or the Server API or an import writes such a number to a store.
+
+Seen in our own tests with Modcron 0.3.294 (26.12.0) and standard nodes 0.19.1. That older versions have the issue too is from the code, not run.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Send such a value as text, in quotes. In our tests, it arrived unchanged by HTTP In, and stores kept it unchanged, too.
 
 **Fix:** In progress
 
@@ -463,11 +509,15 @@ Seen only in our own tests, with standard nodes 0.19.0.
 
 ### MQTT In ends up Hard failed after the broker refuses it {#issue-21}
 
-**What happens:** The node crashes at the first refusal, is restarted 3 times and is then Hard failed. It does not reconnect by itself.
+**What happens:** The node crashes at the first refusal, is started again 3 times within about 5 and a half minutes and is then Hard failed. From then on, it does not reconnect by itself, also not after you have corrected only the password in the service, with or without a deploy.
 
-**Trigger:** The broker refuses the sign-in, the client id, the protocol version or the subscription. This is from the code; we have not seen it happen.
+**Trigger:** The broker refuses the sign-in, the client id, the protocol version or the subscription.
+
+Seen to the end in our own tests with a refused password, with standard nodes 0.19.2, Modcron 0.3.294 (26.12.0) and a stand-in for the broker. With standard nodes 0.19.1, we saw the first 3 crashes, also for a refused client id and a refused subscription. The refused protocol version, and versions before 0.19.1, are from the code, not run.
 
 **Affects:** Standard nodes 0.18.4 and later
+
+**Workaround:** Correct the cause, for example the password in the service, then reset the node. In our test, disabling and enabling the node did not help.
 
 **Fix:** In progress
 
@@ -605,6 +655,30 @@ Or leave it on, and stop the server, deploy a change to these nodes or update th
 
 **Fix:** In progress
 
+### S3 nodes can take a web page for the answer of the storage service {#issue-98}
+
+**What happens:** S3 In: a node that looks into the bucket for the first time while the service answers with a web page takes it for empty. When the service answers correctly again, the node sends all objects as new, also those that were there before. No alarm is raised.
+
+List of the S3 node gives a normal result with 0 objects, on the normal output and without an error. A flow that deletes or creates something by this list then acts on a wrong answer.
+
+Copy of the S3 node says that the object is copied, although it may not be.
+
+An S3 In that was already running finds nothing new while this lasts and raises no alarm. In our tests, it did not send earlier objects again afterwards, and it sent an object that was added in the meantime once.
+
+**Trigger:** The storage service, or something between it and Modcron, answers with status 200 and a web page instead of its own answer, for example a maintenance page. S3 In sends all objects when this happens at its first look after it was added, or after its prefix was changed, although it is set to send only new objects. From the code, not run, a changed bucket does the same. A restart of the server or a changed poll interval did not do it in our tests.
+
+Seen only in our own tests, with the S3 plugin 0.2.0, on Modcron 0.3.284 and 0.3.294 (26.12.0), and a stand-in for the storage service.
+
+**Affects:** S3 storage nodes 0.2.0 and earlier
+
+**Workaround:** For List: put a Router after the S3 node that lets a message through only when payload.s3.count is greater than 0. A list that is really empty is then not let through either.
+
+For S3 In: before you add a new S3 In, or change its bucket or prefix, check with List of the S3 node that the bucket shows its objects.
+
+If an S3 In had its first look while the service answered with a web page, and the service still does: remove the node and deploy. Add it again once List shows the objects. In our test, after it was added again, it sent only new objects. Disabling the node and enabling it later does not help: in our test, it then sent the old objects.
+
+**Fix:** In progress
+
 ### Some nodes can do part of their work twice after a stop, a deploy or an update {#issue-100}
 
 **What happens:** The node handles the message again from the beginning, although it has done a part of the work already. That part is then done twice, without a message in the log. In our tests, the message left by the normal output, once.
@@ -616,10 +690,11 @@ Seen only in our own tests, with Modcron 26.12.0 and a stand-in for each service
 - Notion (plugin 0.1.2), create a page with more than 100 blocks: two pages, the first with only a part of the blocks.
 - Notion (plugin 0.1.2), append more than 100 blocks: the first blocks twice.
 - Airtable (plugin 0.1.3), create with more than 10 records: the first records twice.
+- Telegram (plugin 0.3.1), send a message of more than 4,096 characters with Split long text on, when Telegram asks the node to wait: the first parts twice. By the code, the same happens when Telegram cannot be reached.
 
 By the code, these nodes are concerned too; we have not run them:
 
-- Telegram with Split long text, and InfluxDB Write with more points than one request holds, when the service asks the node to wait or cannot be reached: the first parts, or the first points that have no time of their own, twice.
+- InfluxDB Write with more points than one request holds, when the service asks the node to wait or cannot be reached: the first points that have no time of their own, twice.
 - Microsoft Mail, adding several attachments to a draft, when Microsoft asks the node to wait: the first files are on the draft twice.
 - MCP Call with servers that use sessions, when the request that ends the session has to be tried again: the tool is called twice.
 - SOAR Bot (ask), and SOAR Integration Bot when it waits longer than 120 seconds, when they pause between two looks for the answer: the message is sent to the bot twice.
@@ -628,7 +703,7 @@ By the code, these nodes are concerned too; we have not run them:
 
 **Workaround:** Stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
 
-**Fix:** In progress for Notion and Airtable; planned for the others
+**Fix:** In progress for Notion, Airtable and Telegram; planned for the others
 
 ### Large downloads can stop the server {#issue-28}
 
@@ -698,6 +773,20 @@ For Google Calendar In and Google Drive In, we have no tested way to get the mis
 
 **Fix:** Fixed in Google plugin 0.6.0
 
+### Microsoft 365 triggers stay Hard failed after a new sign-in {#issue-114}
+
+**What happens:** After a Microsoft 365 service was signed out, its triggers become Hard failed, and a new sign-in alone does not start them again. Nothing is lost: what has come in meanwhile is sent after a reset.
+
+**Trigger:** The Microsoft 365 service is signed out, for example because the consent was revoked or Microsoft refused to renew the access, and nobody signs in again before the trigger is Hard failed (after 4 crashes in a row).
+
+Seen only in our own tests, with Microsoft 365 plugin 0.6.4, the code of Modcron 0.3.294 (26.12.0) and stand-ins for Microsoft, after one refused renewal of the access. That a revoked consent does the same is from the code.
+
+**Affects:** Microsoft 365 plugin 0.6.4
+
+**Workaround:** Sign in to the service again, then reset the node.
+
+**Fix:** In progress
+
 ### Google Drive In can skip changes after an error at Google {#issue-80}
 
 **What happens:** Changes made between the last good poll and the error are not sent. The node log says "Drive no longer accepts the page token", although the saved place was still valid.
@@ -733,18 +822,6 @@ The fault was seen in our own tests, with the library before the fix; that the r
 **Workaround:** Update the library in the app to 0.3.3.
 
 **Fix:** Fixed in Modcron Bridge for Java 0.3.3
-
-### HTTP In turns very large JSON numbers into text {#issue-57}
-
-**What happens:** The flow receives the text "Infinity" or "-Infinity" instead of the number. The caller gets a normal answer, and the server log has no warning or error.
-
-**Trigger:** A number in a JSON body is outside the range of a 64-bit floating-point number (about 1.8 × 10^308).
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** Send such a value as text; it arrives unchanged.
-
-**Fix:** In progress
 
 ## Going back to an older version
 
