@@ -98,6 +98,18 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** In progress
 
+### HTTP In can refuse a large body that follows another one at once {#issue-85}
+
+**What happens:** HTTP In answers with 503 ("Busy: too many request bodies at once"), although nobody else is sending. The body is not taken; nothing else is lost.
+
+**Trigger:** A sender posts a large body, gets its answer and sends the next large body at once. Seen only in our own tests, with a new connection for each body, bodies of 8 MB and more, Modcron 0.3.294 and 512 MB of memory.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Send the body again after the time in the Retry-After header; in our tests, it was then taken.
+
+**Fix:** In progress
+
 ## Servers with less than 512 MB of memory
 
 You are not affected if the server has 512 MB of memory or more. The image sets 512 MB on a machine with more than 1 GB.
