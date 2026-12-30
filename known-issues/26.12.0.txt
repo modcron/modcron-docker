@@ -14,7 +14,7 @@ Other nodes wait, too. An HTTP Request node can fail meanwhile, for example with
 
 **Trigger:** As many JS Function nodes as the server has shared threads (the threads that nodes share) work through a backlog at the same time. That is four with our image on 2 CPUs and by default on 4 CPUs, and two on 2 CPUs without the image.
 
-Seen only in our own tests, all with Modcron 0.3.294 (26.12.0), 2 CPUs and 512 MB of memory. While the backlog lasted, 90 webhooks were sent and 45 scheduled runs were due:
+Seen only in our own tests, all with Modcron 26.12.0, 2 CPUs and 512 MB of memory. While the backlog lasted, 90 webhooks were sent and 45 scheduled runs were due:
 
 - Four shared threads, as in our image, and 4 nodes with a backlog (two runs): 69 and 16 webhooks were answered, and 1 and 0 scheduled runs happened.
 - Four shared threads and 8 nodes with a backlog (two runs): all webhooks were answered, most of them late (only after the caller had waited more than 10 seconds); 4 and 5 scheduled runs happened.
@@ -27,7 +27,7 @@ That Modcron versions before 0.3.294 have the issue too is from the code, not ru
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 0.3.294 (26.12.0).
+**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 26.12.0.
 
 More shared threads than JS Function nodes with a backlog: add -Djdk.virtualThreadScheduler.parallelism=16 to the environment variable JAVA_TOOL_OPTIONS and restart the server. With 8 such nodes and 16 threads, and with 3 nodes and 8 threads (two runs each), all webhooks were answered at once, all scheduled runs happened and no script failed. With 8 nodes and 8 threads, the issue was back. We have not run more than 16 threads.
 
@@ -139,11 +139,11 @@ Or restart the server.
 
 **Trigger:** Two people work in the same draft. Somebody else changes a flow, and the UI reads the draft again. While it reads, you change another flow, and that change is saved before the answer arrives: for example with a large draft or over a slow connection.
 
-Seen only in our own tests, in a browser with Modcron 0.3.294 (26.12.0); we delayed the server's answer on purpose. We have not run older versions.
+Seen only in our own tests, in a browser with Modcron 26.12.0; we delayed the server's answer on purpose. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
 
-**Workaround:** If a change of yours disappears from the page, check that the mark says "saved", then reload the page before you change this flow again. In our tests, the saved change was then there again.
+**Workaround:** If a change of yours disappears from the page, check that the mark says "saved", then reload the page before you change this flow again. In our tests, the saved change was then there again, and it was kept when we changed the flow further.
 
 **Fix:** In progress
 
@@ -155,7 +155,7 @@ Reloading the page after "not saved" does not prevent this: in our tests, the re
 
 **Trigger:** Two people, or two tabs, change the same flow at the same time. The saves of one of them are refused five times in a row ("not saved: Flow … changed since revision …"), and the other one changes the same field again. Then the first one makes another change or reloads the page.
 
-Seen only in our own tests, where we forced the five refusals, with Modcron 0.3.294 (26.12.0). That a removed node comes back was seen in a test of the code of its UI only, not in the browser. That older versions have the issue too is from the code, not run.
+Seen only in our own tests, where we forced the five refusals, with Modcron 26.12.0. That a removed node comes back was seen in a test of the code of its UI only, not in the browser. That older versions have the issue too is from the code, not run.
 
 **Affects:** Modcron 0.3.264 and later
 
@@ -171,7 +171,7 @@ Do not press Discard: it sets the whole draft, in all namespaces, back to the ru
 
 **Trigger:** One of your saves failed, for example because the storage is full (507) or the server answered with an error (500), or because somebody else changed the same flow five times in a row while you saved. Then the draft or the running version changes.
 
-Seen only in our own tests, where we made the save fail, with Modcron 0.3.294 (26.12.0): with 507 in the browser, and after five refused saves in a test of the code of the same UI. The error 500 is from the code, not run, and so is that older versions have the issue too.
+Seen only in our own tests, where we made the save fail, with Modcron 26.12.0: with 507 in the browser, and after five refused saves in a test of the code of the same UI. The error 500 is from the code, not run, and so is that older versions have the issue too.
 
 **Affects:** Modcron 0.3.264 and later
 
@@ -189,7 +189,7 @@ If it is the same server with another key that may change the flow, the change i
 
 **Trigger:** A change is still being saved when you disconnect in the UI and connect to another server or with another key. After that, the first server refuses the save because somebody else has changed the flow, or a second change to the same flow was waiting behind the first.
 
-Seen only in our own tests, with Modcron 0.3.294 (26.12.0): the refused save in the browser, with two servers; the waiting second change in a test of the UI's code. We have not run older versions.
+Seen only in our own tests, with Modcron 26.12.0: the refused save in the browser, with two servers; the waiting second change in a test of the UI's code. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
 
@@ -245,7 +245,7 @@ There are two causes. The server's count of the memory that the inboxes hold fal
 
 **Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
 
-Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes; there, each message was a list of 8,000 to 24,000 small records. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
+Seen only in our own tests, with Modcron 26.12.0, 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes; there, each message was a list of 8,000 to 24,000 small records. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
 
@@ -265,7 +265,7 @@ From the code, not run, this does not grow: a node keeps at most one such messag
 
 **Trigger:** Own thread of the node is Auto, and the node works on a message for more than about a second, so that the server gives it a thread of its own. The node keeps that message.
 
-Seen only in our own tests with Modcron 0.3.294 (26.12.0), not on a whole server. We have not run older versions.
+Seen only in our own tests with Modcron 26.12.0, not on a whole server. We have not run older versions.
 
 **Affects:** Modcron 0.3.294 and later
 
@@ -327,7 +327,7 @@ To avoid it, set Own thread to Always on nodes that work on a message for a long
 
 **Trigger:** HTTP In receives a JSON body with a number outside the range of a 64-bit floating-point number (about 1.8 × 10^308), or the Server API or an import writes such a number to a store.
 
-Seen in our own tests with Modcron 0.3.294 (26.12.0) and standard nodes 0.19.1. That older versions have the issue too is from the code, not run.
+Seen in our own tests with Modcron 26.12.0 and standard nodes 0.19.1. That older versions have the issue too is from the code, not run.
 
 **Affects:** Modcron 0.3.264 and later
 
@@ -382,8 +382,6 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 **What happens:** The server closes the client's connection with code 1013 and the reason "too slow: the client does not read what is sent", although the client reads everything. The message is not sent.
 
 When WebSocket Out sends to one connection, the message leaves by its error output. When it sends to a path, the message leaves by the normal output, although not every client got it; only the node log says so.
-
-While clients that do not read hold the memory that the server keeps for requests and WebSocket messages, the server can also refuse requests with large bodies (503). In our tests, with Modcron 26.12.0 and the default setting of that memory, it refused such requests for about 4 to 18 seconds; in some runs, it refused none.
 
 **Trigger:** A client is connected to a WebSocket path of the server, and the memory that the server keeps for requests and WebSocket messages (modcron.http.in-flight-bytes) is used up at the moment when the server sends to the client, for example by a few large requests at the same time. By the code, it can also happen when the server sends one very large message.
 
@@ -507,7 +505,7 @@ Seen only in our own tests, with standard nodes 0.19.0.
 
 **Trigger:** The broker refuses the sign-in, the client id, the protocol version or the subscription.
 
-Seen to the end in our own tests with a refused password, with standard nodes 0.19.2, Modcron 0.3.294 (26.12.0) and a stand-in for the broker. With standard nodes 0.19.1, we saw the first 3 crashes, also for a refused client id and a refused subscription. The refused protocol version, and versions before 0.19.1, are from the code, not run.
+Seen to the end in our own tests with a refused password, with standard nodes 0.19.2, Modcron 26.12.0 and a stand-in for the broker. With standard nodes 0.19.1, we saw the first 3 crashes, also for a refused client id and a refused subscription. The refused protocol version, and versions before 0.19.1, are from the code, not run.
 
 **Affects:** Standard nodes 0.18.4 and later
 
@@ -618,16 +616,18 @@ With the default settings, the 5 tries take about 4 minutes, and about 40 second
 - Mail In (Email plugin 0.4.0 and 0.4.1), also when the password is missing
 - FTP In (FTP nodes 0.3.0), also when the password is missing at a start of the server
 - UniFi In (UniFi plugin 0.2.0)
-- SOAR Group In (SOAR plugin 0.9.0 and 0.9.1); from the code, not run, also SOAR Datatable In, SOAR Datatable In (integration) and SOAR Bot In (integration)
+- SOAR Group In, SOAR Datatable In, SOAR Datatable In (integration) and SOAR Bot In (integration) (SOAR plugin 0.9.0 and 0.9.1)
 - Gmail In, Google Calendar In and Google Drive In (Google plugin 0.6.0 and 0.6.1)
 
-Seen only in our own tests, with stand-ins for the services, on Modcron 0.3.294 (26.12.0). With SOAR plugin 0.9.0, we have not run the reset.
+Seen only in our own tests, with stand-ins for the services, on Modcron 26.12.0. With SOAR plugin 0.9.0, we have run only SOAR Group In, and not the reset.
 
 **Affects:** Email plugin 0.4.0 and 0.4.1, FTP nodes 0.3.0, UniFi plugin 0.2.0, SOAR plugin 0.9.0 and 0.9.1, and Google plugin 0.6.0 and 0.6.1 with Modcron 0.3.264 and later
 
-**Workaround:** Correct the password or key, or sign the service in again, then reset the node. In our tests, everything that had come in meanwhile then arrived once.
+**Workaround:** SOAR: update to SOAR plugin 0.9.2 when no SOAR Bot node is waiting for a reply (otherwise the bot gets that message once more). The triggers then go on by themselves once the key in the service is corrected. In our tests with SOAR plugin 0.9.2, what had come in meanwhile then arrived once.
 
-**Fix:** In progress
+The others: correct the password or key, or sign the service in again, then reset the node. In our tests, everything that had come in meanwhile then arrived once.
+
+**Fix:** In progress for the Email, UniFi and Google plugins and the FTP nodes; fixed in SOAR plugin 0.9.2
 
 ### FTP In stops after the FTP server refuses to list the folder {#issue-79}
 
@@ -653,7 +653,7 @@ Delete says that the object is deleted, although it is still there.
 
 **Trigger:** The storage service, or something between it and Modcron, answers with status 200 and a web page instead of its own answer, for example a maintenance page.
 
-Seen only in our own tests, with S3 storage nodes 0.2.0 and a stand-in for the storage service: Put on Modcron 0.3.284 and 0.3.294 (26.12.0), Get, Delete and the workaround on Modcron 0.3.284.
+Seen only in our own tests, with S3 storage nodes 0.2.0 and a stand-in for the storage service: Put on Modcron 0.3.284 and 26.12.0, Get, Delete and the workaround on Modcron 0.3.284.
 
 **Affects:** S3 storage nodes 0.2.0 and earlier
 
@@ -697,7 +697,7 @@ An S3 In that was already running finds nothing new while this lasts and raises 
 
 **Trigger:** The storage service, or something between it and Modcron, answers with status 200 and a web page instead of its own answer, for example a maintenance page. S3 In sends all objects when this happens at its first look after it was added, or after its prefix was changed, although it is set to send only new objects. From the code, not run, a changed bucket does the same. A restart of the server or a changed poll interval did not do it in our tests.
 
-Seen only in our own tests, with the S3 plugin 0.2.0, on Modcron 0.3.284 and 0.3.294 (26.12.0), and a stand-in for the storage service.
+Seen only in our own tests, with the S3 plugin 0.2.0, on Modcron 0.3.284 and 26.12.0, and a stand-in for the storage service.
 
 **Affects:** S3 storage nodes 0.2.0 and earlier
 
@@ -726,15 +726,17 @@ Seen only in our own tests, with Modcron 26.12.0 and a stand-in for each service
 - Microsoft Mail (Microsoft 365 plugin 0.6.4), adding several attachments to a draft, when Microsoft asks the node to wait: the first files are on the draft twice.
 - SOAR Bot (SOAR plugin 0.9.1), ask, when it pauses between two looks for the answer: the message is sent to the bot twice. SOAR Bot (integration) does the same when Wait for the reply is longer than 120 seconds.
 
-**Affects:** Notion plugin 0.1.2 and earlier, Airtable plugin 0.1.3 and earlier, InfluxDB plugin 0.1.0, and the MCP, SOAR, Telegram and Microsoft 365 plugins (all versions released so far) with Modcron 0.3.264 and later
+**Affects:** Notion plugin 0.1.2 and earlier, Airtable plugin 0.1.3 and earlier, InfluxDB plugin 0.1.0, SOAR plugin 0.9.1 and earlier, and the MCP, Telegram and Microsoft 365 plugins (all versions released so far) with Modcron 0.3.264 and later
 
-**Workaround:** Notion, Airtable and InfluxDB: update to Notion plugin 0.1.3, Airtable plugin 0.1.4 and InfluxDB plugin 0.1.1 when none of their nodes is working on a message: if the update comes between two requests, that message can be sent once more from the beginning. Connect the error output of these nodes: a message that a stop, a deploy or an update cuts off later goes there. The error, or the node log if it came during a request, says how much was sent.
+**Workaround:** SOAR: update to SOAR plugin 0.9.2 when no SOAR Bot node is waiting for a reply: if the update comes while one waits, the bot gets that message once more. After a later stop, deploy or update, the node goes on waiting for the reply to the same message. If a stop comes during a request, the message leaves by the error output, and the bot does not get it again.
 
-With these versions, some of a message can still be sent twice in two cases: the server is killed before the node has saved how much was sent, and Keep waiting messages on disk is on; or the node's context is full.
+Notion, Airtable and InfluxDB: update to Notion plugin 0.1.3, Airtable plugin 0.1.4 and InfluxDB plugin 0.1.1 when none of their nodes is working on a message: if the update comes between two requests, that message can be sent once more from the beginning. Connect the error output of these nodes: a message that a stop, a deploy or an update cuts off later goes there. The error, or the node log if it came during a request, says how much was sent.
+
+With these versions, some of a message can still be sent twice in two cases: the server is killed before the node has saved what was sent, and Keep waiting messages on disk is on; or the node's context is full.
 
 The others: stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
 
-**Fix:** In progress for Telegram, MCP, Microsoft 365 and SOAR; fixed in Notion plugin 0.1.3, Airtable plugin 0.1.4 and InfluxDB plugin 0.1.1
+**Fix:** In progress for Telegram, MCP and Microsoft 365; fixed in Notion plugin 0.1.3, Airtable plugin 0.1.4, InfluxDB plugin 0.1.1 and SOAR plugin 0.9.2
 
 ### Large downloads can stop the server {#issue-28}
 
@@ -756,7 +758,21 @@ The others: stop the server, deploy a change to these nodes or update the plugin
 
 **Affects:** MySQL/MariaDB and PostgreSQL plugins (all versions released so far) with Modcron 0.3.264 and later
 
-**Workaround:** With Modcron 0.3.265 or later, leave Own thread at its default, auto. We have not tested this on Modcron 0.3.264.
+**Workaround:** For writes in a transaction: with Modcron 0.3.265 or later, leave Own thread at its default, Auto. In our tests with a transaction of several statements, with the code of Modcron 0.3.265 and development versions of the plugins, no write was then saved after the message had been reported as interrupted. We have not tested this for a single statement without a transaction, nor on Modcron 0.3.264.
+
+**Fix:** In progress
+
+### PostgreSQL keeps only the last attachment of a bytea[] value {#issue-122}
+
+**What happens:** All elements of one bytea[] value get the same attachment name, and only the last one is kept. The others are missing from the message, without an error or a line in the log.
+
+**Trigger:** The setting bytea as attachment of a PostgreSQL node is on (it is off by default), and a column of the result is an array (bytea[]) with more than one element.
+
+Seen in our own test of the node with a real PostgreSQL server and an array of two elements, with a development version of the plugin. That PostgreSQL plugin 0.1.1 to 0.1.3 are affected is from the code, not run.
+
+**Affects:** PostgreSQL plugin 0.1.1 to 0.1.3
+
+**Workaround:** We have no tested way to prevent it.
 
 **Fix:** In progress
 
@@ -810,7 +826,7 @@ For Google Calendar In and Google Drive In, we have no tested way to get the mis
 
 **Trigger:** The Microsoft 365 service is signed out, for example because the consent was revoked or Microsoft refused to renew the access, and nobody signs in again before the trigger is Hard failed (after 4 crashes in a row).
 
-Seen only in our own tests, with Microsoft 365 plugin 0.6.4, the code of Modcron 0.3.294 (26.12.0) and stand-ins for Microsoft, after one refused renewal of the access. That a revoked consent does the same is from the code.
+Seen only in our own tests, with Microsoft 365 plugin 0.6.4, the code of Modcron 26.12.0 and stand-ins for Microsoft, after one refused renewal of the access. That a revoked consent does the same is from the code.
 
 **Affects:** Microsoft 365 plugin 0.6.4
 
@@ -945,7 +961,7 @@ You are affected only if you replace Modcron 26.12.0 by an older version.
 These are limits by design; no change is planned. A refused message leaves by the error output of the node, and is lost if that output is not connected.
 
 - **Less than 512 MB of memory:** Modcron is tested with 512 MB of memory and more. With less it runs, but limits are lower, and a flow with large messages, or with many at once, can stop it. An older compose.yaml of ours has the line mem_limit: 512m, which leaves the server 128 MB: remove that line and recreate the container (docker compose up -d --force-recreate).
-- **JSON of many small records:** It takes far more memory than its size as text: in our tests with Modcron 0.3.294 (26.12.0), the server counted about 18 to 21 times that size while such a message waits at a node, more for each further node it is sent on to at the same moment, and more again while a node works on it. If such messages are refused, give the server more memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too).
+- **JSON of many small records:** It takes far more memory than its size as text: in our tests with Modcron 26.12.0, the server counted about 18 to 21 times that size while such a message waits at a node, more for each further node it is sent on to at the same moment, and more again while a node works on it. If such messages are refused, give the server more memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too).
 - **Scripts:** A script in a JS Function or Native Function node can use more memory than the server has; the server then stops.
 - **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
