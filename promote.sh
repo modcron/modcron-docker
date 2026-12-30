@@ -154,10 +154,10 @@ echo "$LINE" | tee -a "$STATE/promotions.log"
 if [ "$CH" != bleeding ]; then
 python3 - "$STATE/channels.json" "$CH" "$N" "$NOW" "$PULL" "$REASON" <<'PY'
 import json, sys, os
-p, ch, n, now, pull, reason = sys.argv[1:]
+p, ch, n, now, pull, _reason = sys.argv[1:]
 d = json.load(open(p)) if os.path.exists(p) else {"format": 1, "sequence": 0, "moves": []}
 m = {"channel": ch, "number": n, "at": now, "kind": "pull-back" if pull == "1" else "promote"}
-if reason: m["reason"] = reason
+# the reason goes only into the log (promotions.log), never into the published list
 d["moves"].append(m); d["sequence"] += 1
 json.dump(d, open(p, "w"), indent=1)
 PY
