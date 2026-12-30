@@ -2,7 +2,7 @@
 
 Changes in Modcron, newest version first. The date is the day a version came to `edge`.
 
-## 0.3.294, not released yet
+## 0.3.294, not released
 
 ### Fixed
 

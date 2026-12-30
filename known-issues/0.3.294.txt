@@ -78,6 +78,16 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** In progress
 
+### A number with an extreme exponent in a CSV keeps Filter or List busy for a long time {#issue-83}
+
+**What happens:** The node works on that message for a long time, more than a minute in our tests, and the messages behind it wait. Other flows go on. A time limit on the node ends the message with an error; with List, the calculation can still use CPU for a while.
+
+**Trigger:** CSV with Types set to numbers-and-booleans reads a number with an extremely large or small exponent, and Filter in the mode more-than, or List with sum (from the code, also average), then calculates with it. Seen only in our own tests, with standard nodes 0.19.1.
+
+**Affects:** Standard nodes 0.18.4 and later
+
+**Fix:** In progress
+
 ### The first part of a secret can stay readable in a node's log {#issue-82}
 
 **What happens:** The first part of a secret may not be masked in the node's log. Anybody who may read the log can then see it.
@@ -102,7 +112,7 @@ An older `compose.yaml` of ours has the line `mem_limit: 512m`, which leaves the
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Give the server 512 MB of memory.
+**Workaround:** Give the server 512 MB of memory: remove the container's memory limit (on a machine with more than 1 GB of memory), or raise it to at least 1 GB. The image keeps about 450 MB of the limit for the rest of the process. If MODCRON_HEAP is set, set it to 512m or more.
 
 **Fix:** None planned: 512 MB is the smallest size we support; less is best effort
 
@@ -114,7 +124,7 @@ An older `compose.yaml` of ours has the line `mem_limit: 512m`, which leaves the
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Give the server 512 MB of memory.
+**Workaround:** Give the server 512 MB of memory: remove the container's memory limit (on a machine with more than 1 GB of memory), or raise it to at least 1 GB. The image keeps about 450 MB of the limit for the rest of the process. If MODCRON_HEAP is set, set it to 512m or more.
 
 **Fix:** None planned: 512 MB is the smallest size we support; less is best effort
 
@@ -178,11 +188,11 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 You are affected only if a flow uses MQTT In.
 
-### A very large JSON payload can stop the server {#issue-16}
+### A very large text message can stop the server {#issue-16}
 
-**What happens:** The server can run out of memory and stop.
+**What happens:** The server runs out of memory and stops.
 
-**Trigger:** Payload as is auto or json, and the message is one JSON text of more than 80 MB. We have not seen this happen.
+**Trigger:** MQTT In passes on a message of about 100 MB or more as text (Payload as is text, or it is auto and the message is not JSON), and the text contains characters outside Latin-1, such as Chinese characters or emoji. Seen only in our own tests, with standard nodes 0.19.1 and 512 MB of memory; we have not tested smaller messages of this kind. JSON messages of up to 200 MB did not stop the server.
 
 **Affects:** Standard nodes 0.18.4 and later
 
@@ -208,7 +218,7 @@ You are affected only if a flow uses MQTT In.
 
 **Affects:** Standard nodes 0.19.0 and later
 
-**Workaround:** Update when no QoS 2 messages are waiting. We ran this update from Modcron 0.3.272 to 0.3.284 only.
+**Workaround:** Update when no QoS 2 messages are waiting.
 
 **Fix:** None planned: it happens once, at the update
 
@@ -346,6 +356,16 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** Planned
 
+### Google Drive In can skip changes after an error at Google {#issue-80}
+
+**What happens:** Changes made between the last good poll and the error are not sent. The node log says "Drive no longer accepts the page token", although the saved place was still valid.
+
+**Trigger:** Google answers a poll with HTTP 400 or 404 for another reason than the saved place, and answers the request for a new place directly after it. Seen only in our own tests with a stand-in for Google; we do not know whether Google itself answers this way.
+
+**Affects:** Google plugin 0.5.5 and earlier
+
+**Fix:** In progress
+
 ### Ping reports a wrong result in the container image {#issue-32}
 
 **What happens:** A host that answers ping but drops TCP port 7 is reported as not reachable; a host that drops ping but refuses port 7 is reported as reachable.
@@ -366,7 +386,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Workaround:** Send such a value as text; it arrives unchanged.
 
-**Fix:** Planned
+**Fix:** In progress
 
 ## Going back to an older version
 
