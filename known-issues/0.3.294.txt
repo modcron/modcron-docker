@@ -98,6 +98,22 @@ The limit applies to every message of those nodes: a script that does not end is
 
 **Fix:** Planned
 
+### A change of only Own thread is deployed but does not take effect {#issue-101}
+
+**What happens:** The deploy succeeds, but the node goes on with the earlier choice. Resetting the node, or disabling and enabling it, does not bring the change in either.
+
+**Trigger:** In a deploy, Own thread (Engine tab: Auto, Always or Never) is the only change of the node.
+
+Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a JS Function node changed from Auto to Always. That the other choices and older Modcron versions have the fault too is from the code.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Restart the server: the change then takes effect.
+
+Or change Time limit per message (seconds) in the Engine tab, or the node's configuration (for example, add a comment to the script of a JS Function node), in the same deploy as Own thread.
+
+**Fix:** In progress
+
 ### File Write can write outside the configured folder {#issue-5}
 
 **What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. By the code, the File node and XLSX Write do the same.
@@ -180,11 +196,13 @@ Letting the two nodes run one after the other avoids the block, as long as the m
 
 ### A number with an extreme exponent in a CSV keeps Filter or List busy for a long time {#issue-83}
 
-**What happens:** The node works on that message for a long time, more than a minute in our tests, and the messages behind it wait. Other flows go on. A time limit on the node ends the message with an error; with List, the calculation can still use CPU for a while.
+**What happens:** The node works on that message for a long time, with List more than a minute in our tests, and the messages behind it wait. Other flows go on. A time limit on the node ends the message with an error; with List, the calculation can still use CPU for a while.
 
 **Trigger:** CSV with Types set to numbers-and-booleans reads a number with an extremely large or small exponent, and Filter in the mode more-than, or List with sum (from the code, also average), then calculates with it. Seen only in our own tests, with standard nodes 0.19.1.
 
 **Affects:** Standard nodes 0.18.4 and later
+
+**Workaround:** Reset the node: it then handles the next messages. The calculation that has begun is not stopped by the reset and uses CPU until it ends, with List for more than 30 seconds in our tests.
 
 **Fix:** In progress
 
@@ -456,7 +474,7 @@ You are affected only if you use the node or plugin that the issue names.
 
 **What happens:** The server runs out of memory and stops.
 
-**Trigger:** A node of one of these plugins gets a JSON answer of about 95 MB that is a single long text. We have not checked whether the real services send such answers. Seen only in our own tests, with the Airtable plugin 0.1.3 and 512 MB of memory; answers of up to 60 MB, and of 150 MB or more, did not stop the server there. We have not run the other five plugins; from the code, they read answers the same way.
+**Trigger:** A node of one of these plugins gets a JSON answer of about 95 MB that is a single long text. We have not checked whether the real services send such answers. Seen only in our own tests, with the Airtable plugin 0.1.3, the Supabase plugin 0.1.4 and the Home Assistant plugin 0.2.2, and 512 MB of memory; with Airtable, answers of up to 60 MB, and of 150 MB or more, did not stop the server there. We have not run the other three plugins; from the code, they read answers the same way.
 
 **Affects:** UniFi plugin 0.1.2 and earlier, and the Airtable, HubSpot, Notion, Home Assistant and Supabase plugins (all versions released so far) with Modcron 0.3.264 and later
 
