@@ -494,15 +494,15 @@ You are affected only if you use the node or plugin that the issue names.
 
 **What happens:** The server runs out of memory and stops.
 
-**Trigger:** A node of one of these plugins gets a JSON answer of about 95 MB that is a single long text. We have not checked whether the real services send such answers. Seen only in our own tests, with the Airtable plugin 0.1.3, the Supabase plugin 0.1.4 and the Home Assistant plugin 0.2.2, and 512 MB of memory; with Airtable, answers of up to 60 MB, and of 150 MB or more, did not stop the server there. We have not run the other three plugins; from the code, they read answers the same way.
+**Trigger:** A node of one of these plugins gets a JSON answer of about 95 MB that is a single long text. We have not checked whether the real services send such answers. Seen only in our own tests, with the Airtable plugin 0.1.3, the Supabase plugin 0.1.4 and the Home Assistant plugin 0.2.2, and 512 MB of memory; with Airtable, answers of up to 60 MB, and of 150 MB or more, did not stop the server there. We have not run the HubSpot, Notion and UniFi plugins; from the code, they read answers the same way.
 
-**Affects:** UniFi plugin 0.1.2 and earlier, Supabase plugin 0.1.4 and earlier, and the Airtable, HubSpot, Notion and Home Assistant plugins (all versions released so far) with Modcron 0.3.264 and later
+**Affects:** UniFi plugin 0.1.2 and earlier, Supabase plugin 0.1.4 and earlier, Home Assistant plugin 0.2.2 and earlier, and the Airtable, HubSpot and Notion plugins (all versions released so far) with Modcron 0.3.264 and later
 
-**Workaround:** For UniFi: update the UniFi plugin to 0.2.0. For Supabase: update the Supabase plugin to 0.1.5. The nodes then refuse an answer of more than 60 MB with an error, and the server keeps running.
+**Workaround:** For UniFi: update the UniFi plugin to 0.2.0. For Supabase: update the Supabase plugin to 0.1.5. For Home Assistant: update the Home Assistant plugin to 0.2.3. The nodes then refuse an answer of more than 60 MB with an error, and the server keeps running.
 
-For the other four plugins, we have no tested way to prevent it.
+For Airtable, HubSpot and Notion, we have no tested way to prevent it.
 
-**Fix:** In progress for the other four plugins; fixed in UniFi plugin 0.2.0 and Supabase plugin 0.1.5
+**Fix:** In progress for Airtable, HubSpot and Notion; fixed in UniFi plugin 0.2.0, Supabase plugin 0.1.5 and Home Assistant plugin 0.2.3
 
 ### FTP In stops after the FTP server refuses to list the folder {#issue-79}
 
