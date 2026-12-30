@@ -2,7 +2,7 @@
 
 Changes in Modcron, newest version first. The date is the day a version came to `edge`.
 
-## 0.3.294, not released
+## 0.3.294 `latest` `edge` - 30 December 2026
 
 ### Fixed
 
@@ -41,7 +41,7 @@ Changes in Modcron, newest version first. The date is the day a version came to 
 - **SSH nodes 0.6.5**: SSH In and SFTP In offer only the sign-in methods they can answer (public key, and password when switched on); keyboard-interactive, which never succeeded, is no longer offered.
 - **Standard nodes 0.19.1**: Attachments node: clearer error texts for refused names.
 
-## 0.3.284 `edge` - 29 December 2026
+## 0.3.284 - 29 December 2026
 
 ### Fixed
 
@@ -123,7 +123,7 @@ Changes in Modcron, newest version first. The date is the day a version came to 
 - A node that finishes within the stop wait (30 seconds) keeps its result at a server stop or a deploy; before, its message could go to the error output.
 - A plugin uploaded under a file name other than its plugin id finds its stored data again after a restart.
 
-## 0.3.264 `latest` - 27 December 2026
+## 0.3.264 - 27 December 2026
 
 ### Fixed
 
