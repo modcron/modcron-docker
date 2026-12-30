@@ -439,7 +439,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 When WebSocket Out sends to one connection, the message leaves by its error output. When it sends to a path, the message leaves by the normal output, although not every client got it; only the node log says so.
 
-While clients that do not read hold the memory that the server keeps for requests and WebSocket messages, the server can also refuse requests with large bodies (503). In our tests, with Modcron 26.12.0 and the default setting of that memory, it refused such requests for about 4 to 14 seconds; in some runs, it refused none.
+While clients that do not read hold the memory that the server keeps for requests and WebSocket messages, the server can also refuse requests with large bodies (503). In our tests, with Modcron 26.12.0 and the default setting of that memory, it refused such requests for about 4 to 18 seconds; in some runs, it refused none.
 
 **Trigger:** A client is connected to a WebSocket path of the server, and the memory that the server keeps for requests and WebSocket messages (modcron.http.in-flight-bytes) is used up at the moment when the server sends to the client, for example by a few large requests at the same time. By the code, it can also happen when the server sends one very large message.
 
