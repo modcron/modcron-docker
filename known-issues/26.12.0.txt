@@ -352,9 +352,11 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Affects:** FTP nodes 0.2.2 and earlier
 
-**Workaround:** When the server lists the folder again: if FTP In is the only node that uses the FTP service, reset it. If other nodes use the same service, restart the server; to reset them, or to disable and enable them, does not help.
+**Workaround:** Update the FTP nodes to 0.3.0. If the server lists the folder again, an FTP In that is stuck works after the update, without a reset or a restart.
 
-**Fix:** In progress
+If you stay on 0.2.2: when the server lists the folder again, reset FTP In if it is the only node that uses the FTP service. If other nodes use the same service, restart the server; to reset them, or to disable and enable them, does not help.
+
+**Fix:** Fixed in FTP nodes 0.3.0
 
 ### Two S3 nodes that read very large objects at once can stop the server {#issue-86}
 
@@ -420,7 +422,9 @@ Seen only in our own tests with a stand-in for Google. All three triggers delete
 
 **Workaround:** For a Gmail In that is Hard failed: when Google accepts calls again, do not reset the node. Set First run to "existing" and deploy. Gmail In then sends the newest mail that matches its label and search, up to Existing mail limit (50 by default). This includes the missed mail within that limit, but also mail that was sent before or is older than the node.
 
-This does not help once Gmail In has polled again with First run at "from-now". For Google Calendar In and Google Drive In, we have no tested way to get the missed changes.
+Do this before you restart the server or update Modcron or the Google plugin: a restart starts the node again, and an update can do so too. Once Gmail In has polled again with First run at "from-now", this does not help any more.
+
+For Google Calendar In and Google Drive In, we have no tested way to get the missed changes.
 
 **Fix:** In progress
 

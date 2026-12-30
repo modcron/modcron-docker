@@ -40,6 +40,8 @@ Changes in Modcron, newest version first. The date is the day a version came to 
 - **SSH nodes 0.6.5**: New library version, Apache MINA SSHD 2.21.0. By its notes, it closes files that SFTP In left open after an error, and contains other security fixes; we have not tested the fault itself.
 - **SSH nodes 0.6.5**: SSH In and SFTP In offer only the sign-in methods they can answer (public key, and password when switched on); keyboard-interactive, which never succeeded, is no longer offered.
 - **Standard nodes 0.19.1**: Attachments node: clearer error texts for refused names.
+- **FTP nodes 0.3.0** (in the catalogue since 30 December 2026): FTP In no longer gets stuck after the FTP server has refused to list its folder several times. The update also frees a node that is stuck already, without a reset or a restart. ([known issue](https://modcron.com/known-issues/edge#issue-79))
+- **FTP nodes 0.3.0** (in the catalogue since 30 December 2026): FTP In keeps trying, with its alarm on, while the server cannot be reached or refuses what it asks, and goes on by itself once that is put right. Before, it stopped polling after 5 failures. It still stops after 5 refused sign-ins in a row. Then correct the sign-in and reset the node.
 
 ## 0.3.284 - 29 December 2026
 
