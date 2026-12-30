@@ -257,6 +257,18 @@ Seen only in our own tests, with Modcron 0.3.284 and 0.3.294, 512 MB of memory, 
 
 **Fix:** In progress
 
+### The message log keeps fewer messages than its memory setting suggests {#issue-108}
+
+**What happens:** With large texts passed through several nodes, the message log keeps fewer messages than its memory setting suggests. No message in a flow is lost or changed; only the recent messages, traces and replays that you can look up are fewer.
+
+**Trigger:** Messages with large texts pass through several nodes: the message log counts a text again at every node, although it holds it once.
+
+Seen in our own tests on Modcron 26.12.0 (0.3.294), with 512 MB of memory and 250 webhook calls, each with a text of 200,000 characters of its own. By default, the log keeps up to 200 traces for each flow: a trace is one message that came into the flow, with everything it led to. In our tests, each call was a trace of its own. The log kept 124 with 2 nodes in the flow, 79 with 3 and 46 with 5; with 5 nodes, Modcron 0.3.264 and 0.3.284 kept 46 too. We ran only messages with large texts.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** Planned
+
 ## Servers with less than 512 MB of memory
 
 You are not affected if the server has 512 MB of memory or more. The image sets 512 MB on a machine with more than 1 GB.
@@ -345,7 +357,9 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 ### The server can close a WebSocket client that reads everything it is sent {#issue-104}
 
-**What happens:** The server closes the client's connection with code 1013 and the reason "too slow: the client does not read what is sent", although the client reads everything. The message is not sent; when WebSocket Out sends to one connection, the message leaves by its error output.
+**What happens:** The server closes the client's connection with code 1013 and the reason "too slow: the client does not read what is sent", although the client reads everything. The message is not sent.
+
+When WebSocket Out sends to one connection, the message leaves by its error output. When it sends to a path, the message leaves by the normal output, although not every client got it; only the node log says so.
 
 **Trigger:** A client is connected to a WebSocket path of the server, and the memory that the server keeps for requests and WebSocket messages (modcron.http.in-flight-bytes) is used up at the moment when the server sends to the client, for example by a few large requests at the same time. By the code, it can also happen when the server sends one very large message.
 
@@ -512,6 +526,24 @@ You are affected only if the SOAR plugin is installed.
 ## Other nodes and plugins
 
 You are affected only if you use the node or plugin that the issue names.
+
+### Google triggers stay stopped after a new sign-in {#issue-109}
+
+**What happens:** After a Google service was signed out, Gmail In, Calendar In and Drive In stop after 5 polls and stay stopped when you sign in again. The node shows Enabled, with the alarm "Polling has stopped: Google refused the sign-in 5 times. Sign the service … in again, then reset the node."
+
+Nothing is lost: the triggers keep their saved place.
+
+**Trigger:** The Google service is signed out, for example because Google refused to renew its access, and nobody signs in again within 5 polls (about 5 minutes with the default interval of 60 seconds).
+
+Seen only in our own tests, with Google plugin 0.6.0, Modcron 26.12.0 and a stand-in for Google.
+
+**Affects:** Google plugin 0.6.0
+
+**Workaround:** Sign the service in again, then reset the node. Mail, events and changes that were missed then arrive. In our test, all three triggers sent the missed item once after the reset. By the code, a deploy that changes the node does the same.
+
+This is for a node that shows Enabled. For a Gmail In that is Hard failed, first read "Google triggers can lose mail or changes while every call to Google is refused" on this page.
+
+**Fix:** In progress
 
 ### A very large answer from a service can stop the server {#issue-84}
 
