@@ -494,6 +494,39 @@ If you need a higher setting, let only one S3 node at a time read such objects.
 
 **Fix:** Planned
 
+### Proxmox nodes can send their command twice {#issue-99}
+
+**What happens:** The node sends its command to Proxmox a second time, for example a second reboot of the same guest. Nothing shows this: the message leaves by the normal output, once.
+
+**Trigger:** Wait for the task is on in Proxmox Power, Snapshot or Call, and while the node waits, the server stops, a deploy changes the node, or the plugin is updated.
+
+Seen only in our own tests, with the Proxmox plugin 0.1.1, Modcron 26.12.0 and a stand-in for Proxmox. We do not know what Proxmox itself does with the second command.
+
+**Affects:** Proxmox plugin 0.1.1 and earlier
+
+**Workaround:** Stop the server, deploy a change to these nodes or update the plugin only when none of them is waiting for a task.
+
+**Fix:** In progress
+
+### Some nodes can do part of their work twice after a stop, a deploy or an update {#issue-100}
+
+**What happens:** The node handles the message again from the beginning, although it has done a part of the work already. That part is then done twice.
+
+**Trigger:** The server stops, a deploy changes the node, or the plugin is updated, while the node waits between two of its requests. By the code, these nodes are concerned; we have not run them:
+
+- Notion, create a page or append blocks, with more than 100 blocks: a second page, or the first blocks twice.
+- Airtable, create with more than 10 records: the first records twice.
+- Telegram with Split long text, and InfluxDB Write with more points than one request holds, when the service asks the node to wait or cannot be reached: the first parts, or the first points that have no time of their own, twice.
+- Microsoft Mail, adding several attachments to a draft, when Microsoft asks the node to wait: the first files are on the draft twice.
+- MCP Call with servers that use sessions, when the request that ends the session has to be tried again: the tool is called twice.
+- SOAR Bot (ask), and SOAR Integration Bot when it waits longer than 120 seconds, when they pause between two looks for the answer: the message is sent to the bot twice.
+
+**Affects:** Notion, Airtable, MCP, SOAR, Telegram, Microsoft 365 and InfluxDB plugins (all versions released so far) with Modcron 0.3.264 and later
+
+**Workaround:** Stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
+
+**Fix:** Planned
+
 ### Large downloads can stop the server {#issue-28}
 
 **What happens:** The server can run out of memory and stop. Seen only in our own tests.
