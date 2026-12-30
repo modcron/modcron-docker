@@ -744,13 +744,17 @@ The others: stop the server, deploy a change to these nodes or update the plugin
 
 **What happens:** The database commits the write, but the message leaves by the error output as interrupted. A flow that then repeats the write stores the data twice.
 
-**Trigger:** A MySQL, MariaDB or PostgreSQL node with Own thread set to always, and a write that is still running when the stop wait (30 seconds) ends at a server stop or a deploy.
+**Trigger:** A write of a MySQL, MariaDB or PostgreSQL node is still running when the stop wait (30 seconds) ends at a server stop or a deploy. With Own thread set to Always, this concerns a transaction and also a single statement without one; with Auto, only the single statement.
 
-**Affects:** MySQL/MariaDB and PostgreSQL plugins (all versions released so far) with Modcron 0.3.264 and later
+Seen in our own tests with the code of MySQL/MariaDB plugin 0.1.0 and PostgreSQL plugin 0.1.3, and Modcron 26.12.0.
 
-**Workaround:** For writes in a transaction: with Modcron 0.3.265 or later, leave Own thread at its default, Auto. In our tests with a transaction of several statements, with the code of Modcron 0.3.265 and development versions of the plugins, no write was then saved after the message had been reported as interrupted. We have not tested this for a single statement without a transaction, nor on Modcron 0.3.264.
+**Affects:** MySQL/MariaDB plugin 0.1.0 and earlier, and PostgreSQL plugin 0.1.3 and earlier with Modcron 0.3.264 and later
 
-**Fix:** In progress
+**Workaround:** Update the MySQL/MariaDB plugin to 0.1.1 and the PostgreSQL plugin to 0.1.4: a transaction is then no longer committed after the stop wait.
+
+A single statement without a transaction that is already running still takes effect, also with these versions. After a write that is reported as interrupted, check in the database whether it was saved before you send it again.
+
+**Fix:** Fixed in MySQL/MariaDB plugin 0.1.1 and PostgreSQL plugin 0.1.4, for writes in a transaction
 
 ### PostgreSQL keeps only the last attachment of a bytea[] value {#issue-122}
 
@@ -762,9 +766,9 @@ Seen in our own test of the node with a real PostgreSQL server and an array of t
 
 **Affects:** PostgreSQL plugin 0.1.1 to 0.1.3
 
-**Workaround:** We have no tested way to prevent it.
+**Workaround:** Update the PostgreSQL plugin to 0.1.4: each element is then its own attachment. Before you update: the names change for arrays. A flow that reads the attachment of an array element by its old name (photo-1) needs the new one (photo-1-2).
 
-**Fix:** In progress
+**Fix:** Fixed in PostgreSQL plugin 0.1.4
 
 ### Microsoft Files passes on a name it should refuse {#issue-31}
 
@@ -812,11 +816,11 @@ For Google Calendar In and Google Drive In, we have no tested way to get the mis
 
 ### Microsoft 365 triggers stay Hard failed after a new sign-in {#issue-114}
 
-**What happens:** After a Microsoft 365 service was signed out, its triggers become Hard failed, and a new sign-in alone does not start them again. Nothing is lost: what has come in meanwhile is sent after a reset.
+**What happens:** After a Microsoft 365 service was signed out, its triggers become Hard failed, and a new sign-in alone does not start them again. A deploy in which nothing has changed does not start them either. Nothing is lost: what has come in meanwhile is sent after a reset.
 
 **Trigger:** The Microsoft 365 service is signed out, for example because the consent was revoked or Microsoft refused to renew the access, and nobody signs in again before the trigger is Hard failed (after 4 crashes in a row).
 
-Seen only in our own tests, with Microsoft 365 plugin 0.6.4, the code of Modcron 0.3.294 (26.12.0) and stand-ins for Microsoft, after one refused renewal of the access. That a revoked consent does the same is from the code.
+Seen only in our own tests, with Microsoft 365 plugin 0.6.4, Modcron 26.12.0 and stand-ins for Microsoft: after a refused renewal of the access, and after Microsoft had refused the calls themselves (401). That a revoked consent does the same is from the code.
 
 **Affects:** Microsoft 365 plugin 0.6.4
 
