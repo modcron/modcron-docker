@@ -1,0 +1,470 @@
+# Known issues in Modcron 0.3.294
+
+Issues that affect Modcron 0.3.294, grouped by who is affected, the most serious first.
+
+## Every server
+
+These issues affect every server, whatever its memory setting.
+
+### An attachment replaces another one with the same name {#issue-2}
+
+**What happens:** When a node adds an attachment to a message that already has an attachment with that name, the first attachment is lost. Nothing is logged.
+
+**Trigger:** Two files with the same name in one message, or two nodes in a flow that write their attachment under the same fixed name.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Set a different attachment name in nodes that have a setting for it.
+
+**Fix:** In progress
+
+### A refused token refresh signs an OAuth service out, although the sign-in is still valid {#issue-78}
+
+**What happens:** The server deletes the tokens of the service. Nodes that use the service fail until somebody signs in to it again.
+
+**Trigger:** The provider's token endpoint answers a token refresh with HTTP 429 or another 4xx status, or with an "error" field in its JSON, also when the sign-in itself is still valid: for example during a rate limit or an outage, or when the client secret is wrong or has expired. After a network failure, or a 5xx status without an "error" field, the server keeps the tokens and tries again. Seen only in our own tests.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Sign in to the service again. If the client secret is wrong or has expired, correct it first.
+
+**Fix:** In progress
+
+### File Write can write outside the configured folder {#issue-5}
+
+**What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. File Operations and XLSX Write use the same code.
+
+**Trigger:** The File setting takes part of the path from the message, and that value contains "..".
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Leave modcron.files.allow-any-path at its default, false. This limits the effect to the file area.
+
+**Fix:** In progress
+
+### Container output can contain message content {#issue-75}
+
+**What happens:** The container's output can contain parts of a message, including private data. The error is not written to the server log file. We have not seen an error that quotes a message.
+
+**Trigger:** An unexpected error ends a thread of the server. The error is then printed to the container's output with its full text.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Treat the container's output as private.
+
+**Fix:** In progress
+
+### A large attachment is refused when a second node passes it on {#issue-6}
+
+**What happens:** A node refuses to pass on a large attachment that the node before it accepted. The message leaves by the error output, and is lost if that output is not connected.
+
+**Trigger:** The attachment is passed on unchanged and is larger than about half the memory for the inboxes, because it is counted twice at that step.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Connect the error output.
+
+**Fix:** Planned
+
+### The UI cannot download some attachments, or cuts their name {#issue-7}
+
+**What happens:** The download of an attachment from the UI can fail when its name contains %, for example a%b.txt. When the name contains ;, the file is saved with the name cut at that character; its content is right. The attachment on the message is not changed.
+
+**Trigger:** The attachment name contains % or ;.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Do not use % or ; in attachment names.
+
+**Fix:** In progress
+
+### The first part of a secret can stay readable in a node's log {#issue-82}
+
+**What happens:** The first part of a secret may not be masked in the node's log. Anybody who may read the log can then see it.
+
+**Trigger:** An error text that contains the secret is so long that the server cuts it. The first part of the secret can then stay. Seen only in our own tests.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** In progress
+
+## Servers with less than 512 MB of memory
+
+You are not affected if the server has 512 MB of memory or more. The image sets 512 MB on a machine with more than 1 GB.
+
+An older `compose.yaml` of ours has the line `mem_limit: 512m`, which leaves the server 128 MB. Remove the line and start the container again; the first log line then says `modcron: heap -Xmx512m`.
+
+### Scripts and large MQTT messages can stop the server {#issue-8}
+
+**What happens:** The server runs out of memory and stops.
+
+**Trigger:** With 128 MB of memory: a script that keeps about 90 MB in buffers with Big arrays and buffers (MB) raised, or an MQTT In JSON message of about 15 MB or more.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Give the server 512 MB of memory.
+
+**Fix:** None planned: 512 MB is the smallest size we support; less is best effort
+
+### Large inputs are refused at lower sizes {#issue-9}
+
+**What happens:** Inputs that a server with 512 MB accepts are refused. Two large pieces of work at the same time can both be refused after waiting 30 seconds.
+
+**Trigger:** With 128 MB of memory: JSON or CSV read whole from about 1 MB, XML and YAML from about 0.5 MB, text into a script from about 8 MB, attachments to Sign, Compress, Encrypt or base64 from about 8 MB, and more than about 40 inbound WebSocket connections.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Give the server 512 MB of memory.
+
+**Fix:** None planned: 512 MB is the smallest size we support; less is best effort
+
+## Servers with 2 GB of memory or more
+
+You are not affected if you use the default memory setting (512 MB) and have not changed the thread limits.
+
+### The UI and the Server API stop answering until the container is stopped and started {#issue-10}
+
+**What happens:** The UI and the Server API do not answer any more, also after the load has ended. The server process keeps running, and so did the flows in our own tests. No alarm can be read, and the container does not restart by itself.
+
+**Trigger:** About 2,000 connections to the Server API held open at once, on a server with 2 GB of memory or more, in a container limited to about 2,000 threads. Podman's default limit is 2,048. Docker sets its limit from the host; it was higher on the hosts we checked.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Stop the container and start it again. To prevent it, set pids_limit: 16384 in the compose file, or set MODCRON_HTTP_API_THREADS well below the container's limit (1,500 for a limit of 2,048). Do not expose the Server API port to untrusted networks.
+
+**Fix:** In progress
+
+## JS Function and Native Function
+
+You are affected only if your scripts keep hundreds of MB in memory.
+
+### Scripts that keep hundreds of MB in memory can stop the server {#issue-11}
+
+**What happens:** The server runs out of memory and stops.
+
+**Trigger:** JS Functions that together keep hundreds of MB in arrays or buffers, mainly with Big arrays and buffers (MB) at 0 or raised to hundreds of MB; or a script that builds one very large text in a single step. A Native Function has no memory limit.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** None planned: JavaScript memory cannot be limited exactly, and a Native Function is trusted code
+
+## WebSocket nodes
+
+You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin that opens WebSocket connections.
+
+### Messages sent right after a ws:// connection opens can be lost {#issue-14}
+
+**What happens:** Messages that the other server sends immediately after the connection opens are lost, in the worst case often.
+
+**Trigger:** The other server ends the connection at once without a WebSocket close frame. Also, without such an end, in the cases that Modcron 0.3.284 did not correct: the host name of the other server ends in a dot or has a part longer than 63 characters, or a plugin whose HTTP client follows redirects opens the connection.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** With Modcron 0.3.284 or later, let the other server send a close frame before it ends the connection. We have not tested this on older versions.
+
+**Fix:** In progress
+
+### WebSocket In does not notice that the other server hangs {#issue-15}
+
+**What happens:** The node shows Enabled but receives nothing, and no alarm is raised.
+
+**Trigger:** The other server hangs or stops sending while the TCP connection stays open. Since Modcron 0.3.284, a connection that is gone is noticed after about 90 seconds, except one that a plugin opens itself.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** Planned
+
+## MQTT In
+
+You are affected only if a flow uses MQTT In.
+
+### A very large JSON payload can stop the server {#issue-16}
+
+**What happens:** The server can run out of memory and stop.
+
+**Trigger:** Payload as is auto or json, and the message is one JSON text of more than 80 MB. We have not seen this happen.
+
+**Affects:** Standard nodes 0.18.4 and later
+
+**Fix:** In progress
+
+### A slow flow loses most of its messages with a clean session {#issue-17}
+
+**What happens:** MQTT In closes the broker connection when a message has waited 10 seconds for room, and the broker drops the messages it held for this client.
+
+**Trigger:** QoS 1, Keep messages while away off, and a flow that takes more than about 10 seconds per message. At QoS 1 or 2 with a clean session, a message of up to 8 KB that finds no room is dropped with an alarm.
+
+**Affects:** Standard nodes 0.18.4 and later
+
+**Workaround:** Turn on Keep messages while away.
+
+**Fix:** In progress
+
+### The update from a version before 0.3.284 can lose QoS 2 messages {#issue-18}
+
+**What happens:** Most QoS 2 messages that the broker has sent but the flow has not yet taken are lost during the update, some of them without a log line.
+
+**Trigger:** MQTT In at QoS 2 with Keep messages while away on, and messages waiting when Modcron is updated from a version before 0.3.284, or the standard nodes from a version before 0.19.0.
+
+**Affects:** Standard nodes 0.19.0 and later
+
+**Workaround:** Update when no QoS 2 messages are waiting. We ran this update from Modcron 0.3.272 to 0.3.284 only.
+
+**Fix:** None planned: it happens once, at the update
+
+### A message larger than the connections memory blocks or loses others {#issue-19}
+
+**What happens:** MQTT In cannot read the message and reconnects repeatedly. Later messages are delayed or dropped. With Keep messages while away off, the large message is lost.
+
+**Trigger:** QoS 1 or 2, and a message larger than the connections memory (about 33 MB with the default memory setting). A smaller message that can never fit the inboxes is dropped with an alarm.
+
+**Affects:** Standard nodes 0.18.4 and later
+
+**Fix:** In progress
+
+### Changing the Client id leaves stored messages behind {#issue-20}
+
+**What happens:** QoS 2 messages stored on disk under the old client id do not reach the flow. Nothing is logged.
+
+**Trigger:** The Client id or the broker address of a node with Keep messages while away on is changed while QoS 2 messages are stored.
+
+**Affects:** Standard nodes 0.19.0 and later
+
+**Workaround:** Change it back and deploy: the stored messages arrive. Messages sent in the meantime arrive twice.
+
+**Fix:** In progress
+
+### MQTT In ends up Hard failed after the broker refuses it {#issue-21}
+
+**What happens:** The node crashes at the first refusal, is restarted 3 times and is then Hard failed. It does not reconnect by itself.
+
+**Trigger:** The broker refuses the sign-in, the client id, the protocol version or the subscription. This is from the code; we have not seen it happen.
+
+**Affects:** Standard nodes 0.18.4 and later
+
+**Fix:** In progress
+
+## SOAR nodes
+
+You are affected only if the SOAR plugin is installed.
+
+### Resetting, disabling or deploying a SOAR trigger can silence all SOAR triggers of that service {#issue-76}
+
+**What happens:** All event triggers that use the same SOAR service (SOAR Group In, SOAR Integration Datatable In, SOAR Integration Bot In) stop receiving events. They show Listening, and no alarm is raised. Another reset of one node does not help.
+
+**Trigger:** Two or more event triggers use the same SOAR service, and the one that started first is reset, disabled and enabled again, or changed and deployed; once or twice is enough. Seen only in our own tests, with SOAR Group In; the other two nodes use the same poll.
+
+**Affects:** SOAR plugin 0.8.3
+
+**Workaround:** Update the SOAR plugin to 0.9.0 in Settings › Plugins. Silent triggers then receive again without a restart, and read the events that SOAR still keeps. With 0.8.3, restart the server.
+
+**Fix:** Fixed in SOAR plugin 0.9.0
+
+### SOAR triggers lose or falsify events after empty answers {#issue-26}
+
+**What happens:** Event triggers clear their alarm, miss the events in between and poll SOAR without a pause (thousands of requests a second). SOAR Datatable In reports every record as left, and later as entered again.
+
+**Trigger:** A proxy between Modcron and SOAR answers with an empty or incomplete response.
+
+**Affects:** SOAR plugin 0.8.3
+
+**Workaround:** Update the SOAR plugin to 0.9.0 in Settings › Plugins.
+
+**Fix:** Fixed in SOAR plugin 0.9.0
+
+### SOAR triggers stay stopped until the server is restarted {#issue-27}
+
+**What happens:** The trigger receives nothing more and does not recover by itself, in some cases without an alarm.
+
+**Trigger:** SOAR is not reachable while SOAR Integration Bot In starts, or SOAR answers that the group, table or address of a trigger does not exist.
+
+**Affects:** SOAR plugin 0.8.3
+
+**Workaround:** Update the SOAR plugin to 0.9.0 in Settings › Plugins; its triggers recover by themselves. With 0.8.3: when SOAR is back, or the group, table or address exists again, restart the server. We have tested the restart for SOAR Integration Bot In only.
+
+**Fix:** Fixed in SOAR plugin 0.9.0
+
+### A SOAR trigger can miss events when it is changed to all groups {#issue-81}
+
+**What happens:** Events that were posted in one group or table in the meantime are not read, and neither an alarm nor the log says so.
+
+**Trigger:** An event trigger is changed from chosen groups, or a chosen table, to all of them while SOAR does not know one of the chosen ones. This is from the code; we have not seen it happen.
+
+**Affects:** SOAR plugin 0.9.0 and later
+
+**Fix:** Planned
+
+## Other nodes and plugins
+
+You are affected only if you use the node or plugin that the issue names.
+
+### FTP In stops after the FTP server refuses to list the folder {#issue-79}
+
+**What happens:** FTP In gets no connection any more and reads no files, also when the server lists the folder again. Its error says that all FTP connections are busy. Other FTP nodes with the same server settings share these connections and can be blocked too.
+
+**Trigger:** The FTP server refuses to list the folder of an FTP In node as many times as the setting Most FTP connections allows connections (3 by default), for example because the folder does not exist or the account may not read it. Seen only in our own tests, with FTP nodes 0.2.2.
+
+**Affects:** FTP nodes 0.2.2 and earlier
+
+**Workaround:** When the server lists the folder again: if FTP In is the only node that uses the FTP service, reset it. If other nodes use the same service, restart the server; to reset them, or to disable and enable them, does not help.
+
+**Fix:** In progress
+
+### Large downloads can stop the server {#issue-28}
+
+**What happens:** The server can run out of memory and stop. Seen only in our own tests.
+
+**Trigger:** One of these plugins, in an old version, downloads a large file.
+
+**Affects:** Google plugin before 0.5.5, WhatsApp plugin before 0.5.3, Microsoft 365 plugin before 0.6.3 and SOAR plugin before 0.5.6
+
+**Workaround:** Update the plugins from the catalogue.
+
+**Fix:** Fixed in Google plugin 0.5.5, WhatsApp plugin 0.5.3, Microsoft 365 plugin 0.6.3 and SOAR plugin 0.5.6
+
+### A database write is saved although it is reported as interrupted {#issue-30}
+
+**What happens:** The database commits the write, but the message leaves by the error output as interrupted. A flow that then repeats the write stores the data twice.
+
+**Trigger:** A MySQL, MariaDB or PostgreSQL node with Own thread set to always, and a write that is still running when the stop wait (30 seconds) ends at a server stop or a deploy.
+
+**Affects:** MySQL/MariaDB and PostgreSQL plugins (all versions released so far) with Modcron 0.3.264 and later
+
+**Workaround:** With Modcron 0.3.265 or later, leave Own thread at its default, auto. We have not tested this on Modcron 0.3.264.
+
+**Fix:** In progress
+
+### Microsoft Files passes on a name it should refuse {#issue-31}
+
+**What happens:** Some values that contain ".." are sent to Microsoft Graph as a file name or folder instead of being refused. We have not checked what Microsoft does with them.
+
+**Trigger:** The name or destination folder comes from the message, for create-folder, move and copy.
+
+**Affects:** Microsoft 365 plugin 0.6.4 and later
+
+**Workaround:** Before the node, write the name to a field with a Template node and stop values that contain ".." with a Router. This also stops harmless names such as v1..2.docx, and does not help when the setting itself puts a dot next to the value.
+
+**Fix:** Planned
+
+### Ping reports a wrong result in the container image {#issue-32}
+
+**What happens:** A host that answers ping but drops TCP port 7 is reported as not reachable; a host that drops ping but refuses port 7 is reported as reachable.
+
+**Trigger:** The image has no ping command, and the container may not send ICMP (rootless Podman). Ping then tests TCP port 7.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** In progress
+
+### HTTP In turns very large JSON numbers into text {#issue-57}
+
+**What happens:** The flow receives the text "Infinity" or "-Infinity" instead of the number. The caller gets a normal answer, and the server log has no warning or error.
+
+**Trigger:** A number in a JSON body is outside the range of a 64-bit floating-point number (about 1.8 × 10^308).
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Send such a value as text; it arrives unchanged.
+
+**Fix:** Planned
+
+## Going back to an older version
+
+You are affected only if you replace Modcron 0.3.294 by an older version.
+
+### "Callers need a key" is ignored: every caller gets in {#issue-33}
+
+**What happens:** The older version does not know the setting Callers need a key and accepts requests without a key.
+
+**Trigger:** Going back while an HTTP In or HTTP Stream In node has Callers need a key switched on.
+
+**Affects:** Modcron 0.3.210 and earlier
+
+**Workaround:** Protect the address in another way before you go back.
+
+**Fix:** Fixed in Modcron 0.3.211
+
+### A server stop hangs or loses messages {#issue-34}
+
+**What happens:** With 2 or more workers, the stop does not end, and all messages in the flow are lost when the server is killed. With 1 worker, the message in work is lost.
+
+**Trigger:** A node is still working when the stop wait (30 seconds) ends, and its error output leads to a node whose Inbox limit is reached.
+
+**Affects:** Modcron 0.3.210 to 0.3.267
+
+**Workaround:** Set no Inbox limit on a node that an error output leads to.
+
+**Fix:** Fixed in Modcron 0.3.272
+
+### Stored QoS 2 messages are lost or replace new ones {#issue-35}
+
+**What happens:** The older version completes the stored QoS 2 messages with the broker without delivering them. After the return to Modcron 0.3.284 or later, a stored old message can be delivered in place of a new one.
+
+**Trigger:** Going back while MQTT In has QoS 2 messages stored on disk (Keep messages while away on).
+
+**Affects:** Modcron 0.3.272 and earlier
+
+**Workaround:** Before you start the newer version again, delete plugin-data/modcron-nodes-standard/_server/mqtt in the data folder. This prevents wrong deliveries; the stored messages, and new ones that the older version had not finished, are lost. We ran this with Modcron 0.3.272 and 0.3.284 only.
+
+**Fix:** Planned
+
+### The older version does not start {#issue-36}
+
+**What happens:** The server refuses to start because modcron.properties contains a setting it does not know.
+
+**Trigger:** modcron.properties contains modcron.safe-start (new in 0.3.224), modcron.stop-wait (0.3.221) or a modcron.engine.own-thread setting (0.3.214), and you go back to a version before that.
+
+**Affects:** Modcron 0.3.223 and earlier
+
+**Workaround:** Delete these lines from modcron.properties before you go back.
+
+**Fix:** Fixed in Modcron 0.3.224
+
+### Flows with secrets in fields fail {#issue-58}
+
+**What happens:** A flow with {{secrets.name}} in a field fails with "Unknown path root 'secrets'" and sends nothing.
+
+**Trigger:** The older version does not know secrets in fields.
+
+**Affects:** Modcron 0.3.210 and earlier
+
+**Fix:** Fixed in Modcron 0.3.211
+
+### The Attachments node is not started {#issue-37}
+
+**What happens:** A flow with an Attachments node starts, but that node does not.
+
+**Trigger:** The older version brings back standard nodes older than 0.19.0.
+
+**Affects:** Modcron 0.3.272 and earlier
+
+**Workaround:** Update the standard nodes again in Settings › Plugins.
+
+**Fix:** Fixed in Modcron 0.3.284
+
+### WebSocket In stops receiving after a message over 16 MB {#issue-38}
+
+**What happens:** A WebSocket In node that connects to another server receives nothing more, and no alarm is raised.
+
+**Trigger:** A message over 16 MB, on a server with more than about 768 MB of memory.
+
+**Affects:** Modcron 0.3.261 and earlier
+
+**Workaround:** Disable the node and enable it again. A deploy without changes does not help.
+
+**Fix:** Fixed in Modcron 0.3.262
+
+## Limits
+
+These are limits by design; no change is planned. A refused message leaves by the error output of the node, and is lost if that output is not connected.
+
+- **JSON of many small records:** It takes 30 to 50 times its size in memory. With 512 MB, 2 to 4 MB of such JSON passes through a flow; more is refused.
+- **One message to several nodes:** It is counted once per node, so 4 MB of such JSON to three nodes is refused.
+- **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
+- **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
+- **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
+- **One or two CPUs:** A node that computes holds up other flows for up to one second.
+- **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.
+- **MQTT In, repeated messages:** MQTT In can deliver a message twice when the server is short of memory (at-least-once delivery, with Keep messages while away on).
+- **MQTT In, stored QoS 2 messages:** Standard nodes 0.19.0 and later store these messages on disk, but do not force each one to disk, so a power cut can lose them. A clean stop and a restart keep them.
+- **Captured HTTP requests:** Kept in memory only; gone after a restart.
