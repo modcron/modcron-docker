@@ -1,6 +1,7 @@
 #!/bin/bash
 # Moves a channel (bleeding, edge, latest) onto a published build number, by digest: the image is the very one that was tested.
-#   promote.sh bleeding|edge|latest <number> [--main] [--early] [--attest "<text>"] [--reason "<text>"]
+#   promote.sh bleeding|edge|latest <number> [--main] [--early] [--first-list] [--attest "<text>"] [--reason "<text>"]
+#   --first-list: only for the very first list of moves: without a published list to look up, edge/latest moves only with it
 #   promote.sh --pull-back edge|latest <number> --reason "<text>"      (only on the maintainers' explicit word)
 #   Moving edge up (not a pull-back, not DRY) also needs PROMOTE_CONDITIONS=<folder> with a fresh file `passed` naming the number.
 # A channel only moves UP; a lower number is refused unless --pull-back. DRY=1 prints what it would do and changes nothing.
@@ -23,14 +24,41 @@ SK=${SKOPEO:-sudo skopeo}
 DRY=${DRY:-0}
 die() { echo "promote: $*" >&2; exit 1; }
 run() { if [ "$DRY" = 1 ]; then echo "DRY: $*"; else "$@"; fi; }
-PULL=0; MAIN=0; EARLY=0; ATTEST=""; REASON=""; ARGS=()
+PULL=0; MAIN=0; EARLY=0; FIRST=0; ATTEST=""; REASON=""; ARGS=()
 while [ $# -gt 0 ]; do case "$1" in
-  --pull-back) PULL=1; shift;; --main) MAIN=1; shift;; --early) EARLY=1; shift;;
+  --pull-back) PULL=1; shift;; --main) MAIN=1; shift;; --early) EARLY=1; shift;; --first-list) FIRST=1; shift;;
   --attest) ATTEST=${2:?--attest needs text}; shift 2;; --reason) REASON=${2:?--reason needs text}; shift 2;;
   -*) die "unknown option $1";; *) ARGS+=("$1"); shift;; esac; done
 CH=${ARGS[0]:-}; N=${ARGS[1]:-}
 case "$CH" in bleeding|edge|latest) ;; *) die "usage: promote.sh bleeding|edge|latest <number> [options] (see the top of this file)";; esac
 [[ "$N" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$N' is not a build number like 0.3.200"
+# The state of the moves must be at least as long as the published list: stop BEFORE any tag moves when it is not (a state folder that was lost would start a new list and replace the published one).
+state_check() {
+  [ "$CH" = bleeding ] && return 0
+  local tmp pub; tmp=$(mktemp -d); pub="$tmp/published.json"; local repo=${CHANNELS_REPO:-modcron/marketplace}
+  if gh release view channels -R "$repo" >/dev/null 2>&1; then
+    gh release download channels -R "$repo" -p channels.json -D "$tmp" --clobber >/dev/null 2>&1 && [ -s "$tmp/channels.json" ] && mv "$tmp/channels.json" "$pub" || { rm -rf "$tmp"; die "the published list of moves (release channels in $repo) exists but cannot be read: not moving anything"; }
+    if [ "$FIRST" = 1 ] && python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if (d.get("moves") or d.get("sequence")) else 1)' "$pub" 2>/dev/null; then rm -rf "$tmp"; die "--first-list was given but a published list of moves exists: not moving anything"; fi
+  elif [ "$FIRST" = 1 ]; then pub=   # the caller says this is the first list: no published list to compare with
+  else rm -rf "$tmp"; die "the published list of moves (release channels in $repo) cannot be looked up (no release, no network, or not logged in): not moving anything. Only the first list ever may go on without it: --first-list"; fi
+  python3 - "$STATE/channels.json" "$pub" <<'PY' || { rm -rf "$tmp"; exit 1; }
+import json, os, sys
+state, pub = sys.argv[1], sys.argv[2]
+def bad(msg): print("promote: " + msg + ": not moving anything", file=sys.stderr); sys.exit(1)
+if not pub: sys.exit(0)                      # no published list yet: the first one
+try: p = json.load(open(pub)); pm = p["moves"]; ps = int(p["sequence"])
+except Exception as e: bad("the published list of moves cannot be understood (%s)" % str(e)[:60])
+if not os.path.exists(state):
+    if pm or ps: bad("the state folder has no channels.json but the published list has %d moves (sequence %d)" % (len(pm), ps))
+    sys.exit(0)
+try: d = json.load(open(state)); dm = d["moves"]; ds = int(d["sequence"])
+except Exception as e: bad("the state's channels.json cannot be read (%s)" % str(e)[:60])
+if ds < ps: bad("the state's sequence %d is lower than the published %d" % (ds, ps))
+if dm[:len(pm)] != pm: bad("the state's list does not contain every move of the published list, in order")
+PY
+  rm -rf "$tmp"
+}
+state_check
 key() { python3 -c 'import sys;print("%020d.%020d.%020d" % tuple(int(x) for x in sys.argv[1].split(".")))' "$1"; }
 labels() { $SK inspect "docker://$1" 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);[print(k+"="+v) for k,v in (d.get("Labels") or {}).items()]'; }
 digest() { $SK inspect --format '{{.Digest}}' "docker://$1" 2>/dev/null; }

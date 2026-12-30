@@ -36,7 +36,8 @@ unset NUMBERS_REMOTE NUMBERS_NS NUMBERS_CACHE NUMBERS_NOW
 mkdir "$T/fx"; mk() { echo "{\"manifests\":[$(for a in $3; do printf '{"platform":{"architecture":"%s"}},' $a; done | sed 's/,$//')]}" > "$T/fx/$1.raw"
   echo "{\"Labels\":{\"org.opencontainers.image.version\":\"$2\",\"com.modcron.core.revision\":\"unknown\"}}" > "$T/fx/$1.labels"; echo "sha256:$1" > "$T/fx/$1.digest"; }
 mk 0.3.200 0.3.200 "amd64"; mk 0.3.201 0.3.201 "amd64"; mk 0.3.202 0.3.202 "amd64 arm64"; mk 0.3.203 bad "amd64 arm64"
-mkdir "$T/cond"; P() { env FX="$T/fx" SKOPEO="$HERE/tests/fake-skopeo.sh" PROMOTE_STATE="$T/state" PROMOTE_CONDITIONS="$T/cond" "$HERE/promote.sh" "$@" 2>&1; }
+mkdir -p "$T/fakebin"; printf '#!/bin/bash\n# no GitHub in this test: no published list of moves, every upload is accepted\n[ "$1 $2" = "release view" ] && exit 1; exit 0\n' > "$T/fakebin/gh"; chmod +x "$T/fakebin/gh"
+mkdir "$T/cond"; P() { env PATH="$T/fakebin:$PATH" FX="$T/fx" SKOPEO="$HERE/tests/fake-skopeo.sh" PROMOTE_STATE="$T/state" PROMOTE_CONDITIONS="$T/cond" "$HERE/promote.sh" "$@" --first-list 2>&1; }
 cond() { echo "$1 $(date +%s)" > "$T/cond/passed"; }   # the conditions file of a cut: the number and a recent time
 P bleeding 0.3.201 | grep -q '|bleeding|0.3.201|'; ok $? "bleeding moves to 0.3.201"
 P bleeding 0.3.200 | grep -q "only moves up"; ok $? "bleeding refuses a lower number"
