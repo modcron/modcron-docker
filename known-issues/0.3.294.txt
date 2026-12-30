@@ -6,24 +6,6 @@ Issues that affect Modcron 0.3.294, grouped by who is affected, the most serious
 
 These issues affect every server, whatever its memory setting.
 
-### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
-
-**What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. In memory, such a message is much larger: for one of 0.6 MB as sent, the server counted about 11 MB at one node. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
-
-There are two causes. The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted; the inboxes then take more than the memory set for them. And messages that wait at nodes with Inbox limit set do not count against the memory of the inboxes. The server does not report that the count is wrong.
-
-**Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
-
-Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes; there, each message was a list of 8,000 to 24,000 small records. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
-
-**Affects:** Modcron 0.3.294 and later
-
-**Workaround:** Restart the server: in our test, the count was then right again, and the waiting messages were kept. It can happen again under the same load.
-
-Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503).
-
-**Fix:** In progress
-
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
 **What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
@@ -255,33 +237,25 @@ If you do not update: leave modcron.files.allow-any-path at its default, false. 
 
 **Fix:** In progress
 
-### A large attachment is refused when a second node passes it on {#issue-6}
+### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
 
-**What happens:** A node refuses to pass on a large attachment that the node before it accepted. The message leaves by the error output, and is lost if that output is not connected.
+**What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. In memory, such a message is much larger: for one of 0.6 MB as sent, the server counted about 11 MB at one node. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
 
-**Trigger:** The attachment is passed on unchanged and is larger than about half the memory for the inboxes, because it is counted twice at that step.
+There are two causes. The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted; the inboxes then take more than the memory set for them. And messages that wait at nodes with Inbox limit set do not count against the memory of the inboxes. The server does not report that the count is wrong.
 
-**Affects:** Modcron 0.3.264 and later
+**Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
 
-**Workaround:** Connect the error output.
+Seen only in our own tests, with Modcron 0.3.294 (26.12.0), 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes; there, each message was a list of 8,000 to 24,000 small records. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
 
-**Fix:** Planned
+**Affects:** Modcron 0.3.294 and later
 
-### Two nodes that each work on a large message can block each other for 30 seconds {#issue-93}
+**Workaround:** Give the server more memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too). This does not correct the count, but the same load then needs longer to use the memory up. We have not tested it with more than 512 MB.
 
-**What happens:** One node has finished, and its result waits for room in the inboxes. The other node waits for working memory that the first one still holds. After 30 seconds, at least one of the two messages is refused, sometimes both. A refused message leaves by the error output, sometimes without its payload.
+Or restart the server: in our test, the count was then right again, and the waiting messages were kept. It can happen again under the same load.
 
-**Trigger:** Two nodes work at the same time on messages so large that the server gives the memory for them to only one node at a time.
+Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503): in our test, it refused most of them.
 
-Seen in our own tests with two Compare Lists nodes after the same trigger, each with two lists of 50,000 to 60,000 small records, with Modcron 0.3.294 and 512 MB of memory. With other memory sizes the limits are different; we have not measured them. That older versions have the fault too is from the code.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** Send the refused message again from its source when the other node has finished. In our tests, it was then handled.
-
-Letting the two nodes run one after the other avoids the block, as long as the message does not grow too large on the way: the result of the first node travels along. In our tests, this worked with lists of 50,000 and 55,000 records; with 60,000, the second node refused the message, and sending it again does not help then.
-
-**Fix:** Planned
+**Fix:** In progress
 
 ### A node can keep one large message in memory after handling it {#issue-118}
 
@@ -298,18 +272,6 @@ Seen only in our own tests with Modcron 0.3.294 (26.12.0), not on a whole server
 **Workaround:** Reset the node: in our test, the message was then gone from memory.
 
 To avoid it, set Own thread to Always on nodes that work on a message for a long time: in our test, such a node kept no message. Change another setting of the node in the same deploy (see "A change of only Own thread is deployed but does not take effect" on this page).
-
-**Fix:** In progress
-
-### Two results that are too large can keep the results of other nodes from reaching a node for a time {#issue-112}
-
-**What happens:** The node gets no results from other nodes until the result wait ends (30 seconds by default). Both large results are then refused, where one would have been enough. Each refused result leaves by the error output of the node that sent it.
-
-**Trigger:** The memory of the inboxes is full, two results that are too large wait for the same node, and one more result from another node is sent to that node at the wrong moment.
-
-Seen only in our own tests of the code of Modcron 0.3.294 (26.12.0), with test nodes and a shorter result wait, not on a whole server. We have not run older versions.
-
-**Affects:** Modcron 0.3.294 and later
 
 **Fix:** In progress
 
@@ -359,20 +321,6 @@ Seen only in our own tests of the code of Modcron 0.3.294 (26.12.0), with test n
 
 **Fix:** In progress
 
-### HTTP In can wrongly refuse a large body as too large when several arrive at once {#issue-96}
-
-**What happens:** HTTP In answers with 413 ("Body too large"), although it would take the same body alone.
-
-**Trigger:** The body limit (modcron.http.flow-body-bytes) is raised, and several large bodies arrive at the same time. By the code, this does not happen with the default limit.
-
-Seen only in our own tests, with Modcron 0.3.284 and 0.3.294, 512 MB of memory, the limit at 100 MB, four senders and bodies of 20 and 23.5 MB. A body of more than about 24 MB is always refused there, however high the limit is set.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** Send the body again when no other large body is being received. In our tests, it was then taken.
-
-**Fix:** In progress
-
 ### HTTP In and stores turn very large JSON numbers into text {#issue-57}
 
 **What happens:** The number becomes the text "Infinity" or "-Infinity": in the message that HTTP In sends into the flow, or in the record of the store. The digits cannot be brought back. The caller gets a normal answer, and neither the server log nor the node log has a warning.
@@ -386,48 +334,6 @@ Seen in our own tests with Modcron 0.3.294 (26.12.0) and standard nodes 0.19.1. 
 **Workaround:** Send such a value as text, in quotes. In our tests, it arrived unchanged by HTTP In, and stores kept it unchanged, too.
 
 **Fix:** In progress
-
-### The message log keeps fewer messages than its memory setting suggests {#issue-108}
-
-**What happens:** With large texts passed through several nodes, the message log keeps fewer messages than its memory setting suggests. No message in a flow is lost or changed; only the recent messages, traces and replays that you can look up are fewer.
-
-**Trigger:** Messages with large texts pass through several nodes: the message log counts a text again at every node, although it holds it once.
-
-Seen in our own tests on Modcron 26.12.0 (0.3.294), with 512 MB of memory and 250 webhook calls, each with a text of 200,000 characters of its own. By default, the log keeps up to 200 traces for each flow: a trace is one message that came into the flow, with everything it led to. In our tests, each call was a trace of its own. The log kept 124 with 2 nodes in the flow, 79 with 3 and 46 with 5; with 5 nodes, Modcron 0.3.264 and 0.3.284 kept 46 too. We ran only messages with large texts.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Fix:** Planned
-
-## Servers with less than 512 MB of memory
-
-You are not affected if the server has 512 MB of memory or more. The image sets 512 MB on a machine with more than 1 GB.
-
-An older `compose.yaml` of ours has the line `mem_limit: 512m`, which leaves the server 128 MB. Remove the line and start the container again; the first log line then says `modcron: heap -Xmx512m`.
-
-### Scripts and large MQTT messages can stop the server {#issue-8}
-
-**What happens:** The server runs out of memory and stops.
-
-**Trigger:** With 128 MB of memory: a script that keeps about 90 MB in buffers with Big arrays and buffers (MB) raised, or an MQTT In JSON message of about 15 MB or more.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** Give the server 512 MB of memory: remove the container's memory limit (on a machine with more than 1 GB of memory), or raise it to at least 1 GB. The image keeps about 450 MB of the limit for the rest of the process. If MODCRON_HEAP is set, set it to 512m or more.
-
-**Fix:** None planned: 512 MB is the smallest size we support; less is best effort
-
-### Large inputs are refused at lower sizes {#issue-9}
-
-**What happens:** Inputs that a server with 512 MB accepts are refused. Two large pieces of work at the same time can both be refused after waiting 30 seconds.
-
-**Trigger:** With 128 MB of memory: JSON or CSV read whole from about 1 MB, XML and YAML from about 0.5 MB, text into a script from about 8 MB, attachments to Sign, Compress, Encrypt or base64 from about 8 MB, and more than about 40 inbound WebSocket connections.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** Give the server 512 MB of memory: remove the container's memory limit (on a machine with more than 1 GB of memory), or raise it to at least 1 GB. The image keeps about 450 MB of the limit for the rest of the process. If MODCRON_HEAP is set, set it to 512m or more.
-
-**Fix:** None planned: 512 MB is the smallest size we support; less is best effort
 
 ## Servers with 2 GB of memory or more
 
@@ -757,22 +663,6 @@ This does not work when Put replaces an object, or when another key begins with 
 
 **Fix:** In progress
 
-### Two S3 nodes that read very large objects at once can stop the server {#issue-86}
-
-**What happens:** The server runs out of memory and stops.
-
-**Trigger:** Two S3 nodes repeatedly read objects of about 200 MB or more at the same time, the storage service does not send the length of the objects, and Largest object of these nodes is raised far above its default of 8 MB.
-
-Seen only in our own tests, with 512 MB of memory. With S3 storage nodes 0.2.0 and Largest object at 512 MB, objects of 300 MB stopped the server, and objects of 150 MB did not; we have not run sizes between them. In a test of the plugins' shared reading code, without S3, two answers of 200 MB each stopped the server in 2 of 5 runs.
-
-**Affects:** S3 storage nodes 0.2.0 and earlier
-
-**Workaround:** Set Largest object of the S3 nodes to 100 MB or less. A larger object is then refused with an error, and the server keeps running.
-
-If you need a higher setting, let only one S3 node at a time read such objects.
-
-**Fix:** In progress
-
 ### Proxmox nodes can send their command twice {#issue-99}
 
 **What happens:** The node sends its command to Proxmox a second time, for example a second reboot of the same guest. Nothing shows this: the message leaves by the normal output, once.
@@ -1054,9 +944,9 @@ You are affected only if you replace Modcron 0.3.294 by an older version.
 
 These are limits by design; no change is planned. A refused message leaves by the error output of the node, and is lost if that output is not connected.
 
-- **JSON of many small records:** It takes 30 to 50 times its size in memory. With 512 MB, 2 to 4 MB of such JSON passes through a flow; more is refused.
-- **One message to several nodes:** It is counted once per node, so 4 MB of such JSON to three nodes is refused.
-- **Scripts that keep hundreds of MB in memory:** The server can run out of memory and stop when JS Functions together keep hundreds of MB in arrays or buffers, mainly with Big arrays and buffers (MB) at 0 (no limit of its own) or raised to hundreds of MB, or when a script builds one very large text in a single step. JavaScript memory cannot be limited exactly, and a Native Function has no memory limit.
+- **Less than 512 MB of memory:** Modcron is tested with 512 MB of memory and more. With less it runs, but limits are lower, and a flow with large messages, or with many at once, can stop it. An older compose.yaml of ours has the line mem_limit: 512m, which leaves the server 128 MB: remove that line and recreate the container (docker compose up -d --force-recreate).
+- **JSON of many small records:** It takes far more memory than its size as text: in our tests with Modcron 0.3.294 (26.12.0), the server counted about 18 to 21 times that size while such a message waits at a node, more for each further node it is sent on to at the same moment, and more again while a node works on it. If such messages are refused, give the server more memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too).
+- **Scripts:** A script in a JS Function or Native Function node can use more memory than the server has; the server then stops.
 - **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
