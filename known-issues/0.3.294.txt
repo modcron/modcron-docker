@@ -217,6 +217,22 @@ If you do not update: leave modcron.files.allow-any-path at its default, false. 
 
 **Fix:** Planned
 
+### The server can lose count of what its inboxes hold and take more than the memory set for them {#issue-116}
+
+**What happens:** The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted. The inboxes can then take messages past the memory set for them. No message is lost. The server does not report that the count is wrong.
+
+**Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
+
+Seen only in our own tests, with Modcron 0.3.294 (26.12.0) and 512 MB of memory: the wrong count with the default settings, more than the set memory only with changed settings (64 MB for the inboxes, a result wait of 1 second). We have not run older versions.
+
+**Affects:** Modcron 0.3.294 and later
+
+**Workaround:** Restart the server: in our test, the count was then right again, and the waiting messages were kept. It can happen again under the same load.
+
+Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503): in our test, 370 of 761 new messages were refused, and none with the limit set.
+
+**Fix:** In progress
+
 ### Two nodes that each work on a large message can block each other for 30 seconds {#issue-93}
 
 **What happens:** One node has finished, and its result waits for room in the inboxes. The other node waits for working memory that the first one still holds. After 30 seconds, at least one of the two messages is refused, sometimes both. A refused message leaves by the error output, sometimes without its payload.
