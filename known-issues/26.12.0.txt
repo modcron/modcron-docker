@@ -30,6 +30,20 @@ These issues affect every server, whatever its memory setting.
 
 **Fix:** In progress
 
+### A node that is stopped just before it begins to wait can lose messages {#issue-90}
+
+**What happens:** The messages that the node has in hand leave by its error output instead of being kept. If the error output is not connected, they are lost. By the code, Delay then loses the message it is working on, and Batch all messages it has collected so far. After a server stop, the shutdown event says how many messages were lost and at which node.
+
+**Trigger:** The server stops, or a deploy replaces the node, in the moment before the node's next wait begins. A node that is already waiting keeps its messages. By the code, a plugin update can do the same, and the nodes concerned are Delay, Batch, Ping, Stream Collect, JS Function, Buffer and Load Balancer.
+
+Seen only in our own tests, with a test node and with this moment forced.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Connect the error output of these nodes. The messages then leave by it, and you can send them in again from there.
+
+**Fix:** In progress
+
 ### File Write can write outside the configured folder {#issue-5}
 
 **What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. File Operations and XLSX Write use the same code.
@@ -184,7 +198,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Workaround:** With Modcron 0.3.284 or later, let the other server send a close frame before it ends the connection. We have not tested this on older versions; on wss://, we have tested it with Modcron 0.3.294 only.
 
-**Fix:** In progress for ws://; planned for wss://
+**Fix:** In progress
 
 ### WebSocket In does not notice that the other server hangs {#issue-15}
 
@@ -194,7 +208,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Affects:** Modcron 0.3.264 and later
 
-**Fix:** Planned
+**Fix:** In progress
 
 ## MQTT In
 
@@ -328,7 +342,7 @@ You are affected only if the SOAR plugin is installed.
 
 **Affects:** SOAR plugin 0.9.0 and later
 
-**Fix:** Planned
+**Fix:** In progress
 
 ## Other nodes and plugins
 
@@ -406,7 +420,7 @@ If you need a higher setting, let only one S3 node at a time read such objects.
 
 **Workaround:** Before the node, write the name to a field with a Template node and stop values that contain ".." with a Router. This also stops harmless names such as v1..2.docx, and does not help when the setting itself puts a dot next to the value.
 
-**Fix:** Planned
+**Fix:** In progress
 
 ### Google triggers can lose mail or changes while every call to Google is refused {#issue-87}
 
@@ -498,7 +512,7 @@ You are affected only if you replace Modcron 26.12.0 by an older version.
 
 **Workaround:** Before you start the newer version again, delete plugin-data/modcron-nodes-standard/_server/mqtt in the data folder. This prevents wrong deliveries; the stored messages, and new ones that the older version had not finished, are lost. We ran this with Modcron 0.3.272 and 0.3.284 only.
 
-**Fix:** Planned
+**Fix:** In progress
 
 ### The older version does not start {#issue-36}
 
