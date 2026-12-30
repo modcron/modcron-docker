@@ -80,7 +80,9 @@ Seen in our own tests, on a server with Modcron 0.3.294: when we made a deploy o
 
 **Workaround:** Connect the error output of these nodes. The messages then leave by it, and you can send them in again from there.
 
-**Fix:** In progress
+Check first what the node has already done for the message: it is done again. In our tests with Notion, the page was already there with a part of its blocks.
+
+**Fix:** Planned
 
 ### JS Function nodes with a backlog can hold up other nodes and HTTP calls {#issue-94}
 
@@ -350,6 +352,20 @@ Before standard nodes 0.19.2, do not set Payload as to text for large JSON messa
 
 **Fix:** Fixed in Standard nodes 0.19.2
 
+### Turning off Keep messages while away deletes stored QoS 2 messages {#issue-103}
+
+**What happens:** MQTT In deletes the QoS 2 messages that it has stored on disk and that still wait for the flow. The broker does not send them again. No alarm is raised; the node log says how many messages were deleted.
+
+**Trigger:** Keep messages while away is turned off and deployed while QoS 2 messages wait for the flow. Seen in our own tests with standard nodes 0.19.2; that 0.19.0 and 0.19.1 do the same is from the code.
+
+**Affects:** Standard nodes 0.19.0 and later
+
+**Workaround:** Stop the publishers, let the flow handle all waiting messages, then turn the setting off and deploy. In one test, no message was lost this way.
+
+The UI does not show reliably whether messages are still waiting. None is waiting when the folder plugin-data/modcron-nodes-standard/_server/mqtt in the server's data folder holds no .publish file; all MQTT In nodes of the server share this folder.
+
+**Fix:** Planned
+
 ### A slow flow loses most of its messages with a clean session {#issue-17}
 
 **What happens:** MQTT In closes the broker connection when a message has waited 10 seconds for room, and the broker drops the messages it held for this client.
@@ -464,9 +480,11 @@ You are affected only if the SOAR plugin is installed.
 
 **Trigger:** An event trigger is changed from chosen groups, or a chosen table, to all of them while SOAR does not know one of the chosen ones. This is from the code; we have not seen it happen.
 
-**Affects:** SOAR plugin 0.9.0 and later
+**Affects:** SOAR plugin 0.9.0
 
-**Fix:** In progress
+**Workaround:** Update the SOAR plugin to 0.9.1 in Settings › Plugins.
+
+**Fix:** Fixed in SOAR plugin 0.9.1
 
 ## Other nodes and plugins
 
@@ -532,7 +550,7 @@ Or leave it on, and stop the server, deploy a change to these nodes or update th
 
 ### Some nodes can do part of their work twice after a stop, a deploy or an update {#issue-100}
 
-**What happens:** The node handles the message again from the beginning, although it has done a part of the work already. That part is then done twice. In our tests, nothing showed this: the message left by the normal output, once.
+**What happens:** The node handles the message again from the beginning, although it has done a part of the work already. That part is then done twice, without a message in the log. In our tests, the message left by the normal output, once.
 
 **Trigger:** The server stops, a deploy changes the node, or the plugin is updated, while the node waits between two of its requests.
 
@@ -553,7 +571,7 @@ By the code, these nodes are concerned too; we have not run them:
 
 **Workaround:** Stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
 
-**Fix:** In progress for Notion; planned for the others
+**Fix:** In progress for Notion and Airtable; planned for the others
 
 ### Large downloads can stop the server {#issue-28}
 
@@ -601,9 +619,15 @@ With First run set to "existing", Gmail In and Google Calendar In start with the
 
 Seen only in our own tests with a stand-in for Google. All three triggers deleted their saved place there. The loss itself was seen with Gmail In and Google Drive In; for Google Calendar In it follows from the code.
 
+One case remains in Google plugin 0.6.0, on purpose: when Google refuses only the check of the account and accepts other calls, the trigger cannot tell whether it is still the same account, and starts from now.
+
 **Affects:** Google plugin 0.5.5 and earlier
 
-**Workaround:** For a Gmail In that is Hard failed: when Google accepts calls again, do not reset the node. Set First run to "existing", set Existing mail limit (50 by default) higher than the number of mails that have come in since the trouble began, and deploy. Gmail In then sends the newest mail that matches its label and search, up to this limit.
+**Workaround:** Before you update: if a Gmail In is Hard failed, do the steps below first. The update does not bring back a place that is already deleted. Then update the Google plugin to 0.6.0 in Settings › Plugins: the triggers keep their saved place from then on.
+
+For a Gmail In that is Hard failed: when Google accepts calls again, do not reset the node. Set First run to "existing", set Existing mail limit (50 by default) higher than the number of mails that have come in since the trouble began, and deploy. Gmail In then sends the newest mail that matches its label and search, up to this limit.
+
+If Google still refuses calls, you can do this and then update to Google plugin 0.6.0 all the same; set the limit higher than the number of mails that will have come in by the time Google accepts calls again. If the node is still Hard failed after the update, reset it now: with First run at "existing", the mail is not lost.
 
 This also sends mail again that was sent before, and mail that is older than the node. It goes through the whole flow: a flow that answers mails or places orders does that twice.
 
@@ -615,7 +639,7 @@ By the code, changing Search back later is a first run again: with "existing", o
 
 For Google Calendar In and Google Drive In, we have no tested way to get the missed changes.
 
-**Fix:** In progress
+**Fix:** Fixed in Google plugin 0.6.0
 
 ### Google Drive In can skip changes after an error at Google {#issue-80}
 
@@ -625,7 +649,9 @@ For Google Calendar In and Google Drive In, we have no tested way to get the mis
 
 **Affects:** Google plugin 0.5.5 and earlier
 
-**Fix:** In progress
+**Workaround:** If a Gmail In is Hard failed, read [issue 87](#issue-87) before you update. Then update the Google plugin to 0.6.0 in Settings › Plugins.
+
+**Fix:** Fixed in Google plugin 0.6.0
 
 ### Ping reports a wrong result in the container image {#issue-32}
 
