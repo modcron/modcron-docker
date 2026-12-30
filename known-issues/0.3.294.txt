@@ -146,13 +146,13 @@ Seen in our own tests with two Compare Lists nodes after the same trigger, each 
 
 ### The UI cannot download some attachments, or cuts their name {#issue-7}
 
-**What happens:** The download of an attachment from the UI can fail when its name contains %, for example a%b.txt. When the name contains ;, the file is saved with the name cut at that character; its content is right. The attachment on the message is not changed.
+**What happens:** The download of an attachment from the UI can fail when its name contains %, for example a%b.txt. By the code, it fails with / too, for example a/b.txt. When the name contains ;, the file is saved with the name cut at that character; its content is right. The attachment on the message is not changed.
 
-**Trigger:** The attachment name contains % or ;.
+**Trigger:** The attachment name contains %, / or ;.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Do not use % or ; in attachment names.
+**Workaround:** Do not use %, / or ; in attachment names.
 
 **Fix:** In progress
 
@@ -436,9 +436,13 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Trigger:** A node of one of these plugins gets a JSON answer of about 95 MB that is a single long text. We have not checked whether the real services send such answers. Seen only in our own tests, with the Airtable plugin 0.1.3 and 512 MB of memory; answers of up to 60 MB, and of 150 MB or more, did not stop the server there. We have not run the other five plugins; from the code, they read answers the same way.
 
-**Affects:** Airtable, HubSpot, Notion, UniFi, Home Assistant and Supabase plugins (all versions released so far) with Modcron 0.3.264 and later
+**Affects:** UniFi plugin 0.1.2 and earlier, and the Airtable, HubSpot, Notion, Home Assistant and Supabase plugins (all versions released so far) with Modcron 0.3.264 and later
 
-**Fix:** In progress
+**Workaround:** For UniFi: update the UniFi plugin to 0.2.0. The nodes then refuse an answer of more than 60 MB with an error, and the server keeps running.
+
+For the other five plugins, we have no tested way to prevent it.
+
+**Fix:** In progress for the other five plugins; fixed in UniFi plugin 0.2.0
 
 ### FTP In stops after the FTP server refuses to list the folder {#issue-79}
 
@@ -516,9 +520,15 @@ Seen only in our own tests with a stand-in for Google. All three triggers delete
 
 **Affects:** Google plugin 0.5.5 and earlier
 
-**Workaround:** For a Gmail In that is Hard failed: when Google accepts calls again, do not reset the node. Set First run to "existing" and deploy. Gmail In then sends the newest mail that matches its label and search, up to Existing mail limit (50 by default). This includes the missed mail within that limit, but also mail that was sent before or is older than the node.
+**Workaround:** For a Gmail In that is Hard failed: when Google accepts calls again, do not reset the node. Set First run to "existing", set Existing mail limit (50 by default) higher than the number of mails that have come in since the trouble began, and deploy. Gmail In then sends the newest mail that matches its label and search, up to this limit.
 
-Do this before you restart the server or update Modcron or the Google plugin: a restart starts the node again, and an update can do so too. Once Gmail In has polled again with First run at "from-now", this does not help any more.
+This also sends mail again that was sent before, and mail that is older than the node. It goes through the whole flow: a flow that answers mails or places orders does that twice.
+
+Do this before you restart the server or update Modcron or the Google plugin: a restart starts the node again, and an update can do so too.
+
+If Gmail In has already polled again with First run at "from-now": do the same, and also add to Search, for example newer_than:7d. Keep what is there already, and choose a time that reaches back to before the trouble. Without a change to Search, the missed mail is not sent. We tested both ways with a few mails and a stand-in for Google that ignores the search, not with Google itself.
+
+By the code, changing Search back later is a first run again: with "existing", older mail can come again; with "from-now", mail that came in since the last poll is not sent.
 
 For Google Calendar In and Google Drive In, we have no tested way to get the missed changes.
 
