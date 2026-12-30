@@ -20,7 +20,7 @@ Changes in Modcron, newest version first. The date is the day a version came to 
 
 ### Changed
 
-- The update notice also shows versions with the new numbers (year.month.build, such as 26.12.0). 0.3.294 has been on both channels and therefore shows only versions that come to `latest`. If you use the `edge` image, pull it once when the first `edge` version with the new numbers is out; from that version on, the notice shows each newer `edge` version.
+- The update notice also shows versions with the new numbers (year.month.build, such as 26.12.0). Servers on 0.3.284 or older do not show them: pull the `latest` or `edge` image once. 0.3.294 has been on both channels and therefore shows only versions that come to `latest`. If you use the `edge` image, pull it again when the first `edge` version with the new numbers is out; from that version on, the notice shows each newer `edge` version.
 - Updated libraries with security fixes: Tomcat 11.0.30, Jackson 3.3.1, zstd-jni 1.6.0-3.
 - A request whose address line is too long is answered with 414, no longer with 400.
 - Namespace tabs that do not fit no longer get a scrollbar: fades and ‹ › buttons show that there are more, and the mouse wheel scrolls them.
