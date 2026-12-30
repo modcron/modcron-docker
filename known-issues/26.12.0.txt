@@ -332,6 +332,18 @@ You are affected only if you use the node or plugin that the issue names.
 
 **Fix:** In progress
 
+### Two S3 nodes that read very large objects at once can stop the server {#issue-86}
+
+**What happens:** The server runs out of memory and stops.
+
+**Trigger:** Two S3 nodes read an object of about 300 MB at the same time, the storage service does not send the length of the object, and Largest object of these nodes is raised that far (the default is 8 MB). Seen only in our own tests, with S3 storage nodes 0.2.0 and 512 MB of memory.
+
+**Affects:** S3 storage nodes 0.2.0 and earlier
+
+**Workaround:** Let only one S3 node at a time read such objects. In our tests, the node then refused the object with an error, and the server kept running.
+
+**Fix:** Planned
+
 ### Large downloads can stop the server {#issue-28}
 
 **What happens:** The server can run out of memory and stop. Seen only in our own tests.
