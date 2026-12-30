@@ -299,16 +299,6 @@ To avoid it, set Own thread to Always on nodes that work on a message for a long
 
 **Fix:** In progress
 
-### The first part of a secret can stay readable in a node's log {#issue-82}
-
-**What happens:** The first part of a secret may not be masked in the node's log. Anybody who may read the log can then see it.
-
-**Trigger:** An error text that contains the secret is so long that the server cuts it. The first part of the secret can then stay. Seen only in our own tests.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Fix:** In progress
-
 ### HTTP In can refuse a large body that follows another one at once {#issue-85}
 
 **What happens:** HTTP In answers with 503 ("Busy: too many request bodies at once"), although nobody else is sending. The body is not taken; nothing else is lost.
@@ -423,7 +413,7 @@ Before standard nodes 0.19.2, do not set Payload as to text for large JSON messa
 
 The UI does not show reliably whether messages are still waiting. None is waiting when the folder plugin-data/modcron-nodes-standard/_server/mqtt in the server's data folder holds no .publish file; all MQTT In nodes of the server share this folder.
 
-**Fix:** Planned
+**Fix:** In progress
 
 ### A slow flow loses most of its messages with a clean session {#issue-17}
 
