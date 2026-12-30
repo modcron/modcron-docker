@@ -170,7 +170,7 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** With Modcron 0.3.284 or later, let the other server send a close frame before it ends the connection. We have not tested this on older versions or on wss://.
+**Workaround:** With Modcron 0.3.284 or later, let the other server send a close frame before it ends the connection. We have not tested this on older versions; on wss://, we have tested it with Modcron 0.3.294 only.
 
 **Fix:** In progress for ws://; planned for wss://
 
@@ -192,11 +192,11 @@ You are affected only if a flow uses MQTT In.
 
 **What happens:** The server runs out of memory and stops.
 
-**Trigger:** MQTT In passes on a message of about 100 MB or more as text (Payload as is text, or it is auto and the message is not JSON), and the text contains characters outside Latin-1, such as Chinese characters or emoji. Seen only in our own tests, at QoS 0, with standard nodes 0.19.1 and 512 MB of memory; we have not tested smaller messages of this kind, or QoS 1 and 2.
+**Trigger:** MQTT In passes on a message of about 100 MB or more as text (Payload as is text, or it is auto and the message is not JSON), and the text contains characters outside Latin-1, such as Chinese characters or emoji. Seen only in our own tests, at QoS 0, with standard nodes 0.19.1 and 512 MB of memory; there, messages of this kind of up to 90 MB did not stop the server. We have not tested QoS 1 and 2, other memory sizes, or a server that is busy with other flows.
 
 **Affects:** Standard nodes 0.18.4 and later
 
-**Workaround:** Do not set Payload as to text for large JSON messages, although the log and the alarm of MQTT In suggest it when such a message has no room. With auto, JSON messages of up to 200 MB did not stop the server in our tests, but the larger ones were not always passed on.
+**Workaround:** Set Payload as to binary: the message is then passed on as an attachment, or refused with a line in the node log. While the flow holds such a message, other messages can be dropped for want of room. Or limit the size of messages at the broker, for example to 25 MB; messages of that size were passed on in our tests. Do not set Payload as to text for large JSON messages, although the log and the alarm of MQTT In suggest it when such a message has no room. With auto, JSON messages of up to 200 MB did not stop the server in our tests, but the larger ones were not always passed on.
 
 **Fix:** In progress
 
@@ -309,6 +309,16 @@ You are affected only if the SOAR plugin is installed.
 ## Other nodes and plugins
 
 You are affected only if you use the node or plugin that the issue names.
+
+### A very large answer from a service can stop the server {#issue-84}
+
+**What happens:** The server runs out of memory and stops.
+
+**Trigger:** A node of one of these plugins gets a JSON answer of about 95 MB that is a single long text. We have not checked whether the real services send such answers. Seen only in our own tests, with the Airtable plugin 0.1.3 and 512 MB of memory; answers of up to 60 MB, and of 150 MB or more, did not stop the server there. We have not run the other five plugins; from the code, they read answers the same way.
+
+**Affects:** Airtable, HubSpot, Notion, UniFi, Home Assistant and Supabase plugins (all versions released so far) with Modcron 0.3.264 and later
+
+**Fix:** In progress
 
 ### FTP In stops after the FTP server refuses to list the folder {#issue-79}
 
