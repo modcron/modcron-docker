@@ -4,7 +4,15 @@ Changes in Modcron, newest version first. The date is the day a version came to 
 
 Before you update, read the known issues of the version: https://modcron.com/known-issues/latest or https://modcron.com/known-issues/edge
 
-## 26.12.3117 `edge` - 31 December 2026
+## 26.12.3122 `edge` - 31 December 2026
+
+Before you update, export every store with the setting Writes: Fast to which many records were written at once since the server was started. The update stops the server, and these records can be lost then. Import the file after the update, a file of more than 1 MB in parts. How to do this: https://modcron.com/known-issues/latest#issue-150
+
+### Fixed
+
+- A store with the setting Writes: Fast now also saves its records when many are written at once. Before, these records and everything written to the store after them were in memory only, and could be lost when the server stopped. ([known issue](https://modcron.com/known-issues/latest#issue-150))
+
+## 26.12.3117 - 31 December 2026
 
 ### Fixed
 

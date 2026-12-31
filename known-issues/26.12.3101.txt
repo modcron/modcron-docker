@@ -14,13 +14,15 @@ The event log shows the event `storage-failed`: "Store …'s latest changes coul
 
 **Trigger:** About 5,000 or more small records written to one Fast store at once, for example by a script in one message, or by an import of a file. Safe stores (the setting of a new store) are not affected.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 26.12.3117
 
-**Workaround:** Use the setting Safe for a store that gets many records at once by an import. A script should write them in parts of 2,000, 1.5 seconds apart. It cannot write thousands of records to a Safe store in one message: it reaches its time limit, and the node reports an error.
+**Workaround:** Update to Modcron 26.12.3122. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
+
+With older versions, use the setting Safe for a store that gets many records at once by an import. A script should write them in parts of 2,000, 1.5 seconds apart. It cannot write thousands of records to a Safe store in one message: it reaches its time limit, and the node reports an error.
 
 If many records were written at once to a Fast store since the server was started, do this before the server stops or is updated, also if no event names the store (the event can leave out stores):
 
-1. Pause the nodes that write to the store. What they write after the export is lost.
+1. Pause the nodes that write to the store (in Operate: "Pause" on the node, or "Pause flow…" on its flow). What they write after the export is lost.
 2. Export the store.
 3. Stop and start the server.
 4. Set the store to Safe, or make a new store with the setting Safe.
@@ -28,7 +30,7 @@ If many records were written at once to a Fast store since the server was starte
 
 Changing the store to Safe before the restart does not save the records: it fails.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3122
 
 ### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
 
@@ -323,7 +325,7 @@ Seen only in our own tests, with Modcron 26.12.0: the refused save in the browse
 
 ### An exported store of more than 1 MB cannot be imported in one file {#issue-125}
 
-**What happens:** The import of the exported file is refused with 413 ("The request body is larger than this call takes (1 MB at most)."), whether it is to merge into the records or to replace them. The store stays unchanged.
+**What happens:** The import of the exported file is refused, whether it is to merge into the records or to replace them. The Server API answers 413 ("The request body is larger than this call takes (1 MB at most)."). The store stays unchanged.
 
 **Trigger:** The file is larger than 1 MB, and it is imported with the Server API (POST /stores/{scope}/{name}/import) or with the button Import of a store in Settings › Stores. The export itself works.
 
@@ -495,7 +497,7 @@ In both cases, the store is still shown as open, and there is no alarm once the 
 **Workaround:** Do not restart the server before you have saved the records of the Fast stores: the restart loses everything that was written to them since the disk was full.
 
 1. Make room on the disk.
-2. Pause the nodes that write to the Fast stores. What they write after the export is lost at the restart.
+2. Pause the nodes that write to the Fast stores (in Operate: "Pause" on the node, or "Pause flow…" on its flow). What they write after the export is lost at the restart.
 3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
 4. Restart the server. Safe stores then take writes again.
 5. Set "Writes" of these stores to Safe. A Fast store can lose a large import at the next stop: see "A Fast store loses its latest records when many are written at once and the server stops" on this page.
