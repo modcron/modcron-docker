@@ -69,7 +69,7 @@ c=""; trap '[ -z "$c" ] || sudo buildah --storage-driver vfs rm "$c" >/dev/null 
 c=$(sudo buildah --storage-driver vfs from localhost/modcron:$TAGBASE-amd64 | tail -1); m=$(sudo buildah --storage-driver vfs mount "$c")
 bad=$(sudo find "$m/opt" "$m/data" \( -name .git -o -name settings.xml -o -name '*.key' -o -name .npmrc -o -name '.env' -o -name 'first-access*' \) 2>/dev/null | head -3)
 tok=$(sudo buildah --storage-driver vfs inspect localhost/modcron:$TAGBASE-amd64 | grep -c -E 'gh[opsu]_[A-Za-z0-9]{30}|github_pat_')
-sudo buildah --storage-driver vfs rm "$c" >/dev/null 2>&1
+sudo buildah --storage-driver vfs rm "$c" >/dev/null 2>&1; c=""   # removed once: the exit trap must not remove it again by NAME (a name is reused by the next container: it removed another run's container)
 [ -z "$bad" ] && [ "$tok" = 0 ] || die "a private file or a token-shaped string is in the image ($bad)"
 # the previous published bleeding image (else edge), for the upgrade start
 PREV=${REPO:+$REPO:bleeding}; { [ -n "$PREV" ] && sudo skopeo inspect --raw "docker://$PREV" >/dev/null 2>&1; } || PREV=ghcr.io/modcron/modcron:edge
