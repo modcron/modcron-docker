@@ -2,7 +2,7 @@
 
 Changes in Modcron, newest version first. The date is the day a version came to `edge`.
 
-## 26.12.3101 `edge` - 31 December 2026
+## 26.12.3101 `latest` `edge` - 31 December 2026
 
 If the disk with the data directory was full at any time since the last start of the server: before you update, pause the nodes that write to stores with Writes set to Fast, then export these stores. The update restarts the server, and what was written to these stores since the disk was full is lost. Follow the workaround on this page: https://modcron.com/known-issues/26.12.3101#issue-132
 
@@ -14,11 +14,11 @@ If a Gmail In is Hard failed: the update can lose Gmail messages. Before you upd
 
 ### Fixed
 
-- An import into a store that replaces its records no longer empties the store when no record would be written: the file is empty, has only blank lines, or holds only records past their forgetAt time. The import is refused, with the Server API (400) and in the UI, and the store stays unchanged. To empty a store with the Server API, use POST /stores/{scope}/{name}/empty. ([known issue](https://modcron.com/known-issues/latest#issue-126))
+- An import into a store that replaces its records no longer empties the store when no record would be written: the file is empty, has only blank lines, or holds only records past their forgetAt time. The import is refused, with the Server API (400) and in the UI, and the store stays unchanged. To empty a store with the Server API, use POST /stores/{scope}/{name}/empty.
 
 ### Changed
 
-- The Server API now refuses an import of up to 1 MB into a store with 415 when it is sent as a web form, as curl does with -F, and with --data-binary or -d when you give it no Content-Type. Before, it answered 200 and imported nothing, and with mode=replace it emptied the store. A script that sends the file as a web form now gets an error: send it with the header Content-Type: application/x-ndjson. ([known issue](https://modcron.com/known-issues/latest#issue-126))
+- The Server API now refuses an import of up to 1 MB into a store with 415 when it is sent as a web form, as curl does with -F, and with --data-binary or -d when you give it no Content-Type. Before, it answered 200 and imported nothing, and with mode=replace it emptied the store. A script that sends the file as a web form now gets an error: send it with the header Content-Type: application/x-ndjson.
 
 ### Plugins
 
@@ -44,7 +44,7 @@ If a Gmail In is Hard failed: the update can lose Gmail messages. Before you upd
 
 ## 26.12.3100 - 31 December 2026
 
-Before you import a file into a store and replace its records (mode=replace in the Server API, "Replace all records" in the UI), check that the file is not empty, and with the Server API send the header Content-Type: application/x-ndjson. Otherwise the import can empty the store, in this version too: it does when the file is empty, or when it is sent as a web form (as curl does without a Content-Type, or with -F). Details: https://modcron.com/known-issues/latest#issue-126
+Before you import a file into a store and replace its records (mode=replace in the Server API, "Replace all records" in the UI), check that the file is not empty, and with the Server API send the header Content-Type: application/x-ndjson. Otherwise the import can empty the store, in this version too: it does when the file is empty, or when it is sent as a web form (as curl does without a Content-Type, or with -F).
 
 If the disk with the data directory was full at any time since the last start of the server: before you update, pause the nodes that write to stores with Writes set to Fast, then export these stores. The update restarts the server, and what was written to these stores since the disk was full is lost. Follow the workaround on this page: https://modcron.com/known-issues/edge#issue-132
 
@@ -56,20 +56,20 @@ If a Gmail In is Hard failed: the update can lose Gmail messages. Before you upd
 
 ### Fixed
 
-- A service that signs in with OAuth stays signed in when the provider's token endpoint answers "try again later" or is down, or when the client secret is wrong. The server tries again, with an alarm, and asks for a new sign-in only when the provider says that the sign-in is no longer valid. A service that was already signed out needs one more sign-in. ([known issue](https://modcron.com/known-issues/latest#issue-78))
-- When the container's thread limit is reached, the Server API and the UI answer again by themselves once threads are free. Before, they did not answer again. ([known issue](https://modcron.com/known-issues/latest#issue-10))
+- A service that signs in with OAuth stays signed in when the provider's token endpoint answers "try again later" or is down, or when the client secret is wrong. The server tries again, with an alarm, and asks for a new sign-in only when the provider says that the sign-in is no longer valid. A service that was already signed out needs one more sign-in.
+- When the container's thread limit is reached, the Server API and the UI answer again by themselves once threads are free. Before, they did not answer again.
 - Messages that another server sends right after a ws:// connection opens are no longer lost when that server then ends the connection at once. Messages can still be lost on wss:// connections, on connections that a plugin opens with a client of its own, and on servers whose WebSocket client is set to java. ([known issue](https://modcron.com/known-issues/edge#issue-14))
-- A save in Saved inboxes is no longer refused with a far too large size when many of its messages come from one large message, for example the parts of a Split. If a save was refused before, press Restore again; the update alone does not restore it. ([known issue](https://modcron.com/known-issues/latest#issue-97))
+- A save in Saved inboxes is no longer refused with a far too large size when many of its messages come from one large message, for example the parts of a Split. If a save was refused before, press Restore again; the update alone does not restore it.
 - A message is no longer interrupted by the time limit of the message before it.
-- HTTP In no longer refuses a large body with 503 because the body of the same sender's last request is still being counted. With a raised body limit (modcron.http.flow-body-bytes), a body sent right after another one could also be refused with a wrong 413 ("Body too large"); that is corrected too. ([known issue](https://modcron.com/known-issues/latest#issue-85))
+- HTTP In no longer refuses a large body with 503 because the body of the same sender's last request is still being counted. With a raised body limit (modcron.http.flow-body-bytes), a body sent right after another one could also be refused with a wrong 413 ("Body too large"); that is corrected too.
 - A number that is too large for a 64-bit float, such as 1e400, is kept as the text of its digits when it is written to a store by the Server API or by an import. Before, it was stored as the text "Infinity" or "-Infinity", without a warning. The server log now names it, at most once a minute per store. Values already stored as "Infinity" or "-Infinity" stay as they are: write them again.
 - Waiting messages that a restart puts back into the inboxes no longer take up to twice the memory they took before. We saw this with the parts of large arrays.
 - When nodes wait for each other's room, the server ends the standstill also when one of them waits for an inbox that is closed.
-- After five refused saves in a row, the UI no longer writes another person's older value over their newest one when it saves again, and no longer brings back a node that they removed. ([known issue](https://modcron.com/known-issues/latest#issue-106))
-- An exception that ends a thread is written to the server log with its class and stack trace, but without its text, which can contain message content. The full text is logged only when modcron.failure-detail is set to debug. ([known issue](https://modcron.com/known-issues/latest#issue-75))
+- After five refused saves in a row, the UI no longer writes another person's older value over their newest one when it saves again, and no longer brings back a node that they removed.
+- An exception that ends a thread is written to the server log with its class and stack trace, but without its text, which can contain message content. The full text is logged only when modcron.failure-detail is set to debug.
 - When the server cannot create a thread to start a node again, it tries again, and the node has an alarm meanwhile. Before, the node was not started again. The issue was seen only in our own tests.
 - A node that ignores its time limit no longer keeps its TCP connections and scripts open: they are ended when a new worker takes its place.
-- The UI downloads attachments with %, ; or / in their name. Before, the download failed or the name was cut. A browser may save a / as another character: Chromium saves a/b.txt as a_b.txt. ([known issue](https://modcron.com/known-issues/latest#issue-7))
+- The UI downloads attachments with %, ; or / in their name. Before, the download failed or the name was cut. A browser may save a / as another character: Chromium saves a/b.txt as a_b.txt.
 - The canvas in Configure no longer moves by itself after your own edit, also when the window changes its size. A locked view keeps its place when you reload the page.
 - When a WebSocket path or its port already has as many connections as it may have, a further caller is always refused with 503 before the connection opens. Before, some callers that came at the same moment got a connection that the server closed again at once (code 1013).
 - After the id of a namespace is changed, a key for that namespace still sees its older recent messages and "Would have received" samples.
@@ -123,29 +123,29 @@ If a Gmail In is Hard failed: the update can lose Gmail messages. Before you upd
 - **Bridge plugin 0.7.5**: When the other end refuses a pairing code as already used or expired, the node log says so.
 - **Email plugin 0.4.1**: Send Email no longer says that the user or password is wrong when the mail server only cannot check the sign-in at the moment.
 - **Email plugin 0.4.1**: While it waits, Mail In looks for new mail every minute instead of every five, also when the mail server has announced none. This way, it also notices sooner that the server no longer answers.
-- **FTP nodes 0.3.0**: FTP In no longer gets stuck after the FTP server has refused to list its folder several times. The update also frees a node that is stuck already, without a reset or a restart. ([known issue](https://modcron.com/known-issues/latest#issue-79))
+- **FTP nodes 0.3.0**: FTP In no longer gets stuck after the FTP server has refused to list its folder several times. The update also frees a node that is stuck already, without a reset or a restart.
 - **FTP nodes 0.3.0**: FTP In keeps trying, with its alarm on, while the server cannot be reached or refuses what it asks, and goes on by itself once that is put right. Before, it stopped polling after 5 failures. It still stops after 5 refused sign-ins in a row. Then correct the sign-in and reset the node.
 - **GPIO plugin 0.2.3**: When a line or device is already taken, the refusal says first who holds it and what to do, so that the alarm shows it.
-- **Google plugin 0.6.1**: Gmail In, Google Calendar In and Google Drive In go on by themselves after you sign a signed-out service in again. In Google plugin 0.6.0, they ended their polling after 5 polls and needed a reset. After 5 refused sign-ins (Google itself refuses them), a trigger still ends its polling: then sign the service in again and reset the node. ([known issue](https://modcron.com/known-issues/latest#issue-109))
-- **Google plugin 0.6.0**: Gmail In, Google Calendar In and Google Drive In no longer lose mail or changes while Google refuses every call for a time. Before you update: if a Gmail In is Hard failed, follow the way out of the known issue first. The update does not bring back a place that is already deleted. ([known issue](https://modcron.com/known-issues/latest#issue-87))
-- **Google plugin 0.6.0**: Google Drive In no longer loses changes when Google refuses the saved page token for a short time. ([known issue](https://modcron.com/known-issues/latest#issue-80))
+- **Google plugin 0.6.1**: Gmail In, Google Calendar In and Google Drive In go on by themselves after you sign a signed-out service in again. In Google plugin 0.6.0, they ended their polling after 5 polls and needed a reset. After 5 refused sign-ins (Google itself refuses them), a trigger still ends its polling: then sign the service in again and reset the node.
+- **Google plugin 0.6.0**: Gmail In, Google Calendar In and Google Drive In no longer lose mail or changes while Google refuses every call for a time. Before you update: if a Gmail In is Hard failed, follow the way out of the known issue first. The update does not bring back a place that is already deleted. ([known issue](https://modcron.com/known-issues/edge#issue-102))
+- **Google plugin 0.6.0**: Google Drive In no longer loses changes when Google refuses the saved page token for a short time.
 - **Google plugin 0.6.0**: Gmail In, Google Calendar In and Google Drive In keep trying, with their alarm on, when Google cannot be reached or refuses a request. They stop only after 5 refused sign-ins, with the alarm "Polling has stopped". Then sign the service in again and reset the node.
 - **Google plugin 0.6.0**: When Gmail In skips a mail because it is too large, it names the mail by its Gmail id and, if it can be read, its subject.
 - **Google plugin 0.6.0**: Gmail and Gmail In: when two files of one mail have the same name, attachments lists the second under its new name, with the old one as originalName.
 - **Home Assistant plugin 0.2.3**: The Home Assistant nodes refuse an answer of more than 60 MB with an error. This applies to get states too: Home Assistant sends all states in one answer, and the filters work only after it is read. If get states is refused, use get state for single entities, or render template to pick out what you need. ([known issue](https://modcron.com/known-issues/edge#issue-84))
-- **LLM plugin 0.5.1**: LLM Completion refuses a value from the message that brings ".." into a path of Files, or that is empty where the path would then name the folder itself. The message leaves by the error output, and nothing is sent to the provider. Flows that rely on such a value from the message stop working. ([known issue](https://modcron.com/known-issues/latest#issue-95))
+- **LLM plugin 0.5.1**: LLM Completion refuses a value from the message that brings ".." into a path of Files, or that is empty where the path would then name the folder itself. The message leaves by the error output, and nothing is sent to the provider. Flows that rely on such a value from the message stop working.
 - **LLM plugin 0.5.1**: OpenAI Realtime Speech refuses a Text or Style that contains half a character, such as an emoji cut in two, before it opens a session.
 - **LLM plugin 0.5.1**: The older types LLM (before 0.5) and LLM endpoint (before 0.5) are no longer offered for new nodes and services. Flows that use them run as before.
 - **LLM plugin 0.5.1**: LLM Completion refuses a file that grows while the node reads it.
 - **MCP plugin 0.3.2**: MCP Call: when there is not enough memory to read a tool's answer, the error no longer advises trying again, which would call the tool a second time. Flows that match on the old words of this error stop matching.
-- **Standard nodes 0.19.2**: A very large text message no longer ends the server in MQTT In. For a text of 4 MB or more that is not plain ASCII, the node asks for the memory first; without room, the message is dropped at QoS 0 and waits at the broker at QoS 1. ([known issue](https://modcron.com/known-issues/latest#issue-16))
-- **Standard nodes 0.19.2**: File Read, File Write and File refuse a value from the message that brings ".." into the path, or that is empty where the path would then name the folder itself. The message leaves by the error output. Flows that rely on such a value from the message stop working. ([known issue](https://modcron.com/known-issues/latest#issue-5))
+- **Standard nodes 0.19.2**: A very large text message no longer ends the server in MQTT In. For a text of 4 MB or more that is not plain ASCII, the node asks for the memory first; without room, the message is dropped at QoS 0 and waits at the broker at QoS 1.
+- **Standard nodes 0.19.2**: File Read, File Write and File refuse a value from the message that brings ".." into the path, or that is empty where the path would then name the folder itself. The message leaves by the error output. Flows that rely on such a value from the message stop working.
 - **Standard nodes 0.19.2**: Attachments no longer counts spaces around a new name towards the limit of 255 bytes.
 - **WhatsApp plugin 0.5.4**: The WhatsApp (GOWA) nodes refuse some paths on the GOWA server from a message that they passed on before.
 - **WhatsApp plugin 0.5.4**: WhatsApp In writes a warning in the node log, at most one a minute, when it refuses a call because its signature is missing or wrong.
-- **XLSX nodes 0.1.1**: XLSX Read and XLSX Write refuse a value from the message that brings ".." into the path, or that is empty where the path would then name the folder itself. The message leaves by the error output. Flows that rely on such a value from the message stop working. ([known issue](https://modcron.com/known-issues/latest#issue-5))
+- **XLSX nodes 0.1.1**: XLSX Read and XLSX Write refuse a value from the message that brings ".." into the path, or that is empty where the path would then name the folder itself. The message leaves by the error output. Flows that rely on such a value from the message stop working.
 
-## 0.3.294, also released as 26.12.0 `latest` - 30 December 2026
+## 0.3.294, also released as 26.12.0 - 30 December 2026
 
 ### Fixed
 
