@@ -16,9 +16,15 @@ The event log shows the event `storage-failed`: "Store …'s latest changes coul
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Use the setting Safe for a store that gets many records at once. Or write them in parts of 2,000, 1.5 seconds apart.
+**Workaround:** Use the setting Safe for a store that gets many records at once by an import. A script should write them in parts of 2,000, 1.5 seconds apart. It cannot write thousands of records to a Safe store in one message: it reaches its time limit, and the node reports an error.
 
-If a store shows this event already, export it first, before the server stops or is updated. Then stop and start the server, set the store to Safe (or make a new store with the setting Safe), and import the file into it. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+If many records were written at once to a Fast store since the server was started, do this before the server stops or is updated, also if no event names the store (the event can leave out stores):
+
+1. Pause the nodes that write to the store. What they write after the export is lost.
+2. Export the store.
+3. Stop and start the server.
+4. Set the store to Safe, or make a new store with the setting Safe.
+5. Import the file into it. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
 
 Changing the store to Safe before the restart does not save the records: it fails.
 
@@ -319,15 +325,17 @@ Seen only in our own tests, with Modcron 26.12.0: the refused save in the browse
 
 **What happens:** The import of the exported file is refused with 413 ("The request body is larger than this call takes (1 MB at most)."), whether it is to merge into the records or to replace them. The store stays unchanged.
 
-**Trigger:** The file is larger than 1 MB, and it is imported with the Server API (POST /stores/{scope}/{name}/import). The export itself works.
-
-Seen in our own tests of the Server API with a file of 2.6 MB and Modcron 26.12.0, 0.3.264 and 0.3.214. The button Import of a store in Settings › Stores uses the same call; we have not run it with such a file.
+**Trigger:** The file is larger than 1 MB, and it is imported with the Server API (POST /stores/{scope}/{name}/import) or with the button Import of a store in Settings › Stores. The export itself works.
 
 **Affects:** Modcron 0.3.214 and later
 
-**Workaround:** Split the file at the ends of lines into parts of less than 1 MB, and import them one after the other. To replace the records of the store, import the first part with mode=replace and every further part with mode=merge. In our test with Modcron 26.12.0 and three parts of up to 0.9 MB, imported this way, all 2,500 records were then there again, the same as before.
+**Workaround:** Split the file at the ends of lines into parts of less than 1 MB, and import them one after the other, to merge into the records ("Merge into the records" in the UI; the Server API does this when no mode is given). On Linux, this makes such parts:
 
-Send the header Content-Type: application/x-ndjson with every part. Without it, curl sends the part as a web form, and nothing is imported. With Modcron 26.12.3100 and earlier, an import with mode=replace then empties the store.
+`split -C 1000000 --additional-suffix=.jsonl <file> part-`
+
+To replace the records of the store, import the first part with mode=replace ("Replace all records" in the UI) and every further part with mode=merge.
+
+With the Server API, send the header Content-Type: application/x-ndjson with every part. Without it, curl sends the part as a web form, and nothing is imported. With Modcron 26.12.3100 and earlier, an import with mode=replace then empties the store.
 
 If a line in a later part is refused, the parts before it stay imported, so keep the exported file until all parts are in.
 
