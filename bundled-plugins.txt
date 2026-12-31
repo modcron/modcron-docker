@@ -1,7 +1,7 @@
 # The plugins bundled in the image: ONLY released jars (the maintainer's release, checked by sha256), one jar per plugin id.
 # <plugin id> <repo> <tag> <version> <sha256> <image|pi>
 # image = in the standard image (and the Pi image); pi = added by the Raspberry Pi image only. Fetched and checked by fetch-plugins.sh.
-modcron-nodes-standard modcron-nodes v0.20.0 0.20.0 241384cfbedf72e1fa5394f04985946e2c47a182a706d21f21dc38c38f70d9d8 image
+modcron-nodes-standard modcron-nodes v0.21.0 0.21.0 46bfd6287fc0908806139441e8f05170ff4ba0a8f0982b75634c4944d4738619 image
 modcron-nodes-llm modcron-nodes-llm v0.5.1 0.5.1 12a780ba16b306899e3d5d3b5ac0dbe5bce4a45b1d0a64a1728237600421f94e image
 modcron-nodes-mcp modcron-nodes-mcp v0.4.0 0.4.0 2b89289c5ad63563740d14271cd132db52155c0ed435d48c276bcb2b0e71ec1f image
 modcron-nodes-email modcron-nodes-messaging modcron-nodes-email/v0.4.2 0.4.2 d59968aa5de2a601483a0c2a2ebeb34b5d488f77923f61e9d536fbbc4e9590ad image
