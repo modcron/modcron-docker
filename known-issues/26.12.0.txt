@@ -12,9 +12,11 @@ These issues affect every server, whatever its memory setting.
 
 Other nodes wait, too. An HTTP Request node can fail meanwhile, for example with "The call took longer than 30 seconds". A JS Function node with a backlog can fail a message with "The script ran longer than the time limit of 1000 ms", although its own work was short (100 milliseconds a message in our tests). A message that fails leaves by the node's error output.
 
+The connection of a Bridge pairing of this server can stay down, or close and open again and again, until the load ends. In our test of 10 minutes with Modcron 26.12.0, Bridge plugin 0.7.5 and 4 CPUs, no message was lost; they arrived late. With the higher time limit described under Workaround, no pairing went down.
+
 **Trigger:** As many JS Function nodes as the server has shared threads (the threads that nodes share) work through a backlog at the same time. That is four with our image on 2 CPUs and by default on 4 CPUs, and two on 2 CPUs without the image.
 
-Seen only in our own tests, all with Modcron 26.12.0, 2 CPUs and 512 MB of memory. While the backlog lasted, 90 webhooks were sent and 45 scheduled runs were due:
+Seen only in our own tests. Those with webhooks and schedules ran with Modcron 26.12.0, 2 CPUs and 512 MB of memory. While the backlog lasted, 90 webhooks were sent and 45 scheduled runs were due:
 
 - Four shared threads, as in our image, and 4 nodes with a backlog (two runs): 69 and 16 webhooks were answered, and 1 and 0 scheduled runs happened.
 - Four shared threads and 8 nodes with a backlog (two runs): all webhooks were answered, most of them late (only after the caller had waited more than 10 seconds); 4 and 5 scheduled runs happened.
@@ -90,6 +92,24 @@ Seen only in our own tests, with Modcron 26.12.0, 512 MB and 1 GB of memory, and
 **Workaround:** Leave the save in Saved inboxes, and do not discard it. Do not raise the limit (modcron.inboxes.memory) for it: the size in the error is far more than the save holds. A restart does not put the messages back into the inboxes.
 
 In our test, a test version with the correction restored all 3,000 messages. The update alone does not restore the save: press Restore.
+
+**Fix:** In progress
+
+### HTTP Request can fail with servers that close the connection without saying so {#issue-124}
+
+**What happens:** HTTP Request can fail with "The call failed: HTTP/1.1 header parser received no bytes", and the message leaves by the error output. With POST and PATCH, the error also says that the request may or may not have been carried out.
+
+**Trigger:** A POST, PUT, PATCH or DELETE to a server that closes the connection after each answer without announcing it with the header Connection: close, as some old devices do. From the code, not run: GET and HEAD are not affected.
+
+Seen in our own tests with POST, Modcron 26.12.0 and standard nodes 0.19.1 and 0.19.2: of 1,000 calls to such a server, 8 to 28 failed when one node with Workers at 1 (the default) made them (eight runs), and 65 to 82 when it had 2 or 4 Workers, or when two nodes called the server at the same time (five runs). None of these calls had reached the server.
+
+A failed call can also have been carried out: a server that carries the call out and then closes the connection without an answer causes the same error.
+
+**Affects:** Standard nodes 0.19.2 and earlier
+
+**Workaround:** We have no tested way to prevent it. In our tests, it happened less often when only one HTTP Request node, with Workers at 1, called the server.
+
+Before you send a failed call again, check at the server whether it was carried out. In our test with a server that had carried the calls out, sending them again carried them out twice.
 
 **Fix:** In progress
 
