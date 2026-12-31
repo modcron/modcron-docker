@@ -31,6 +31,7 @@ mkdir -p "$WORK"
 git -C "$SRC" fetch -q origin
 git -C "$SRC" checkout -q --detach "$CORE"
 CORE_FULL=$(git -C "$SRC" rev-parse HEAD); CORE_SHORT=${CORE_FULL:0:7}
+[ "${#CORE}" != 40 ] || [ "$CORE_FULL" = "$CORE" ] || { echo "the core checked out is $CORE_FULL, not the named $CORE: nothing is compiled" >&2; exit 1; }   # a full commit named is the commit built
 [ -z "$(git -C "$SRC" status --porcelain --untracked-files=no)" ] || { echo "modcron-core has local changes" >&2; exit 1; }
 
 if [ "${SKIP_BUILD:-0}" != 1 ]; then

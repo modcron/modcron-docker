@@ -11,6 +11,9 @@
 #            the number was edge before (tag v<number> in modcron-core); known-issues
 #            and release-notes/<number>.md exist; --attest "<the four conditions the maintainer attests>" is required (it goes whole into the log
 #            line); --early (a critical fix before the days of use) also needs --reason.
+#   latest also needs PROMOTE_CONDITIONS=<folder> with a fresh file `latest-passed` naming the number (the lock: written by the guard that checked the
+#            facts of that number; no file, another number or an old one: refused). From 1.0 `latest` takes the monthly version (YY.M.0); another number only
+#            with --early --reason. --pull-back is never locked.
 #   --main : also fast-forward `main` of core, ui and the bundled plugin repos to the commits the image holds (refused if main is
 #            not an ancestor). Without it, main is moved as the cut does today.
 # edge-raspi / latest-raspi follow: onto <number>-raspi when that image exists. Log: $STATE/promotions.log
@@ -32,6 +35,10 @@ while [ $# -gt 0 ]; do case "$1" in
 CH=${ARGS[0]:-}; N=${ARGS[1]:-}
 case "$CH" in bleeding|edge|latest) ;; *) die "usage: promote.sh bleeding|edge|latest <number> [options] (see the top of this file)";; esac
 [[ "$N" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$N' is not a build number like 0.3.200"
+if [ "$CH" = latest ] && [ "$PULL" = 0 ] && [ "${N%%.*}" -ge 1 ] && [ "${N##*.}" != 0 ] && [ "$EARLY" != 1 ]; then
+  die "latest takes the monthly version (YY.M.0); for an earlier move use --early with --reason"   # the .0 rule (from 1.0)
+fi
+if [ "$CH" = latest ] && [ "$PULL" = 0 ] && [ "$EARLY" = 1 ] && [ -z "$REASON" ]; then die "--early needs --reason \"...\""; fi
 # The state of the moves must be at least as long as the published list: stop BEFORE any tag moves when it is not (a state folder that was lost would start a new list and replace the published one).
 state_check() {
   [ "$CH" = bleeding ] && return 0
@@ -94,6 +101,11 @@ if [ "$PULL" = 0 ] && [ "$CH" = edge ] && [ "$DRY" != 1 ]; then
   # moving edge up needs the folder of conditions that its cut made (named by PROMOTE_CONDITIONS): a file `passed` holding this number and a recent time
   pn=""; pt=0; read -r pn pt < "${PROMOTE_CONDITIONS:-/nonexistent}/passed" 2>/dev/null || true
   [ "$pn" = "$N" ] && [[ "$pt" =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - pt )) -lt 21600 ] || die "refused: conditions not met"
+fi
+if [ "$PULL" = 0 ] && [ "$CH" = latest ] && [ "$DRY" != 1 ]; then
+  # moving latest up needs the same kind of file as edge, `latest-passed`, written only when the facts of this number were checked for latest
+  pn=""; pt=0; read -r pn pt < "${PROMOTE_CONDITIONS:-/nonexistent}/latest-passed" 2>/dev/null || true
+  [ "$pn" = "$N" ] && [[ "$pt" =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - pt )) -lt 21600 ] || die "refused: conditions for latest not met"
 fi
 if [ "$PULL" = 0 ] && [ "$CH" != bleeding ]; then
   # multi-arch (an edge is amd64 + arm64; a bleeding build is amd64 only)

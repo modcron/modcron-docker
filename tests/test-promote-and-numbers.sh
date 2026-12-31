@@ -35,7 +35,7 @@ unset NUMBERS_REMOTE NUMBERS_NS NUMBERS_CACHE NUMBERS_NOW
 # --- promote
 mkdir "$T/fx"; mk() { echo "{\"manifests\":[$(for a in $3; do printf '{"platform":{"architecture":"%s"}},' $a; done | sed 's/,$//')]}" > "$T/fx/$1.raw"
   echo "{\"Labels\":{\"org.opencontainers.image.version\":\"$2\",\"com.modcron.core.revision\":\"unknown\"}}" > "$T/fx/$1.labels"; echo "sha256:$1" > "$T/fx/$1.digest"; }
-mk 0.3.200 0.3.200 "amd64"; mk 0.3.201 0.3.201 "amd64"; mk 0.3.202 0.3.202 "amd64 arm64"; mk 0.3.203 bad "amd64 arm64"
+mk 0.3.200 0.3.200 "amd64"; mk 0.3.201 0.3.201 "amd64"; mk 0.3.202 0.3.202 "amd64 arm64"; mk 0.3.203 bad "amd64 arm64"; mk 90.1.0 90.1.0 "amd64 arm64"; mk 90.1.1 90.1.1 "amd64 arm64"
 mkdir -p "$T/fakebin"; printf '#!/bin/bash\n# no GitHub in this test: no published list of moves, every upload is accepted\n[ "$1 $2" = "release view" ] && exit 1; exit 0\n' > "$T/fakebin/gh"; chmod +x "$T/fakebin/gh"
 mkdir "$T/cond"; P() { env PATH="$T/fakebin:$PATH" FX="$T/fx" SKOPEO="$HERE/tests/fake-skopeo.sh" PROMOTE_STATE="$T/state" PROMOTE_CONDITIONS="$T/cond" "$HERE/promote.sh" "$@" --first-list 2>&1; }
 cond() { echo "$1 $(date +%s)" > "$T/cond/passed"; }   # the conditions file of a cut: the number and a recent time
@@ -45,7 +45,22 @@ P bleeding 0.3.201 | grep -q "at 0.3.201 already"; ok $? "the same number is a n
 cond 0.3.201; P edge 0.3.201 | grep -q "amd64 and arm64"; ok $? "edge refuses an amd64-only build"
 cond 0.3.202; P edge 0.3.202 | grep -q "known-issues/0.3.202.txt is missing"; ok $? "edge refuses a number without a known-issues file"
 P edge 0.3.203 | grep -q "mistagged"; ok $? "a mistagged image is refused"
-P latest 0.3.202 | grep -q "known-issues/0.3.202.txt is missing"; ok $? "latest (0.x) is allowed in principle but needs the known-issues file like edge"
+lcond() { echo "$1 ${2:-$(date +%s)}" > "$T/cond/latest-passed"; }   # the lock file of latest: the number and a time (written by the guard that checked this number)
+rm -f "$T/cond/latest-passed"; P latest 0.3.202 | grep -q "conditions for latest not met"; ok $? "latest without its lock file is refused (0.x too)"
+lcond 0.3.202; P latest 0.3.202 | grep -q "known-issues/0.3.202.txt is missing"; ok $? "latest (0.x) with its lock file is allowed in principle but needs the known-issues file like edge"
+# --- latest: the lock and the .0 rule (neutral numbers 90.1.x)
+rm -f "$T/cond/latest-passed"; P latest 90.1.0 | grep -q "conditions for latest not met"; ok $? "latest: no lock file: refused"
+lcond 90.1.1; P latest 90.1.0 | grep -q "conditions for latest not met"; ok $? "latest: a lock file naming ANOTHER number: refused"
+lcond 90.1.0 $(( $(date +%s) - 30000 )); P latest 90.1.0 | grep -q "conditions for latest not met"; ok $? "latest: an old lock file (> 6 h): refused"
+echo "garbage" > "$T/cond/latest-passed"; P latest 90.1.0 | grep -q "conditions for latest not met"; ok $? "latest: an unreadable lock file: refused"
+lcond 90.1.0; P latest 90.1.0 | grep -q "known-issues/90.1.0.txt is missing"; ok $? "latest: the monthly version 90.1.0 with a fresh lock goes past the lock and the .0 rule (stops at the next fact)"
+lcond 90.1.1; P latest 90.1.1 | grep -q "takes the monthly version (YY.M.0); for an earlier move use --early with --reason"; ok $? "latest: 90.1.1 without --early: refused with the .0 sentence"
+P latest 90.1.1 --early | grep -q "needs --reason"; ok $? "latest: --early without --reason: refused"
+P latest 90.1.1 --early --reason x | grep -q "known-issues/90.1.1.txt is missing"; ok $? "latest: 90.1.1 --early --reason with a fresh lock goes past the lock and the .0 rule"
+rm -f "$T/cond/latest-passed"; P latest 90.1.1 --early --reason x | grep -q "conditions for latest not met"; ok $? "latest: --early does not open the lock"
+P --pull-back latest 90.1.1 --reason x | grep -q "never promoted"; ok $? "latest: a pull-back is not locked and not under the .0 rule (it stops at its own rule)"
+DRY=1 P latest 90.1.0 | grep -q "known-issues/90.1.0.txt is missing"; ok $? "latest: DRY=1 needs no lock file"
+P edge 90.1.0 | grep -q "refused: conditions not met"; ok $? "edge: still needs its own file (an old-style latest lock does not open it)"
 P --pull-back bleeding 0.3.200 --reason x | grep -q "never pulled back"; ok $? "bleeding is never pulled back"
 P --pull-back edge 0.3.202 | grep -q "needs --reason"; ok $? "pull-back needs a reason"
 [ "$FAILS" = 0 ] && echo PASS || { echo "$FAILS FAILED"; exit 1; }
