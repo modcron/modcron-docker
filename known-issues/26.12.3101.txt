@@ -103,9 +103,9 @@ In our test with the default settings, the server went on by itself after about 
 
 **Trigger:** JS Function nodes run scripts that do not end, at least as many at the same time as the server has shared threads (four with our image on 1 or 2 CPUs and by default on 4 CPUs), while other JS Function nodes write to a store and reach their script time limit.
 
-Seen in our own tests with Modcron 26.12.0, standard nodes 0.19.1, four shared threads and otherwise the default settings. It does not happen every time. Without the scripts that write to a store, all endless scripts were ended at their script time limit. From the code, not run: standard nodes 0.19.2 and versions before 0.19.1 do the same.
+Seen in our own tests with Modcron 26.12.0, standard nodes 0.19.1, four shared threads and otherwise the default settings. It does not happen every time. Without the scripts that write to a store, all endless scripts were ended at their script time limit. From the code, not run: standard nodes 0.19.2, 0.20.0 and versions before 0.19.1 do the same.
 
-**Affects:** Standard nodes 0.19.2 and earlier
+**Affects:** Standard nodes 0.20.0 and earlier
 
 **Workaround:** Any of these helped in our tests with Modcron 26.12.0 (one try each); 30 seconds after the first two, webhooks and schedules worked again:
 
@@ -236,11 +236,11 @@ If you no longer need the node, delete it and deploy. The deploy is refused at f
 
 **Trigger:** A POST, PUT, PATCH or DELETE to a server that closes the connection after each answer without announcing it with the header Connection: close, as some old devices do.
 
-Seen in our own tests with POST, Modcron 26.12.0 and standard nodes 0.19.1 and 0.19.2: of 1,000 calls to such a server, 8 to 28 failed when one node with Workers at 1 (the default) made them (eight runs), and 65 to 82 when it had 2 or 4 Workers, or when two nodes called the server at the same time (five runs). None of these calls had reached the server.
+Seen in our own tests with POST, Modcron 26.12.0 and standard nodes 0.19.1 and 0.19.2: of 1,000 calls to such a server, 8 to 28 failed when one node with Workers at 1 (the default) made them (eight runs), and 65 to 82 when it had 2 or 4 Workers, or when two nodes called the server at the same time (five runs). None of these calls had reached the server. From the code, not run: standard nodes 0.20.0 do the same.
 
 A failed call can also have been carried out: a server that carries the call out and then closes the connection without an answer causes the same error.
 
-**Affects:** Standard nodes 0.19.2 and earlier
+**Affects:** Standard nodes 0.20.0 and earlier
 
 **Workaround:** We have no tested way to prevent it. In our tests, it happened less often when only one HTTP Request node, with Workers at 1, called the server.
 
@@ -382,6 +382,22 @@ Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the def
 
 **Fix:** Planned
 
+### A value from outside can change the rest of a header {#issue-115}
+
+**What happens:** The receiver can read another value than the flow meant, for example another file name, or parameters that were added to that header or are missing from it. Other headers are not affected.
+
+**Trigger:** A flow puts a value from the message inside quotes in a header, for example a file name in Content-Disposition, and the value comes from outside. This concerns the headers of HTTP In's answers and of HTTP Request.
+
+Seen in our own tests with standard nodes 0.19.1 and 0.19.2 on Modcron 26.12.0. That earlier versions of the standard nodes do the same is from the code, not run.
+
+**Affects:** Standard nodes 0.19.2 and earlier
+
+**Workaround:** Update the standard nodes to 0.20.0. A value inside the quotes of a header parameter, such as filename="{{payload.name}}", can then no longer change the rest of the header. If you escaped such values yourself there, remove that. Keep your own escaping everywhere else in a header.
+
+Before the node, write the value to a field with a Template node, use that field in the header, and stop values that contain a quotation mark or a backslash with a Router. In our tests with standard nodes 0.19.1 and 0.19.2, none of the values that we tried changed the rest of the header then, and an ordinary name passed unchanged. This also stops harmless names with those characters.
+
+**Fix:** Fixed in Standard nodes 0.20.0
+
 ### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
 
 **What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. In memory, such a message is much larger: for one of 0.6 MB as sent, the server counted about 11 MB at one node. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
@@ -424,27 +440,29 @@ To avoid it, set Own thread to Always on nodes that work on a message for a long
 
 **Trigger:** CSV with Types set to numbers-and-booleans reads a number with an extremely large or small exponent, and Filter in the mode more-than, or List with sum (from the code, also average), then calculates with it. Seen only in our own tests, with standard nodes 0.19.1.
 
-**Affects:** Standard nodes 0.18.4 and later
+**Affects:** Standard nodes 0.18.4 to 0.19.2
 
-**Workaround:** Reset the node: it then handles the next messages. The calculation that has begun is not stopped by the reset and uses CPU until it ends, with List for more than 30 seconds in our tests.
+**Workaround:** Update the standard nodes to 0.20.0. CSV then keeps a number that is too large as text. Filter sends such a message to its error output when it compares the value as a number, and List when it adds it up.
 
-**Fix:** In progress
+With older versions: reset the node: it then handles the next messages. The calculation that has begun is not stopped by the reset and uses CPU until it ends, with List for more than 30 seconds in our tests.
+
+**Fix:** Fixed in Standard nodes 0.20.0
 
 ### HTTP In and stores turn very large JSON numbers into text {#issue-57}
 
 **What happens:** The number becomes the text "Infinity" or "-Infinity": in the message that HTTP In sends into the flow, or in the record of the store. The digits cannot be brought back. The caller gets a normal answer, and neither the server log nor the node log has a warning.
 
-**Trigger:** HTTP In receives a JSON body with a number outside the range of a 64-bit floating-point number (about 1.8 × 10^308), or the Server API or an import writes such a number to a store.
-
-From Modcron 26.12.3100 on, only HTTP In is concerned: numbers that the Server API or an import writes to a store are kept as the text of their digits.
+**Trigger:** HTTP In receives a JSON body with a number outside the range of a 64-bit floating-point number (about 1.8 × 10^308), or, up to Modcron 26.12.0, the Server API or an import writes such a number to a store.
 
 Seen in our own tests with Modcron 26.12.0 and standard nodes 0.19.1. That older versions have the issue too is from the code, not run.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Standard nodes 0.19.2 and earlier
 
-**Workaround:** Send such a value as text, in quotes. In our tests, it arrived unchanged by HTTP In, and stores kept it unchanged, too.
+**Workaround:** Update the standard nodes to 0.20.0; for stores, update to Modcron 26.12.3100 or later. The number is then kept as the text of its digits; the node log says so for HTTP In, and the server log for stores.
 
-**Fix:** In progress
+With older versions: send such a value as text, in quotes. In our tests, it arrived unchanged by HTTP In, and stores kept it unchanged, too.
+
+**Fix:** Fixed in Standard nodes 0.20.0; for stores, in Modcron 26.12.3100
 
 ## WebSocket nodes
 
@@ -498,6 +516,8 @@ You are affected only if a flow uses MQTT In.
 
 **Trigger:** Keep messages while away is turned off and deployed while QoS 2 messages wait for the flow. Seen in our own tests with standard nodes 0.19.2; that 0.19.0 and 0.19.1 do the same is from the code.
 
+From the code, not run: standard nodes 0.20.0 delete only the messages of the current session. Those that were set aside from an earlier session go to the flow.
+
 **Affects:** Standard nodes 0.19.0 and later
 
 **Workaround:** Stop the publishers, let the flow handle all waiting messages, then turn the setting off and deploy. In one test, no message was lost this way.
@@ -540,11 +560,13 @@ In tests of the node, not on a server, the stored copy of a newer message was de
 
 Seen only in our own tests, with standard nodes 0.19.2. We have not run older versions.
 
-**Affects:** Standard nodes 0.19.2 and later
+**Affects:** Standard nodes 0.19.2
 
-**Workaround:** Keep to this order: first disable MQTT In, then correct the password in the MQTT broker service, then enable MQTT In again. In three tests, every message then came once.
+**Workaround:** Update the standard nodes to 0.20.0. In three tests with standard nodes 0.20.0, every message came once.
 
-**Fix:** In progress
+With older versions: keep to this order: first disable MQTT In, then correct the password in the MQTT broker service, then enable MQTT In again. In three tests, every message then came once.
+
+**Fix:** Fixed in Standard nodes 0.20.0
 
 ### A message larger than the connections memory blocks or loses others {#issue-19}
 
@@ -552,9 +574,13 @@ Seen only in our own tests, with standard nodes 0.19.2. We have not run older ve
 
 **Trigger:** QoS 1 or 2, and a message larger than the connections memory (about 33 MB with the default memory setting). A smaller message that can never fit the inboxes is dropped with an alarm.
 
-**Affects:** Standard nodes 0.18.4 and later
+**Affects:** Standard nodes 0.18.4 to 0.19.2
 
-**Fix:** In progress
+**Workaround:** Update the standard nodes to 0.20.0. MQTT In then acknowledges and drops the large message, with an error in the node log and an alarm, and the messages behind it arrive. In our tests with a test version of 0.20.0, Modcron 0.3.284 and 512 MB of memory, it did so with a message of 40 MB.
+
+To receive such a message, give the connections more memory (modcron.connections.memory).
+
+**Fix:** Fixed in Standard nodes 0.20.0
 
 ### Changing the Client id leaves stored messages behind {#issue-20}
 
@@ -562,11 +588,13 @@ Seen only in our own tests, with standard nodes 0.19.2. We have not run older ve
 
 **Trigger:** The Client id or the broker address of a node with Keep messages while away on is changed while QoS 2 messages are stored.
 
-**Affects:** Standard nodes 0.19.0 and later
+**Affects:** Standard nodes 0.19.0 to 0.19.2
 
-**Workaround:** Change it back and deploy: the stored messages arrive. Messages sent in the meantime arrive twice.
+**Workaround:** Update the standard nodes to 0.20.0, and let MQTT In start once with them before you change the Client id or the broker address. The stored messages then go to the flow; in our tests with a changed Client id, Modcron 0.3.284 and standard nodes 0.20.0, no message was lost.
 
-**Fix:** In progress
+With older versions: change it back and deploy: the stored messages arrive. Messages sent in the meantime arrive twice.
+
+**Fix:** Fixed in Standard nodes 0.20.0
 
 ### Stored QoS 2 messages can arrive in the wrong order {#issue-88}
 
@@ -576,9 +604,11 @@ Seen only in our own tests, with standard nodes 0.19.2. We have not run older ve
 
 Seen only in our own tests, with standard nodes 0.19.0.
 
-**Affects:** Standard nodes 0.19.0 and later
+**Affects:** Standard nodes 0.19.0 to 0.19.2
 
-**Fix:** In progress
+**Workaround:** Update the standard nodes to 0.20.0. Messages that an older version had already set aside from an earlier session (their file names start with "earlier-") have no order among themselves.
+
+**Fix:** Fixed in Standard nodes 0.20.0
 
 ### MQTT In ends up Hard failed after the broker refuses it {#issue-21}
 
@@ -588,11 +618,13 @@ Seen only in our own tests, with standard nodes 0.19.0.
 
 Seen to the end in our own tests with a refused password, with standard nodes 0.19.2, Modcron 26.12.0 and a stand-in for the broker. With standard nodes 0.19.1, we saw the first 3 crashes, also for a refused client id and a refused subscription. The refused protocol version, and versions before 0.19.1, are from the code, not run.
 
-**Affects:** Standard nodes 0.18.4 and later
+**Affects:** Standard nodes 0.18.4 to 0.19.2
 
-**Workaround:** Correct the cause, for example the password in the service, then reset the node. In our test, disabling and enabling the node did not help.
+**Workaround:** Update the standard nodes to 0.20.0. MQTT In then goes on by itself once you have corrected the password in the service; after a corrected user name, deploy. If the password and the user name were right, reset the node. In our test with Modcron 26.12.0 and standard nodes 0.20.0, it was connected within 30 seconds after the password was corrected.
 
-**Fix:** In progress
+With older versions: correct the cause, for example the password in the service, then reset the node. In our test, disabling and enabling the node did not help.
+
+**Fix:** Fixed in Standard nodes 0.20.0
 
 ## SOAR nodes
 
