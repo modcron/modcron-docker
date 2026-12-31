@@ -8,23 +8,108 @@ These issues affect every server, whatever its memory setting.
 
 ### Importing a file into a store can empty the store {#issue-126}
 
-**What happens:** An import that replaces the records of a store (mode=replace in the Server API, "Replace all records" in the UI) empties the store and imports nothing. The Server API still answers 200, with "written":0, and the UI shows "0 records written, 0 skipped." The records that were in the store are lost.
+**What happens:** An import that replaces the records of a store (mode=replace in the Server API, "Replace all records" in the UI) empties the store and imports nothing. The Server API still answers 200, with "written":0, and the UI shows "0 records written". The records that were in the store are lost.
 
 An import that merges (mode=merge or no mode, "Merge into the records" in the UI) gives the same answer, but the store stays as it was.
 
-**Trigger:** The file is empty or has only blank lines. This happens with the Server API (POST /stores/{scope}/{name}/import) and with the button Import of a store in Settings › Stores.
+**Trigger:** The file is empty, has only blank lines, or holds only records that are past their forgetAt time. This happens with the Server API (POST /stores/{scope}/{name}/import). With the button Import of a store in Settings › Stores, we have seen it with an empty file and with blank lines.
 
 With the Server API, it also happens when the request is sent as a web form, not as application/x-ndjson. curl does this when you give it no Content-Type, and with -F. The button Import in the UI sends the right type.
+
+Seen in our own tests with Modcron 26.12.0; with a web form, also with 0.3.214 and 0.3.264.
+
+**Affects:** Modcron 0.3.214 and later
+
+**Workaround:** Before an import that replaces the records, check that the file holds records that are not past their forgetAt time, and export the store and keep that file.
+
+With the Server API, send the file itself with the header Content-Type: application/x-ndjson (curl: --data-binary @file -H 'Content-Type: application/x-ndjson', not -F). In our test with Modcron 26.12.0, all records of the file were then imported.
+
+After every import, compare the number of records written with the number in the file. If an import that replaces the records wrote 0, the store is empty now: import the right file again in this way, or the file you exported before.
+
+**Fix:** In progress
+
+### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
+
+**What happens:** The Link Out fails, although its Link In exists, and the message leaves by its error output. If the error output is not connected, the message is lost. There is no alarm, and callers of HTTP In have already been told that the message was accepted.
+
+You can see it only at the Link Out: in Monitor, its number under Errors goes up, and under Unhandled if the error output is not connected; its node log shows "'<name>' in <namespace> is not running (it is being started)" or "'<name>' in <namespace> is enabled".
+
+**Trigger:** One of these:
+
+- A deploy changes the Link In, even if only its name or the name of its flow, or points the Link Out at a new Link In, and also changes a node that is still working, so that the deploy waits for it. Messages that the Link Out handles during this time can fail.
+- The server starts, messages are waiting at the Link Out, and it is started before its Link In. The order depends on the ids of the nodes, so the same flow can be affected again at later starts.
+
+Seen in our own tests with Modcron 26.12.0 and six pairs of Link Out and Link In. Each deploy also changed a node that was still working, and waited 8 to 9 seconds for it:
+
+- A deploy that changed a setting of the Link Ins: all 246 messages sent during this time failed. Without a connected error output, 123 of them were lost.
+- A deploy that renamed the Link Ins: 204 of 210 messages failed, and 102 of them were lost.
+- A deploy that renamed the flows of the Link Ins: all 246 messages failed, and 123 of them were lost.
+- A deploy that pointed the Link Outs at new Link Ins: 24 of 258 messages failed, and 14 of them were lost.
+- Three starts of the server: messages failed at 3 of 18 pairs. One pair without a connected error output lost all 7 waiting messages.
+
+Messages sent before and after the deploys all arrived. From the code, not run: older versions do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, every message that failed at a Link Out with a connected error output left by it, and none was lost.
+
+To send these messages again, connect the error output of the Link Out to a Delay of 2 seconds, and the Delay to the same Link Out. The messages can then arrive in a different order, and some of them twice, so do this only where neither matters.
+
+In our tests with Modcron 26.12.0, every message then arrived at the Link In. With two deploys that each waited 9 seconds, all 906 messages arrived exactly once. We recorded the order in one of the two: the messages sent during the wait were out of order. With four starts of the server, in which the issue affected 6 of 24 pairs, 216 of 240 messages arrived once and 24 twice. A message can arrive twice when the node after the normal output of the Link Out has no room while the server is stopped. From the code, not run: while the Link In is disabled, the messages go through the loop until it is enabled again.
+
+**Fix:** In progress
+
+### Messages waiting before a Link Out can be lost when the server is stopped {#issue-131}
+
+**What happens:** When the server is stopped, messages that still wait before a Link Out fail at it, because the Link In has already stopped taking messages. They leave by the error output of the Link Out. If the error output is not connected, they are lost.
+
+The event of the stop says how many were lost, and at which node: "... messages lost during the stop, because the error output they left by is not connected". There is no alarm after the next start.
+
+**Trigger:** Messages wait before a Link Out when the server is stopped, and one of these applies:
+
+- A stream is running anywhere on the server, for example a download by an HTTP Request with Answer as set to stream. The server waits for the stream before it stops the nodes, for up to 30 seconds by default (modcron.stop-wait).
+- modcron.shutdown-mode is set to drain (the default is soft).
+
+Seen in our own tests with Modcron 26.12.0: six pairs of Link Out and Link In, messages arriving all the time, and three stops in each case.
+
+- Default settings and a running stream: 228 messages left by a connected error output, and all 230 that failed at a Link Out without one were lost.
+- drain, without a stream: 233 messages left by a connected error output, and all 234 that failed at a Link Out without one were lost.
+- Default settings, without a stream: the stops lost no message.
+
+From the code, not run: older versions do the same, but 0.3.264 does not say in the event how many were lost.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, no message was lost there.
+
+Messages can also fail at the next start: see "Messages from a Link Out to its Link In can be lost during a deploy or a start of the server" on this page.
+
+**Fix:** In progress
+
+### After the disk was full, stores no longer save writes until the server is restarted {#issue-132}
+
+**What happens:** Once a write to a store has failed because the disk was full, nothing more that is written to this store reaches the disk, also when the disk has room again. What happens depends on the setting Writes of the store:
+
+- Fast: writes still succeed, and the records can be read, but they are only in memory. They are lost when the server is stopped, also with a normal stop. The only sign is one event from the time when the disk was full: "Store <name>'s latest changes could not be written yet".
+- Safe (the default): every further write fails. A node that writes to the store sends the message to its error output with "Store <name> could not be written, so nothing changed: Ledger does not accept writes (role PRIMARY, state FAILED)", and the Server API answers a write with 503 or 500. The records can still be read.
+
+In both cases, the store is still shown as open, and there is no alarm once the disk has room again.
+
+**Trigger:** The disk with the data directory is full while something is written to the store. Stores that nothing was written to during this time go on working.
 
 Seen in our own tests with Modcron 26.12.0. From the code, not run: older versions do the same.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Before an import that replaces the records, check that the file holds records, and export the store and keep that file.
+**Workaround:** Do not restart the server before you have saved the records of the Fast stores: the restart loses everything that was written to them since the disk was full.
 
-With the Server API, send the file itself with the header Content-Type: application/x-ndjson (curl: --data-binary @file -H 'Content-Type: application/x-ndjson', not -F). In our test with Modcron 26.12.0, all records of the file were then imported.
+1. Make room on the disk.
+2. Pause the nodes that write to the Fast stores. What they write after the export is lost at the restart.
+3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
+4. Restart the server. Safe stores then take writes again.
+5. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
 
-After every import, compare the number of records written with the number in the file. If an import that replaces the records wrote 0, the store is empty now: import the right file again in this way, or the file you exported before.
+In our test with Modcron 26.12.0 and the Server API, all 22 records of a Fast store were there again after this, also after a further restart; before the import, only 1 of them was. Nothing wrote to the store during the test, so we did not have to pause nodes. A Safe store took writes again after the restart, and its records were there.
 
 **Fix:** In progress
 
@@ -33,6 +118,8 @@ After every import, compare the number of records written with the number in the
 **What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
 
 Other nodes wait, too. An HTTP Request node can fail meanwhile, for example with "The call took longer than 30 seconds". A JS Function node with a backlog can fail a message with "The script ran longer than the time limit of 1000 ms", although its own work was short (100 milliseconds a message in our tests). A message that fails leaves by the node's error output.
+
+With more such nodes than shared threads, some of them can stand still for a long time while the others go on. Many of their messages then fail at the script time limit.
 
 The connection of a Bridge pairing of this server can stay down, or close and open again and again, until the load ends. In our test of 10 minutes with Modcron 26.12.0, Bridge plugin 0.7.5 and 4 CPUs, no message was lost; they arrived late. With the higher time limit described under Workaround, no pairing went down.
 
@@ -47,11 +134,13 @@ Seen only in our own tests. Those with webhooks and schedules ran with Modcron 0
 
 The counts vary from run to run and with what else the computer is doing.
 
+Another test ran with the code of Modcron 26.12.0 and a test version of standard nodes 0.19.2, 4 CPUs, four shared threads and 512 MB of memory, for one minute: 12 nodes, whose scripts each computed for about 40 milliseconds and wrote to a store twice per message. Three of the nodes handled 13, 24 and 28 messages, the other nine 378 to 620 each. All 35 messages that failed at the script time limit were from those three. We do not know how often this happens with fewer nodes or without a steady backlog.
+
 That Modcron versions before 0.3.294 have the issue too is from the code, not run.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 0.3.294 (26.12.0).
+**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 0.3.294 (26.12.0). We have not run either way with scripts that write to a store.
 
 More shared threads than JS Function nodes with a backlog: add -Djdk.virtualThreadScheduler.parallelism=16 to the environment variable JAVA_TOOL_OPTIONS and restart the server. With 8 such nodes and 16 threads, and with 3 nodes and 8 threads (two runs each), all webhooks were answered at once, all scheduled runs happened and no script failed. With 8 nodes and 8 threads, the issue was back. We have not run more than 16 threads.
 
@@ -101,6 +190,20 @@ A Microsoft 365 trigger that is Hard failed by then does not start by itself: re
 
 **Fix:** In progress
 
+### Keep waiting messages on disk does not work for a node whose plugin is missing {#issue-128}
+
+**What happens:** The messages that wait at the node are lost when the server is killed, crashes or loses power, although Keep waiting messages on disk is on. This includes messages that were on disk before. After the next start, the server reports only that it did not shut down cleanly and that messages may be missing.
+
+**Trigger:** The server is started without the plugin of the node, messages wait at the node, and the server is then killed, crashes or loses power.
+
+Seen in our own test with Modcron 26.12.0: 10 messages that were on disk before the start without the plugin, and 10 that were sent after it, were all lost when the server was killed. With the plugin there, all 10 were handled after the same kill. From the code, not run: the same with a disabled plugin, and in older versions.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Install the plugin, or enable it, before the server takes messages. We know of no other way.
+
+**Fix:** In progress
+
 ### A save in Saved inboxes cannot be restored, although there is room for it {#issue-97}
 
 **What happens:** At a start, the server set waiting messages aside, because the inboxes had no room for them: they are in Saved inboxes. Restoring the save is refused, although the messages would fit now. The error names far more memory than the save needs, for example "This save needs about 2.8 GB once loaded; the inboxes have 300 MB free of 300 MB" for a save of 93 MB. The save stays in Saved inboxes, also after a restart, and nothing is lost.
@@ -119,15 +222,17 @@ In our test, a test version with the correction restored all 3,000 messages. The
 
 ### Messages to a node whose plugin is missing or disabled wait without a limit {#issue-127}
 
-**What happens:** The node is not started, but the messages that other nodes send to it are still accepted. They wait in the server's memory, without a limit and without an alarm, and the node is not in the list of nodes with their status.
+**What happens:** The node is not started, but the messages that other nodes send to it are still accepted. They wait in the server's memory, without a limit and without an alarm, and the node is not in the list of nodes with their status. After a start without the plugin, an Inbox limit of the node has no effect either.
 
 They use memory that other flows then do not have, and messages of those flows can be refused. We saw this in our own test of the server's code, on a test version later than 26.12.0, not on a whole server.
+
+If the plugin is disabled while the server runs, an Inbox limit of the node still holds, but callers of HTTP In above the limit get no answer while they wait. Their messages are handled when the plugin is enabled again. If a caller has sent its message again in the meantime, it can be handled twice.
 
 **Trigger:** A flow sends messages to a node whose plugin is not installed or is disabled.
 
 To find such a node, look for the warning "... is not started: node type '...' is not installed" or "... is not started: plugin '...' is disabled" in the check of the draft.
 
-Seen in our own test with Modcron 26.12.0, a missing plugin, 512 MB of memory for Java and the default settings: one flow sent 50 messages of 8.4 KB, one after the other, and all 50 were waiting, about 43 KB each in memory. From the code, not run: the same with a disabled plugin, and in older versions.
+Seen in our own tests with Modcron 26.12.0, 512 MB of memory for Java and the default settings. With a missing plugin, one flow sent 50 messages of 8.4 KB, one after the other, and all 50 were waiting, about 43 KB each in memory. With a disabled plugin and an Inbox limit of 5, 5 of 10 callers at the same time got no answer within 60 seconds, and all 10 messages were handled after the plugin was enabled. From the code, not run: messages without a limit at a disabled plugin, and older versions.
 
 **Affects:** Modcron 0.3.264 and later
 
@@ -265,9 +370,9 @@ Seen only in our own tests, with Modcron 0.3.294 (26.12.0): the refused save in 
 
 **Trigger:** The file is larger than 1 MB, and it is imported with the Server API (POST /stores/{scope}/{name}/import). The export itself works.
 
-Seen in our own test of the Server API with Modcron 26.12.0, the default settings and a file of 2.6 MB. From the code, not run: the button Import of a store in Settings › Stores uses the same call, and older versions have the same limit.
+Seen in our own tests of the Server API with a file of 2.6 MB and Modcron 26.12.0, 0.3.264 and 0.3.214. The button Import of a store in Settings › Stores uses the same call; we have not run it with such a file.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.214 and later
 
 **Workaround:** Split the file at the ends of lines into parts of less than 1 MB, and import them one after the other. To replace the records of the store, import the first part with mode=replace and every further part with mode=merge. In our test with Modcron 26.12.0 and three parts of up to 0.9 MB, imported this way, all 2,500 records were then there again, the same as before.
 
@@ -275,7 +380,21 @@ Send the header Content-Type: application/x-ndjson with every part. Without it, 
 
 If a line in a later part is refused, the parts before it stay imported, so keep the exported file until all parts are in.
 
-**Fix:** Planned
+**Fix:** In progress
+
+### An import that replaces the records of a store can stop part-way when the memory for stores runs full {#issue-130}
+
+**What happens:** The store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written" and "problems" in the answer show it; the text under "problems" says that the stores are full and ends with "The import stopped here."
+
+**Trigger:** An import with mode=replace writes its records while another store takes the rest of the memory that all stores share, for example by an import at the same time.
+
+Seen in our own test of the Server API with Modcron 26.12.0. The memory for stores was set to 1 MB for the test (modcron.stores.memory; the default is 10% of the memory for Java), and an import into another store ran at the same time. Each file needed about three quarters of that memory. In both tries, all 10 old records were gone, and 389 and 406 of the 600 new ones were there. From the code, not run: the import in the UI uses the same call, and older versions do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it. Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
+
+**Fix:** In progress
 
 ### File Write can write outside the configured folder {#issue-5}
 
