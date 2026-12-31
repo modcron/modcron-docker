@@ -9,6 +9,8 @@ set -uo pipefail
 IMG=${1:?local image ref}; UI=${2:?the UI directory}; PREV=${3:-}
 S="sudo buildah --storage-driver vfs"
 T=${SMOKE_DIR:-$HOME/build/smoke}; PORT=${SMOKE_PORT:-18750}; FLOW=$((PORT+1))
+# One smoke at a time on a machine: a second one waits here instead of wiping the first one's folder and sharing its port (SMOKE_LOCK names the lock file).
+exec 7>"${SMOKE_LOCK:-${TMPDIR:-/tmp}/modcron-smoke.lock}"; flock -n 7 || { echo "another smoke is running on this machine: waiting for it ($(date -u +%T))"; flock 7; echo "the other smoke has ended: starting ($(date -u +%T))"; }
 U=http://127.0.0.1:$PORT/api/v1
 sudo rm -rf "$T"; mkdir -p "$T"
 # Nothing a test starts calls out: a dead proxy catches any call to the network, and the plugin catalogue is read from a copy handed in as a file (the real
@@ -30,7 +32,7 @@ startctr() {  # <image> <volume dir> <log> [extra env...]
   local c; c=$($S from --platform linux/amd64 "$image" | tail -1); CTRS+=("$c")
   # MUTATE='<shell>' changes the files of the class-cache test cases (run inside /opt/modcron/app of this container)
   if [ -n "${MUTATE:-}" ]; then local m; m=$($S mount "$c"); sudo bash -c "cd $m/opt/modcron/app && $MUTATE" >/dev/null 2>&1; fi
-  ( timeout 1500 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "${TESTENV[@]}" "$@" --volume "$vol:/data" "$c" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 & )
+  ( timeout 1500 $S run --isolation chroot --network host --env MODCRON_PUBLIC_URL=http://127.0.0.1:$PORT "${TESTENV[@]}" "$@" --volume "$vol:/data" "$c" -- /opt/modcron/entrypoint.sh --server.port=$PORT --modcron.flow-listener-port=$FLOW > "$log" 2>&1 7>&- 9>&- & )   # the server keeps neither the smoke lock nor the caller's lock after the smoke has ended
 }
 key_of() { sudo cat "$1/first-access-key.txt" | tr -d '\n'; }
 api() { curl -s -H "Authorization: Bearer $(key_of "$1")" "$U/$2"; }
