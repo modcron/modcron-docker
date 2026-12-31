@@ -18,7 +18,7 @@ With the Server API, it also happens when the request is sent as a web form, not
 
 Seen in our own tests with Modcron 26.12.0; with a web form, also with 0.3.214 and 0.3.264.
 
-**Affects:** Modcron 0.3.214 and later
+**Affects:** Modcron 0.3.214 to 26.12.3100
 
 **Workaround:** Before an import that replaces the records, check that the file holds records that are not past their forgetAt time, and export the store and keep that file.
 
@@ -26,7 +26,7 @@ With the Server API, send the file itself with the header Content-Type: applicat
 
 After every import, compare the number of records written with the number in the file. If an import that replaces the records wrote 0, the store is empty now: import the right file again in this way, or the file you exported before.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3101
 
 ### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
 
@@ -141,7 +141,7 @@ Correct the scripts before you use these nodes again.
 
 ### SFTP In and SSH In keep the old password after you change it {#issue-134}
 
-**What happens:** After you change the password of an SFTP In or SSH In and deploy, programs can still connect to it with the old password, and not with the new one, until the node is reset. There is no alarm.
+**What happens:** After you change the password of an SFTP In or SSH In and deploy, programs can still connect to it with the old password, and not with the new one, until the node is reset. Connections that were made with the old password stay open, too. There is no alarm.
 
 **Trigger:** The secret that holds the Password of the node is changed.
 
@@ -149,7 +149,7 @@ Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, n
 
 **Affects:** SSH nodes 0.6.0 to 0.6.5
 
-**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, and the new one worked.
+**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, the new one worked, and the reset closed the connections that were still open.
 
 **Fix:** In progress
 
@@ -416,7 +416,7 @@ Seen in our own tests of the Server API with a file of 2.6 MB and Modcron 26.12.
 
 **Workaround:** Split the file at the ends of lines into parts of less than 1 MB, and import them one after the other. To replace the records of the store, import the first part with mode=replace and every further part with mode=merge. In our test with Modcron 26.12.0 and three parts of up to 0.9 MB, imported this way, all 2,500 records were then there again, the same as before.
 
-Send the header Content-Type: application/x-ndjson with every part. Without it, an import can empty the store: see "Importing a file into a store can empty the store" on this page.
+Send the header Content-Type: application/x-ndjson with every part. Without it, curl sends the part as a web form, and nothing is imported. With Modcron 26.12.3100 and earlier, an import with mode=replace then empties the store.
 
 If a line in a later part is refused, the parts before it stay imported, so keep the exported file until all parts are in.
 
