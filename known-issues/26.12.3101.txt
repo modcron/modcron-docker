@@ -76,9 +76,9 @@ In our two tests with Modcron 26.12.0 and the default settings, the server went 
 
 **Trigger:** JS Function nodes run scripts that do not end, at least as many at the same time as the server has shared threads (four with our image on 1 or 2 CPUs and by default on 4 CPUs), while other JS Function nodes write to a store and reach their script time limit.
 
-Seen in our own tests with Modcron 26.12.0, standard nodes 0.19.1, four shared threads and otherwise the default settings. It does not happen every time. Without the scripts that write to a store, all endless scripts were ended at their script time limit. From the code, not run: standard nodes 0.19.2, 0.20.0 and versions before 0.19.1 do the same.
+Seen in our own tests with Modcron 26.12.0, standard nodes 0.19.1, four shared threads and otherwise the default settings. It does not happen every time. Without the scripts that write to a store, all endless scripts were ended at their script time limit. From the code, not run: standard nodes 0.19.2 to 0.21.0 and versions before 0.19.1 do the same.
 
-**Affects:** Standard nodes 0.20.0 and earlier
+**Affects:** Standard nodes 0.21.0 and earlier
 
 **Workaround:** Any of these helped in our tests with Modcron 26.12.0 (one try each); 30 seconds after the first two, webhooks and schedules worked again:
 
@@ -137,11 +137,11 @@ You can deploy the new limit while the backlog lasts. Pause these nodes first an
 
 Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a test trigger. It was rare, even with resets aimed at this moment; we measured that with a later, unreleased version.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 26.12.3101
 
 **Workaround:** Reset the trigger again, or disable it and enable it. A deploy that does not change the trigger does not help.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3113
 
 ### An attachment replaces another one with the same name {#issue-2}
 
@@ -178,6 +178,8 @@ They use memory that other flows then do not have, and messages of those flows c
 If the plugin is disabled while the server runs, an Inbox limit of the node still holds, but callers of HTTP In above the limit get no answer while they wait. Their messages are handled when the plugin is enabled again. If a caller has sent its message again in the meantime, it can be handled twice.
 
 **Trigger:** A flow sends messages to a node whose plugin is not installed or is disabled.
+
+From Modcron 26.12.3113 on, Log Follow can do this with a whole log at once: when it reads a log from its start and the next node is not started, all entries of the log wait in memory.
 
 To find such a node, look for the warning "... is not started: node type '...' is not installed" or "... is not started: plugin '...' is disabled" in the check of the draft.
 
@@ -241,13 +243,13 @@ Check first what the node has already done for the message: it is done again. In
 
 Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a JS Function node changed from Auto to Always. That the other choices and older Modcron versions have the issue too is from the code.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 26.12.3101
 
 **Workaround:** Change Time limit per message (seconds) in the Engine settings tab, or the node's configuration (for example, add a comment to the script of a JS Function node), in the same deploy as Own thread or in a later one: the change of Own thread then takes effect.
 
 Or restart the server.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3113
 
 ### A saved change can be lost when somebody else changes the draft at the same time {#issue-119}
 
@@ -257,11 +259,11 @@ Or restart the server.
 
 Seen only in our own tests, in a browser with Modcron 26.12.0; we delayed the server's answer on purpose. We have not run older versions.
 
-**Affects:** Modcron 0.3.294 and later
+**Affects:** Modcron 0.3.294 to 26.12.3101
 
 **Workaround:** If a change of yours disappears from the page, check that the mark says "saved", then reload the page before you change this flow again. In our tests, the saved change was then there again, and it was kept when we changed the flow further.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3113
 
 ### An edit that was not saved can disappear without a message {#issue-107}
 
@@ -271,13 +273,13 @@ Seen only in our own tests, in a browser with Modcron 26.12.0; we delayed the se
 
 Seen only in our own tests, where we made the save fail, with Modcron 26.12.0: with 507 in the browser, and after five refused saves in a test of the code of the same UI. The error 500 is from the code, not run, and so is that older versions have the issue too.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 26.12.3101
 
 **Workaround:** When "not saved" is shown and its cause is gone, make another small change in the same flow, before anybody else changes the draft: the UI then saves both changes. A change in another flow does not do that. In our tests, one for each case, it was so.
 
 Reloading the page or pressing Discard does not bring the change back; Discard also throws away everybody's changes that are not deployed.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3113
 
 ### A change can be saved to another server if you disconnect before it is saved {#issue-117}
 
@@ -289,11 +291,11 @@ If it is the same server with another key that may change the flow, the change i
 
 Seen only in our own tests, with Modcron 26.12.0: the refused save in the browser, with two servers; the waiting second change in a test of the UI's code. We have not run older versions.
 
-**Affects:** Modcron 0.3.294 and later
+**Affects:** Modcron 0.3.294 to 26.12.3101
 
 **Workaround:** Wait until the mark says "saved" before you disconnect. In our test, nothing was then written to the other server.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3113
 
 ### An exported store of more than 1 MB cannot be imported in one file {#issue-125}
 
@@ -322,6 +324,22 @@ Two things show it: in Monitor, the number of the node under Refused goes up, an
 **Trigger:** The inboxes hold more than their share of the server's memory, so the server closes the inbox of the node after a Store Changed, Server Events or Node Activity.
 
 Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the default settings: a paused node held 791 messages of 100 KB, 82 MB in memory, when its inbox was closed. Then 10 messages from each of the three nodes were lost. With room, their messages arrived. From the code, not run: Modcron 0.3.264 to 0.3.284 and 26.12.3100 do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it.
+
+**Fix:** In progress
+
+### "done" and "ended" messages can be missing at some nodes when the memory for inboxes is full {#issue-143}
+
+**What happens:** A trigger such as HTTP In sends a message by its output "done" after each request, and a trigger such as HTTP Stream In sends one by its output "ended" after each stream. A node that has no room for this message does not get it, and neither do the nodes that come after it in the list of connections of that output, even if they have room. The message does not arrive later either.
+
+For "done", the node log of the trigger has a warning that names only the node without room. For "ended", no node log says so, and the other nodes of this stream can then fail to send their "ended" message and their result, too.
+
+**Trigger:** The memory for inboxes is full at the moment when the message is sent, and one of the connected nodes has no room for it. For "done", the output is connected to two or more nodes. For "ended", one is enough.
+
+Seen with "ended" in our own test of the code of Modcron 26.12.0, not on a whole server: a second node with an Inbox limit of its own had room and did not get the message, and the other node of the stream did not count the stream as ended. From the code, not run: "done", the missing messages of the other nodes, and older versions.
 
 **Affects:** Modcron 0.3.264 and later
 
@@ -373,13 +391,13 @@ Or leave Inbox limit empty on these nodes: in our test, it did not happen then. 
 
 Seen only in our own tests with Modcron 26.12.0, not on a whole server. We have not run older versions.
 
-**Affects:** Modcron 0.3.294 and later
+**Affects:** Modcron 0.3.294 to 26.12.3101
 
 **Workaround:** Reset the node: in our test, the message was then gone from memory.
 
 To avoid it, set Own thread to Always on nodes that work on a message for a long time: in our test, such a node kept no message. Change another setting of the node in the same deploy (see "A change of only Own thread is deployed but does not take effect" on this page).
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3113
 
 ### A number with an extreme exponent in a CSV keeps Filter or List busy for a long time {#issue-83}
 
@@ -424,7 +442,7 @@ In both cases, the store is still shown as open, and there is no alarm once the 
 
 Seen in our own tests with Modcron 26.12.0. From the code, not run: older versions do the same.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 26.12.3101
 
 **Workaround:** Do not restart the server before you have saved the records of the Fast stores: the restart loses everything that was written to them since the disk was full.
 
@@ -436,7 +454,7 @@ Seen in our own tests with Modcron 26.12.0. From the code, not run: older versio
 
 In our test with Modcron 26.12.0 and the Server API, all 22 records of a Fast store were there again after this, also after a further restart; before the import, only 1 of them was. Nothing wrote to the store during the test, so we did not have to pause nodes. A Safe store took writes again after the restart, and its records were there.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3113
 
 ### SFTP In and SSH In keep the old password after you change it {#issue-134}
 
@@ -480,6 +498,49 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **Fix:** In progress
 
+### A namespace that is imported as a new namespace can start without its context {#issue-142}
+
+**What happens:** The import succeeds, but values of the context are missing in the new namespace. Which ones depends on the server:
+
+- If it has no namespace with the old ID, all of the context is missing: that of the namespace and that of its flows and nodes. The notes of the import say that the values were not seeded. One of them says that the context of this server was full, which is wrong.
+- If it has a namespace with the old ID, only the namespace context is missing. If the namespace with the old ID has no namespace context of its own, it gets these values instead.
+
+**Trigger:** A namespace is exported with its context (Server API: GET /bundle with context=true), and the file is imported as a new namespace: with copyAs in the Server API, or with "Add it as a new namespace" in the UI.
+
+Seen in our own tests of the Server API with Modcron 26.12.0, with the context of a namespace and of a flow. From the code, not run: the context of nodes, the import in the UI, and other versions from Modcron 0.3.264 on.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** If the server has no namespace with the old ID:
+
+1. Import the file without copyAs, and deploy.
+2. Change the ID of the namespace (Server API: POST /draft/namespaces/{id}/change-id), and deploy again.
+
+If it has one:
+
+1. Import the file with copyAs, and deploy.
+2. Set the values of the namespace context in the new namespace (Server API: PUT /context/namespace/{new ID}/{key}).
+3. If the namespace with the old ID got values that do not belong there, delete them (Server API: DELETE /context/namespace/{old ID}/{key}).
+
+In our tests with Modcron 26.12.0, the new namespace then had the context of the namespace and of its flow.
+
+**Fix:** In progress
+
+### Alarms name a store or a log to access keys of other namespaces {#issue-144}
+
+**What happens:** Access keys that are limited to other namespaces can read these alarms, too:
+
+- When stores are full and refuse writes: the name of the store that refused the latest write, and how many writes were refused. The namespace of the store is not shown.
+- From Modcron 26.12.3113 on, when a log did not take an entry or has lost some: the name of the log, its namespace and the reason.
+
+The alarms do not show any record keys, values, log entries or other content.
+
+**Trigger:** Such an alarm is on, and an access key that is limited to another namespace reads the alarms.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Fix:** In progress
+
 ### An import that replaces the records of a store can stop part-way when the memory for stores or the disk is full {#issue-130}
 
 **What happens:** The store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
@@ -492,7 +553,9 @@ Seen in our own tests of the Server API with Modcron 26.12.0. For the first case
 
 **Workaround:** We have no tested way to prevent it. Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
 
-If the disk was full: make room on it. Before you restart the server, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" on this page; otherwise the restart can lose what was written to Fast stores. After the restart, import the file again. In our test with Modcron 26.12.0, all its records were then there.
+If the disk was full: make room on it, wait a minute, and import the file again. In our test with a test version of Modcron 26.12.3113, an import right after there was room still failed, and 40 seconds later all records were there.
+
+Up to Modcron 26.12.3101, the server must be restarted before you import again. Before you restart it, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" (https://modcron.com/known-issues/latest#issue-132); otherwise the restart can lose what was written to Fast stores. In our test with Modcron 26.12.0, all its records were then there.
 
 **Fix:** In progress
 
@@ -506,13 +569,15 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 
 **Trigger:** On ws:// and wss://: the other server sends the message right with the opening and ends the connection at once, without a WebSocket close frame. On wss://, this happens most often when that server ends TLS properly first; we have seen it on wss:// only in our own tests, with Modcron 0.3.264, 0.3.284 and 0.3.294. Also, on ws:// and without such an end, in the cases that Modcron 0.3.284 did not correct: the host name of the other server ends in a dot or has a part longer than 63 characters, or a plugin whose HTTP client follows redirects opens the connection.
 
-From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections that nodes open. They can still be lost on wss:// connections, on connections that a plugin opens with an HTTP client of its own, and on servers whose setting modcron.http.websocket-client is java.
+From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections that nodes open, and from Modcron 26.12.3113 on, not on wss:// connections either. They can still be lost on connections that a plugin opens with an HTTP client of its own, and on servers whose setting modcron.http.websocket-client is java, or on which modcron.http.websocket-keep-early-messages is false and websocket-client is not set.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** With Modcron 0.3.284 or later, let the other server send a close frame before it ends the connection. We have not tested this on older versions; on wss://, we have tested it with Modcron 0.3.294 only.
+**Workaround:** Update to Modcron 26.12.3113, and leave the setting modcron.http.websocket-client on modcron, the default.
 
-**Fix:** In progress
+With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection. We have not tested this on older versions; on wss://, we have tested it with Modcron 0.3.294 only.
+
+**Fix:** Fixed in Modcron 26.12.3113 for the connections that nodes open, with the default setting; none planned for the others
 
 ### WebSocket In does not notice that the other server hangs {#issue-15}
 
@@ -520,17 +585,19 @@ From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections tha
 
 **Trigger:** The other server hangs or stops sending while the TCP connection stays open. Since Modcron 0.3.284, a connection that is gone is noticed after about 90 seconds, except one that a plugin opens itself.
 
+From Modcron 26.12.3113 on, the server notices it when the other server no longer answers pings and nothing else comes from it for at least 5 minutes; the node then connects again. It still does not notice it with a server that has not answered a ping before, and on a connection that a plugin opens itself.
+
 **Affects:** Modcron 0.3.264 and later
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3113 for servers that answer pings, on the connections that nodes open; none planned for the others
 
-### The server can close a WebSocket client that reads everything it is sent {#issue-104}
+### The server can close the connection of a WebSocket program that reads everything it is sent {#issue-104}
 
-**What happens:** The server closes the client's connection with code 1013 and the reason "too slow: the client does not read what is sent", although the client reads everything. The message is not sent.
+**What happens:** The server closes the program's connection with code 1013 and the reason "too slow: the client does not read what is sent" (from Modcron 26.12.3113 on: "no room: the server has no memory for this message"), although the program reads everything. The message is not sent.
 
-When WebSocket Out sends to one connection, the message leaves by its error output. When it sends to a path, the message leaves by the normal output, although not every client got it; only the node log says so.
+When WebSocket Out sends to one connection, the message leaves by its error output. When it sends to a path, the message leaves by the normal output, although not every program got it; only the node log says so.
 
-**Trigger:** A client is connected to a WebSocket path of the server, and the memory that the server keeps for requests and WebSocket messages (modcron.http.in-flight-bytes) is used up at the moment when the server sends to the client, for example by a few large requests at the same time. By the code, it can also happen when the server sends one very large message.
+**Trigger:** A program is connected to a WebSocket path of the server, and the memory that the server keeps for requests and WebSocket messages (modcron.http.in-flight-bytes) is used up at the moment when the server sends to the program, for example by a few large requests at the same time. By the code, it can also happen when the server sends one very large message.
 
 Seen only in our own tests, with Modcron 26.12.0 and this memory set to 1 MB. We have not measured how easily it happens with the default setting. That older versions have the issue too is from the code.
 
@@ -956,6 +1023,8 @@ Seen only in our own tests, with Microsoft 365 plugin 0.6.4, Modcron 26.12.0 and
 **Affects:** Microsoft 365 plugin 0.6.4
 
 **Workaround:** Update the Microsoft 365 plugin to 0.7.2. The triggers then go on by themselves once you have signed in to the service again. In our tests with Modcron 26.12.0 and Microsoft 365 plugin 0.7.2, what had come in meanwhile then arrived once.
+
+If a trigger is Hard failed already when you update: sign in to the service, then reset the node. We have not tested whether the update alone starts it again.
 
 With older versions: sign in to the service again, then reset the node.
 
