@@ -1,7 +1,7 @@
 # The plugins bundled in the image: ONLY released jars (the maintainer's release, checked by sha256), one jar per plugin id.
 # <plugin id> <repo> <tag> <version> <sha256> <image|pi>
 # image = in the standard image (and the Pi image); pi = added by the Raspberry Pi image only. Fetched and checked by fetch-plugins.sh.
-modcron-nodes-standard modcron-nodes v0.21.0 0.21.0 46bfd6287fc0908806139441e8f05170ff4ba0a8f0982b75634c4944d4738619 image
+modcron-nodes-standard modcron-nodes v0.21.1 0.21.1 dd17796e488e5359cd4e5cf3d958c125b9e3bed3059e91ccbb112fb154e4ab9a image
 modcron-nodes-llm modcron-nodes-llm v0.5.1 0.5.1 12a780ba16b306899e3d5d3b5ac0dbe5bce4a45b1d0a64a1728237600421f94e image
 modcron-nodes-mcp modcron-nodes-mcp v0.4.0 0.4.0 2b89289c5ad63563740d14271cd132db52155c0ed435d48c276bcb2b0e71ec1f image
 modcron-nodes-email modcron-nodes-messaging modcron-nodes-email/v0.4.2 0.4.2 d59968aa5de2a601483a0c2a2ebeb34b5d488f77923f61e9d536fbbc4e9590ad image
@@ -15,7 +15,7 @@ modcron-nodes-microsoft modcron-nodes-microsoft v0.7.2 0.7.2 209dd0c8ab27bb02e6b
 modcron-nodes-google modcron-nodes-google v0.6.2 0.6.2 b208c46f4d33235285556f343c14ddc6e099eba2211520738b8b7cea3ada0f0e image
 modcron-nodes-slack modcron-nodes-messaging modcron-nodes-slack/v0.2.1 0.2.1 24090b76ecec7f812f459afe049763b2b992e9d3bd304f15daaf97ef02d12f7f image
 modcron-nodes-homeassistant modcron-nodes-homeassistant v0.2.3 0.2.3 fc7174a3c32938dbfb1473bee65f64ad76c93a926d5f6b89acd93ed22d58784a image
-modcron-nodes-s3 modcron-nodes-s3 v0.3.0 0.3.0 461c7e83d44f6e9e809d1a2b3f46ac0566c106ce44d938a1f7401407d8cff65d image
+modcron-nodes-s3 modcron-nodes-s3 v0.3.1 0.3.1 f8801aaa031d13fa5573ceb117b730763e2900d11ed764115fb7dc2863dec0f4 image
 modcron-nodes-ftp modcron-nodes-ftp v0.3.2 0.3.2 9435de3cda0e15bdcea73825b4876b7eb645350915657787fcf360069efde70b image
 modcron-nodes-gowa modcron-nodes-gowa v0.5.4 0.5.4 791fd870f2e68423e3e3c858b054755cebe9c40a2d91cc7d89f3622d5451698d image
 modcron-nodes-gpio modcron-nodes-gpio v0.2.3 0.2.3 6046a92cc54b6349bf2d156235d0574debf36aad2fe7b2b4a64b931871d2bc30 pi
