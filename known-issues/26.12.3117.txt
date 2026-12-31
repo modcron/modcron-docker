@@ -6,6 +6,22 @@ Issues that affect Modcron 26.12.3117, grouped by who is affected, the most seri
 
 These issues affect every server, whatever its memory setting.
 
+### A Fast store loses its latest records when many are written at once and the server stops {#issue-150}
+
+**What happens:** When many records are written to a store with the setting Writes: Fast within about half a second, the server cannot save them to disk, and nothing that is written to this store after them either. The records can still be read, the store looks as usual and there is no alarm, but they are in memory only: when the server stops, also for an update, some or all of those records are lost, and everything written to the store after them. The event log shows the event `storage-failed`: "Store …'s latest changes could not be written yet: Transaction of … bytes exceeds maximum of 1048576 bytes".
+
+**Trigger:** About 5,000 or more small records written to one Fast store at once, for example by a script in one message, or by an import of a file. Safe stores (the setting of a new store) are not affected.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Use the setting Safe for a store that gets many records at once. Or write them in parts of 2,000, 1.5 seconds apart.
+
+If a store shows this event already, export it first, before the server stops or is updated. Then stop and start the server, set the store to Safe (or make a new store with the setting Safe), and import the file into it.
+
+Changing the store to Safe before the restart does not save the records: it fails.
+
+**Fix:** In progress
+
 ### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
 
 **What happens:** The Link Out fails, although its Link In exists, and the message leaves by its error output. If the error output is not connected, the message is lost. There is no alarm, and callers of HTTP In have already been told that the message was accepted.
@@ -206,8 +222,6 @@ If a line in a later part is refused, the parts before it stay imported, so keep
 - The disk with the data directory is full, and the server is stopped before there is room again. The server log and an event then say how many changes are lost.
 - You update from Modcron 26.12.3101 or earlier, and the disk was full at any time since the last start of that server, also if it has room again now: these versions do not write to such a store again until they are restarted.
 
-Seen in our own tests: the first with a test version of Modcron 26.12.3113, the second with a restart of Modcron 26.12.0, not with an update.
-
 **Affects:** Modcron 26.12.3113 and later
 
 **Workaround:** Make room on the disk before you stop the server. From Modcron 26.12.3113 on, the store then writes what it took, at the next write or within about 30 seconds.
@@ -217,9 +231,9 @@ Before you update from Modcron 26.12.3101 or earlier:
 1. Make room on the disk.
 2. Pause the nodes that write to the Fast stores.
 3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
-4. Update, then import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
-
-In our test with Modcron 26.12.0 and a restart, all records were there again after these steps.
+4. Update.
+5. Set "Writes" of these stores to Safe. A Fast store can lose a large import at the next stop: see "A Fast store loses its latest records when many are written at once and the server stops" on this page.
+6. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
 
 **Fix:** In progress
 
