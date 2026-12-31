@@ -82,6 +82,10 @@ From the code, not run: older versions do the same, but 0.3.264 does not say in 
 
 **Workaround:** Connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, no message was lost there.
 
+To send these messages again, connect the error output of the Link Out to a Delay of 2 seconds, and the Delay to the same Link Out. In our tests with Modcron 26.12.0 and four stops of the server, all 1,176 messages arrived at the Link In exactly once, about half of them only after the server had started again. With drain, the stop then takes the whole drain time limit, 60 seconds by default (modcron.drain-time-limit).
+
+Do this only where the order does not matter and a message may arrive twice: in our tests of deploys and starts of the server, some messages sent again in this way arrived in a different order or twice.
+
 Messages can also fail at the next start: see "Messages from a Link Out to its Link In can be lost during a deploy or a start of the server" on this page.
 
 **Fix:** In progress
@@ -135,6 +139,20 @@ Correct the scripts before you use these nodes again.
 
 **Fix:** In progress
 
+### SFTP In and SSH In keep the old password after you change it {#issue-134}
+
+**What happens:** After you change the password of an SFTP In or SSH In and deploy, programs can still connect to it with the old password, and not with the new one, until the node is reset. There is no alarm.
+
+**Trigger:** The secret that holds the Password of the node is changed.
+
+Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, not run: SSH nodes 0.6.0 to 0.6.4 do the same.
+
+**Affects:** SSH nodes 0.6.0 to 0.6.5
+
+**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, and the new one worked.
+
+**Fix:** In progress
+
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
 **What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
@@ -156,13 +174,13 @@ Seen only in our own tests. Those with webhooks and schedules ran with Modcron 2
 
 The counts vary from run to run and with what else the computer is doing.
 
-Another test ran with the code of Modcron 26.12.0 and a test version of standard nodes 0.19.2, 4 CPUs, four shared threads and 512 MB of memory, for one minute: 12 nodes, whose scripts each computed for about 40 milliseconds and wrote to a store twice per message. Three of the nodes handled 13, 24 and 28 messages, the other nine 378 to 620 each. All 35 messages that failed at the script time limit were from those three. We do not know how often this happens with fewer nodes or without a steady backlog.
+Other tests ran with scripts that wrote to a store, with the code of Modcron 26.12.0 and a test version of standard nodes 0.19.2, 4 CPUs, four shared threads and 512 MB of memory. With 4 such nodes, all went on. With 12 and with 24 nodes, some nodes stood still in nearly every test, while the others handled hundreds of messages. In most of these tests, schedules ran far less often than set, and in half of them, some webhooks were answered late.
 
 That Modcron versions before 0.3.294 have the issue too is from the code, not run.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 26.12.0. We have not run either way with scripts that write to a store.
+**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 26.12.0. Both ways also helped with 12 nodes whose scripts wrote to a store: no node stood still, no script failed, and all schedules ran.
 
 More shared threads than JS Function nodes with a backlog: add -Djdk.virtualThreadScheduler.parallelism=16 to the environment variable JAVA_TOOL_OPTIONS and restart the server. With 8 such nodes and 16 threads, and with 3 nodes and 8 threads (two runs each), all webhooks were answered at once, all scheduled runs happened and no script failed. With 8 nodes and 8 threads, the issue was back. We have not run more than 16 threads.
 
@@ -431,22 +449,6 @@ Seen in our own tests with Modcron 26.12.0 and standard nodes 0.19.1. That older
 **Affects:** Modcron 0.3.264 and later
 
 **Workaround:** Send such a value as text, in quotes. In our tests, it arrived unchanged by HTTP In, and stores kept it unchanged, too.
-
-**Fix:** In progress
-
-## Servers with 2 GB of memory or more
-
-You are not affected if you use the default memory setting (512 MB) and have not changed the thread limits.
-
-### The UI and the Server API stop answering until the container is stopped and started {#issue-10}
-
-**What happens:** The UI and the Server API do not answer any more, also after the load has ended. The server process keeps running, and so did the flows in our own tests. No alarm can be read, and the container does not restart by itself.
-
-**Trigger:** About 2,000 connections to the Server API held open at once, on a server with 2 GB of memory or more, in a container limited to about 2,000 threads. Podman's default limit is 2,048. Docker sets its limit from the host; it was higher on the hosts we checked.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** Stop the container and start it again. To prevent it, set pids_limit: 16384 in the compose file, or set MODCRON_HTTP_API_THREADS well below the container's limit (1,500 for a limit of 2,048). Do not expose the Server API port to untrusted networks.
 
 **Fix:** In progress
 

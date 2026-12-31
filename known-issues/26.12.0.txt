@@ -82,6 +82,10 @@ From the code, not run: older versions do the same, but 0.3.264 does not say in 
 
 **Workaround:** Connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, no message was lost there.
 
+To send these messages again, connect the error output of the Link Out to a Delay of 2 seconds, and the Delay to the same Link Out. In our tests with Modcron 26.12.0 and four stops of the server, all 1,176 messages arrived at the Link In exactly once, about half of them only after the server had started again. With drain, the stop then takes the whole drain time limit, 60 seconds by default (modcron.drain-time-limit).
+
+Do this only where the order does not matter and a message may arrive twice: in our tests of deploys and starts of the server, some messages sent again in this way arrived in a different order or twice.
+
 Messages can also fail at the next start: see "Messages from a Link Out to its Link In can be lost during a deploy or a start of the server" on this page.
 
 **Fix:** In progress
@@ -113,6 +117,42 @@ In our test with Modcron 26.12.0 and the Server API, all 22 records of a Fast st
 
 **Fix:** In progress
 
+### Endless scripts can hold up the whole server for minutes {#issue-133}
+
+**What happens:** The Script time limit no longer ends any script. Meanwhile, webhooks are not answered and schedules do not run. From outside, the server looks well: the Server API still answers, and there is no alarm and no event.
+
+In our test with the default settings, the server went on by itself after about 10 minutes. The scheduled runs that were due in between were not made up for.
+
+**Trigger:** JS Function nodes run scripts that do not end, at least as many at the same time as the server has shared threads (four with our image on 1 or 2 CPUs and by default on 4 CPUs), while other JS Function nodes write to a store and reach their script time limit.
+
+Seen in our own tests with Modcron 26.12.0, standard nodes 0.19.1, four shared threads and otherwise the default settings. It does not happen every time. Without the scripts that write to a store, all endless scripts were ended at their script time limit. From the code, not run: standard nodes 0.19.2 and versions before 0.19.1 do the same.
+
+**Affects:** Standard nodes 0.19.2 and earlier
+
+**Workaround:** Any of these helped in our tests with Modcron 26.12.0 (one try each); 30 seconds after the first two, webhooks and schedules worked again:
+
+1. Deploy without the JS Function nodes whose scripts do not end.
+2. Reset all of these nodes. Resetting only one did not help. The next message can start an endless script again.
+3. Restart the server. The messages that the scripts were working on were lost, because their error outputs were not connected.
+
+Correct the scripts before you use these nodes again.
+
+**Fix:** In progress
+
+### SFTP In and SSH In keep the old password after you change it {#issue-134}
+
+**What happens:** After you change the password of an SFTP In or SSH In and deploy, programs can still connect to it with the old password, and not with the new one, until the node is reset. There is no alarm.
+
+**Trigger:** The secret that holds the Password of the node is changed.
+
+Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, not run: SSH nodes 0.6.0 to 0.6.4 do the same.
+
+**Affects:** SSH nodes 0.6.0 to 0.6.5
+
+**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, and the new one worked.
+
+**Fix:** In progress
+
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
 **What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
@@ -134,13 +174,13 @@ Seen only in our own tests. Those with webhooks and schedules ran with Modcron 2
 
 The counts vary from run to run and with what else the computer is doing.
 
-Another test ran with the code of Modcron 26.12.0 and a test version of standard nodes 0.19.2, 4 CPUs, four shared threads and 512 MB of memory, for one minute: 12 nodes, whose scripts each computed for about 40 milliseconds and wrote to a store twice per message. Three of the nodes handled 13, 24 and 28 messages, the other nine 378 to 620 each. All 35 messages that failed at the script time limit were from those three. We do not know how often this happens with fewer nodes or without a steady backlog.
+Other tests ran with scripts that wrote to a store, with the code of Modcron 26.12.0 and a test version of standard nodes 0.19.2, 4 CPUs, four shared threads and 512 MB of memory. With 4 such nodes, all went on. With 12 and with 24 nodes, some nodes stood still in nearly every test, while the others handled hundreds of messages. In most of these tests, schedules ran far less often than set, and in half of them, some webhooks were answered late.
 
 That Modcron versions before 0.3.294 have the issue too is from the code, not run.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 26.12.0. We have not run either way with scripts that write to a store.
+**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 26.12.0. Both ways also helped with 12 nodes whose scripts wrote to a store: no node stood still, no script failed, and all schedules ran.
 
 More shared threads than JS Function nodes with a backlog: add -Djdk.virtualThreadScheduler.parallelism=16 to the environment variable JAVA_TOOL_OPTIONS and restart the server. With 8 such nodes and 16 threads, and with 3 nodes and 8 threads (two runs each), all webhooks were answered at once, all scheduled runs happened and no script failed. With 8 nodes and 8 threads, the issue was back. We have not run more than 16 threads.
 
@@ -166,7 +206,7 @@ Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a t
 
 ### An attachment replaces another one with the same name {#issue-2}
 
-**What happens:** When a node adds an attachment to a message that already has an attachment with that name, the first attachment is lost. Nothing is logged.
+**What happens:** When a node adds an attachment to a message that already has an attachment with that name, the first attachment is lost. From Modcron 26.12.3100 on, the node's log says so, once while the node runs; before, nothing is logged.
 
 **Trigger:** Two files with the same name in one message, or two nodes in a flow that write their attachment under the same fixed name.
 
@@ -182,13 +222,13 @@ Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a t
 
 **Trigger:** The provider's token endpoint answers a token refresh with HTTP 429 or another 4xx status, or with an "error" field in its JSON, also when the sign-in itself is still valid: for example during a rate limit or an outage, or when the client secret is wrong or has expired. After a network failure, or a 5xx status without an "error" field, the server keeps the tokens and tries again. Seen only in our own tests.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 0.3.294
 
 **Workaround:** Sign in to the service again. If the client secret is wrong or has expired, correct it first.
 
 A Microsoft 365 trigger that is Hard failed by then does not start by itself: reset it after you have signed in. In our test with Microsoft 365 plugin 0.6.4, it then sent what had come in meanwhile.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3100
 
 ### Keep waiting messages on disk does not work for a node whose plugin is missing {#issue-128}
 
@@ -210,15 +250,15 @@ Seen in our own test with Modcron 26.12.0: 10 messages that were on disk before 
 
 **Trigger:** Many messages in the save come from one large message, for example the parts of a Split. The server counts what they share again for each of them.
 
-Seen only in our own tests, with Modcron 26.12.0, 512 MB and 1 GB of memory, and 3,000 parts from 100 arrays. That older versions have the fault too is from the code.
+Seen only in our own tests, with Modcron 26.12.0, 512 MB and 1 GB of memory, and 3,000 parts from 100 arrays. That older versions have the issue too is from the code.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 0.3.294
 
-**Workaround:** Leave the save in Saved inboxes, and do not discard it. Do not raise the limit (modcron.inboxes.memory) for it: the size in the error is far more than the save holds. A restart does not put the messages back into the inboxes.
+**Workaround:** Update to Modcron 26.12.3100, then press Restore again: the update alone does not restore the save. In our test, with a test version of Modcron 26.12.3100, all 3,000 messages were restored.
 
-In our test, a test version with the correction restored all 3,000 messages. The update alone does not restore the save: press Restore.
+Until then, leave the save in Saved inboxes, and do not discard it. Do not raise the limit (modcron.inboxes.memory) for it: the size in the error is far more than the save holds. A restart does not put the messages back into the inboxes.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3100
 
 ### Messages to a node whose plugin is missing or disabled wait without a limit {#issue-127}
 
@@ -324,13 +364,13 @@ Reloading the page after "not saved" does not prevent this: in our tests, the re
 
 Seen only in our own tests, where we forced the five refusals, with Modcron 26.12.0. That a removed node comes back was seen in a test of the code of its UI only, not in the browser. That older versions have the issue too is from the code, not run.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 0.3.294
 
 **Workaround:** We have no tested way to prevent it. Afterwards, ask the other person to check the latest changes and to enter them again if they are missing; in our test, they were then kept.
 
 Do not press Discard: it sets the whole draft, in all namespaces, back to the running version, so the changes of the other person that are not deployed are gone, too. Undo is not available after "not saved".
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3100
 
 ### An edit that was not saved can disappear without a message {#issue-107}
 
@@ -430,11 +470,11 @@ If you do not update: leave modcron.files.allow-any-path at its default, false. 
 
 **Trigger:** An unexpected error ends a thread of the server. The error is then printed to the container's output with its full text.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 0.3.294
 
 **Workaround:** Treat the container's output as private.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3100
 
 ### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
 
@@ -478,11 +518,11 @@ To avoid it, set Own thread to Always on nodes that work on a message for a long
 
 **Trigger:** The attachment name contains %, / or ;.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 0.3.294
 
 **Workaround:** Do not use %, / or ; in attachment names.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3100
 
 ### A number with an extreme exponent in a CSV keeps Filter or List busy for a long time {#issue-83}
 
@@ -502,17 +542,19 @@ To avoid it, set Own thread to Always on nodes that work on a message for a long
 
 **Trigger:** A sender posts a large body, gets its answer and sends the next large body at once. Seen only in our own tests, with a new connection for each body, bodies of 8 MB and more, Modcron 0.3.294 and 512 MB of memory.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 0.3.294
 
 **Workaround:** Send the body again after the time in the Retry-After header; in our tests, it was then taken.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3100
 
 ### HTTP In and stores turn very large JSON numbers into text {#issue-57}
 
 **What happens:** The number becomes the text "Infinity" or "-Infinity": in the message that HTTP In sends into the flow, or in the record of the store. The digits cannot be brought back. The caller gets a normal answer, and neither the server log nor the node log has a warning.
 
 **Trigger:** HTTP In receives a JSON body with a number outside the range of a 64-bit floating-point number (about 1.8 × 10^308), or the Server API or an import writes such a number to a store.
+
+From Modcron 26.12.3100 on, only HTTP In is concerned: numbers that the Server API or an import writes to a store are kept as the text of their digits.
 
 Seen in our own tests with Modcron 26.12.0 and standard nodes 0.19.1. That older versions have the issue too is from the code, not run.
 
@@ -532,11 +574,11 @@ You are not affected if you use the default memory setting (512 MB) and have not
 
 **Trigger:** About 2,000 connections to the Server API held open at once, on a server with 2 GB of memory or more, in a container limited to about 2,000 threads. Podman's default limit is 2,048. Docker sets its limit from the host; it was higher on the hosts we checked.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 0.3.294
 
 **Workaround:** Stop the container and start it again. To prevent it, set pids_limit: 16384 in the compose file, or set MODCRON_HTTP_API_THREADS well below the container's limit (1,500 for a limit of 2,048). Do not expose the Server API port to untrusted networks.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3100
 
 ## WebSocket nodes
 
@@ -547,6 +589,8 @@ You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin 
 **What happens:** Messages that the other server sends immediately after the connection opens are lost, in the worst case often.
 
 **Trigger:** On ws:// and wss://: the other server sends the message right with the opening and ends the connection at once, without a WebSocket close frame. On wss://, this happens most often when that server ends TLS properly first; we have seen it on wss:// only in our own tests, with Modcron 0.3.264, 0.3.284 and 0.3.294. Also, on ws:// and without such an end, in the cases that Modcron 0.3.284 did not correct: the host name of the other server ends in a dot or has a part longer than 63 characters, or a plugin whose HTTP client follows redirects opens the connection.
+
+From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections that nodes open. They can still be lost on wss:// connections, on connections that a plugin opens with an HTTP client of its own, and on servers whose setting modcron.http.websocket-client is java.
 
 **Affects:** Modcron 0.3.264 and later
 
@@ -940,6 +984,8 @@ The others: stop the server, deploy a change to these nodes or update the plugin
 ### A database write is saved although it is reported as interrupted {#issue-30}
 
 **What happens:** The database commits the write, but the message leaves by the error output as interrupted. A flow that then repeats the write stores the data twice.
+
+Up to Modcron 26.12.0, the text of this error does not say that the write may have been saved. From Modcron 26.12.3100 on, it says that what the node was doing may have been carried out, and to check before you send the message again.
 
 **Trigger:** A write of a MySQL, MariaDB or PostgreSQL node is still running when the stop wait (30 seconds) ends at a server stop or a deploy. With Own thread set to Always, this concerns a transaction and also a single statement without one; with Auto, only the single statement.
 
