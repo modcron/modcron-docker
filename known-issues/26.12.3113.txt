@@ -263,6 +263,22 @@ Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the def
 
 **Fix:** In progress
 
+### "done" and "ended" messages can be missing at some nodes when the memory for inboxes is full {#issue-143}
+
+**What happens:** A trigger such as HTTP In sends a message by its output "done" after each request, and a trigger such as HTTP Stream In sends one by its output "ended" after each stream. A node that has no room for this message does not get it, and neither do the nodes that come after it in the list of connections of that output, even if they have room. The message does not arrive later either.
+
+For "done", the node log of the trigger has a warning that names only the node without room. For "ended", no node log says so, and the other nodes of this stream can then fail to send their "ended" message and their result, too.
+
+**Trigger:** The memory for inboxes is full at the moment when the message is sent, and one of the connected nodes has no room for it. For "done", the output is connected to two or more nodes. For "ended", one is enough.
+
+Seen with "ended" in our own test of the code of Modcron 26.12.0, not on a whole server: a second node with an Inbox limit of its own had room and did not get the message, and the other node of the stream did not count the stream as ended. From the code, not run: "done", the missing messages of the other nodes, and older versions.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it.
+
+**Fix:** In progress
+
 ### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
 
 **What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. In memory, such a message is much larger: for one of 0.6 MB as sent, the server counted about 11 MB at one node. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
@@ -350,6 +366,21 @@ If it has one:
 3. If the namespace with the old ID got values that do not belong there, delete them (Server API: DELETE /context/namespace/{old ID}/{key}).
 
 In our tests with Modcron 26.12.0, the new namespace then had the context of the namespace and of its flow.
+
+**Fix:** In progress
+
+### Alarms name a store or a log to access keys of other namespaces {#issue-144}
+
+**What happens:** Access keys that are limited to other namespaces can read these alarms, too:
+
+- When stores are full and refuse writes: the name of the store that refused the latest write, and how many writes were refused. The namespace of the store is not shown.
+- From Modcron 26.12.3113 on, when a log did not take an entry or has lost some: the name of the log, its namespace and the reason.
+
+The alarms do not show any record keys, values, log entries or other content.
+
+**Trigger:** Such an alarm is on, and an access key that is limited to another namespace reads the alarms.
+
+**Affects:** Modcron 26.12.0 and later
 
 **Fix:** In progress
 
