@@ -359,6 +359,20 @@ def do_plugin(part, repo_name):
     parts.setdefault(part, [])
     rest = sorted(n for n in shipped if n not in covered and not n.startswith(('META-INF/', 'com/modcron/')) and n not in ('about.html',))
     rest = [n for n in rest if not LIC_FILE_RE.match(n)]
+    # The plugin's PATCHED copy of Paho: an inner class (Outer$Inner.class) of a patched Paho source file is the plugin's own code in that copy, not a
+    # foreign library. Only when the outer file's source stands in this repo's src/main/java AND the patch folder third-party/paho-patched/README.md names it.
+    def patched_paho_inner(n):
+        if not (n.startswith('org/eclipse/paho/client/mqttv3/') and n.endswith('.class') and '$' in n):
+            return False
+        outer = n.split('$')[0] + '.java'
+        if not os.path.isfile(os.path.join(repo, 'src', 'main', 'java', outer)):
+            return False
+        try:
+            readme = open(os.path.join(repo, 'third-party', 'paho-patched', 'README.md'), encoding='utf-8').read()
+        except OSError:
+            return False
+        return os.path.basename(outer) in readme
+    rest = [n for n in rest if not patched_paho_inner(n)]
     if rest:
         problems.append('%s: %d class/resource files in the shaded jar come from no listed dependency, e.g. %s' % (part, len(rest), rest[:5]))
     # specific third-party code inside the GraalVM JS engine that its poms do not declare
