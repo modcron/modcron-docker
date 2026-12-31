@@ -121,7 +121,7 @@ In our test with Modcron 26.12.0 and the Server API, all 22 records of a Fast st
 
 **What happens:** The Script time limit no longer ends any script. Meanwhile, webhooks are not answered and schedules do not run. From outside, the server looks well: the Server API still answers, and there is no alarm and no event.
 
-In our test with the default settings, the server went on by itself after about 10 minutes. The scheduled runs that were due in between were not made up for.
+In our two tests with Modcron 26.12.0 and the default settings, the server went on by itself after about 10 minutes. In the first of them, we also saw that the scheduled runs that were due in between were not run afterwards.
 
 **Trigger:** JS Function nodes run scripts that do not end, at least as many at the same time as the server has shared threads (four with our image on 1 or 2 CPUs and by default on 4 CPUs), while other JS Function nodes write to a store and reach their script time limit.
 
@@ -136,6 +136,8 @@ Seen in our own tests with Modcron 26.12.0, standard nodes 0.19.1, four shared t
 3. Restart the server. The messages that the scripts were working on were lost, because their error outputs were not connected.
 
 Correct the scripts before you use these nodes again.
+
+As a precaution, set a shorter Time limit per message (seconds) in the Engine settings tab of every JS Function node whose script might not end. This is not the Script time limit of the node. It shortens the standstill; it does not prevent it. The same limit only at the nodes that write to the store does not help. Choose a limit that is longer than the node's longest normal work on a message.
 
 **Fix:** In progress
 
@@ -328,13 +330,13 @@ Check first what the node has already done for the message: it is done again. In
 
 **What happens:** The deploy succeeds, but the node goes on with the earlier choice. Resetting the node, or disabling and enabling it, does not bring the change in either.
 
-**Trigger:** In a deploy, Own thread (Engine tab: Auto, Always or Never) is the only change of the node.
+**Trigger:** In a deploy, Own thread (Engine settings tab: Auto, Always or Never) is the only change of the node.
 
-Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a JS Function node changed from Auto to Always. That the other choices and older Modcron versions have the fault too is from the code.
+Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a JS Function node changed from Auto to Always. That the other choices and older Modcron versions have the issue too is from the code.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Change Time limit per message (seconds) in the Engine tab, or the node's configuration (for example, add a comment to the script of a JS Function node), in the same deploy as Own thread or in a later one: the change of Own thread then takes effect.
+**Workaround:** Change Time limit per message (seconds) in the Engine settings tab, or the node's configuration (for example, add a comment to the script of a JS Function node), in the same deploy as Own thread or in a later one: the change of Own thread then takes effect.
 
 Or restart the server.
 
@@ -490,9 +492,9 @@ Seen in our own tests with standard nodes 0.19.1 and 0.19.2 on Modcron 26.12.0. 
 
 **Affects:** Standard nodes 0.19.2 and earlier
 
-**Workaround:** Update the standard nodes to 0.20.0. A value inside the quotes of a header parameter, such as filename="{{payload.name}}", can then no longer change the rest of the header. If you escaped such values yourself there, remove that. Keep your own escaping everywhere else in a header.
+**Workaround:** Update the standard nodes to 0.20.0. A value inside the quotes of a header parameter, such as filename="{{payload.name}}", can then no longer change the rest of the header. This is covered by the tests of the standard nodes; we have not run it on a server. If you escaped such values yourself there, remove that. Keep your own escaping everywhere else in a header.
 
-Before the node, write the value to a field with a Template node, use that field in the header, and stop values that contain a quotation mark or a backslash with a Router. In our tests with standard nodes 0.19.1 and 0.19.2, none of the values that we tried changed the rest of the header then, and an ordinary name passed unchanged. This also stops harmless names with those characters.
+Without the update, or if you want to refuse such values altogether: before the node, write the value to a field with a Template node, use that field in the header, and stop values that contain a quotation mark or a backslash with a Router. In our tests with standard nodes 0.19.1 and 0.19.2, none of the values that we tried changed the rest of the header then, and an ordinary name passed unchanged. This also stops harmless names with those characters.
 
 **Fix:** Fixed in Standard nodes 0.20.0
 
@@ -564,7 +566,7 @@ To avoid it, set Own thread to Always on nodes that work on a message for a long
 
 **Affects:** Standard nodes 0.18.4 to 0.19.2
 
-**Workaround:** Update the standard nodes to 0.20.0. CSV then keeps a number that is too large as text. Filter sends such a message to its error output when it compares the value as a number, and List when it adds it up.
+**Workaround:** Update the standard nodes to 0.20.0. CSV then keeps a number that is too large as text. Filter sends such a message to its error output when it compares the value as a number, and List when it adds it up. We tested this with a test version of standard nodes 0.20.0.
 
 With older versions: reset the node: it then handles the next messages. The calculation that has begun is not stopped by the reset and uses CPU until it ends, with List for more than 30 seconds in our tests.
 
@@ -728,7 +730,7 @@ Seen only in our own tests, with standard nodes 0.19.2. We have not run older ve
 
 **Affects:** Standard nodes 0.19.2
 
-**Workaround:** Update the standard nodes to 0.20.0. In three tests with standard nodes 0.20.0, every message came once.
+**Workaround:** Update the standard nodes to 0.20.0. In three tests with Modcron 0.3.284 and standard nodes 0.20.0, every message came once.
 
 With older versions: keep to this order: first disable MQTT In, then correct the password in the MQTT broker service, then enable MQTT In again. In three tests, every message then came once.
 
@@ -738,7 +740,7 @@ With older versions: keep to this order: first disable MQTT In, then correct the
 
 **What happens:** MQTT In cannot read the message and reconnects repeatedly. Later messages are delayed or dropped. With Keep messages while away off, the large message is lost.
 
-**Trigger:** QoS 1 or 2, and a message larger than the connections memory (about 33 MB with the default memory setting). A smaller message that can never fit the inboxes is dropped with an alarm.
+**Trigger:** QoS 1 or 2, and a message larger than the connections memory can give one connection (about 31 MB with 512 MB of memory). A smaller message that can never fit the inboxes is dropped with an alarm.
 
 **Affects:** Standard nodes 0.18.4 to 0.19.2
 
@@ -772,7 +774,9 @@ Seen only in our own tests, with standard nodes 0.19.0.
 
 **Affects:** Standard nodes 0.19.0 to 0.19.2
 
-**Workaround:** Update the standard nodes to 0.20.0. Messages that an older version had already set aside from an earlier session (their file names start with "earlier-") have no order among themselves.
+**Workaround:** Update the standard nodes to 0.20.0. MQTT In then passes the stored messages on in the order in which they came. In two tests with Modcron 0.3.284 and standard nodes 0.20.0, it did so after we had changed the Client id; that it does the same with a broker that has lost the session is from the code, not run.
+
+Messages that an older version had already set aside from an earlier session (their file names start with "earlier-") have no order among themselves.
 
 **Fix:** Fixed in Standard nodes 0.20.0
 
@@ -1251,7 +1255,7 @@ These are limits by design; no change is planned. A refused message leaves by th
 - **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
-- **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power. With Keep waiting messages on disk on (Engine tab), a node keeps the messages that had waited longer than its Write after time and were not finished; it handles them after the next start. A message that had waited less than that time is lost with the setting on, too. A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
+- **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power. With Keep waiting messages on disk on (Engine settings tab), a node keeps the messages that had waited longer than its Write after time and were not finished; it handles them after the next start. A message that had waited less than that time is lost with the setting on, too. A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
 - **One CPU:** A node that computes can hold up other flows. We have not measured for how long.
 - **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.
 - **MQTT In, repeated messages:** MQTT In can deliver a message twice when the server is short of memory (at-least-once delivery, with Keep messages while away on).
