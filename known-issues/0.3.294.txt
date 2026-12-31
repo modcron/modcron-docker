@@ -6,6 +6,24 @@ Issues that affect Modcron 0.3.294, grouped by who is affected, the most serious
 
 These issues affect every server, whatever its memory setting.
 
+### Importing a file into a store with the Server API can empty the store {#issue-126}
+
+**What happens:** An import with mode=replace empties the store, imports nothing and still answers 200, with "written":0. The records that were in the store are lost.
+
+With mode=merge, or without a mode, nothing is imported and the answer is the same, but the store stays as it was.
+
+**Trigger:** A file is imported with the Server API (POST /stores/{scope}/{name}/import), and the request is labelled as a web form, not as application/x-ndjson. curl labels it as a web form when you give it no Content-Type.
+
+Seen in our own test with Modcron 26.12.0. From the code, not run: an import with mode=replace and an empty body empties the store, too, and older versions do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Send the header Content-Type: application/x-ndjson with every import into a store (curl: -H 'Content-Type: application/x-ndjson'). In our test with Modcron 26.12.0, all records of the file were then imported.
+
+Before an import with mode=replace, export the store and keep the file. After every import, compare "written" in the answer with the number of records in the file. If an import with mode=replace answered 200 with "written":0, the store is empty now: import the file again, with the header.
+
+**Fix:** In progress
+
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
 **What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
@@ -216,6 +234,24 @@ Seen only in our own tests, with Modcron 0.3.294 (26.12.0): the refused save in 
 **Workaround:** Wait until the mark says "saved" before you disconnect. In our test, nothing was then written to the other server.
 
 **Fix:** In progress
+
+### An exported store of more than 1 MB cannot be imported in one file {#issue-125}
+
+**What happens:** The import of the exported file is refused with 413 ("The request body is larger than this call takes (1 MB at most)."), whether it is to merge into the records or to replace them. The store stays unchanged.
+
+**Trigger:** The file is larger than 1 MB, and it is imported with the Server API (POST /stores/{scope}/{name}/import). The export itself works.
+
+Seen in our own test of the Server API with Modcron 26.12.0, the default settings and a file of 2.6 MB. From the code, not run: the button Import of a store in Settings › Stores uses the same call, and older versions have the same limit.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Split the file at the ends of lines into parts of less than 1 MB, and import them one after the other. To replace the records of the store, import the first part with mode=replace and every further part with mode=merge. In our test with Modcron 26.12.0 and three parts of up to 0.9 MB, imported this way, all 2,500 records were then there again, the same as before.
+
+Send the header Content-Type: application/x-ndjson with every part. Without it, an import can empty the store: see "Importing a file into a store with the Server API can empty the store" on this page.
+
+If a line in a later part is refused, the parts before it stay imported, so keep the exported file until all parts are in.
+
+**Fix:** Planned
 
 ### File Write can write outside the configured folder {#issue-5}
 
