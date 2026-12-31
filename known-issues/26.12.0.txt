@@ -436,6 +436,22 @@ Seen in our own test of the Server API with Modcron 26.12.0. The memory for stor
 
 **Fix:** In progress
 
+### Store Changed, Server Events and Node Activity can lose messages without an alarm of their own when the memory for inboxes is full {#issue-135}
+
+**What happens:** While the inbox of the next node is closed, the messages of these three nodes are lost; they do not arrive later either. The node itself does not say so: it stays enabled, and it has no alarm, event or line in its node log. The records that Store Changed reports are in the store.
+
+Two things show it: in Monitor, the number of the node under Refused goes up, and while the inbox is closed, the server has a memory alarm at the node that receives the messages.
+
+**Trigger:** The inboxes hold more than their share of the server's memory, so the server closes the inbox of the node after a Store Changed, Server Events or Node Activity.
+
+Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the default settings: a paused node held 791 messages of 100 KB, 82 MB in memory, when its inbox was closed. Then 10 messages from each of the three nodes were lost. With room, their messages arrived. From the code, not run: Modcron 0.3.264 to 0.3.284 and 26.12.3100 do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it.
+
+**Fix:** Planned
+
 ### File Write can write outside the configured folder {#issue-5}
 
 **What happens:** The file is written outside the folder named in the File setting, but inside the file area. With modcron.files.allow-any-path set to true, it can be written anywhere the server has write access. By the code, the File node and XLSX Write do the same.

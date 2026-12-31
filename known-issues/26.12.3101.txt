@@ -366,6 +366,22 @@ Seen in our own test of the Server API with Modcron 26.12.0. The memory for stor
 
 **Fix:** In progress
 
+### Store Changed, Server Events and Node Activity can lose messages without an alarm of their own when the memory for inboxes is full {#issue-135}
+
+**What happens:** While the inbox of the next node is closed, the messages of these three nodes are lost; they do not arrive later either. The node itself does not say so: it stays enabled, and it has no alarm, event or line in its node log. The records that Store Changed reports are in the store.
+
+Two things show it: in Monitor, the number of the node under Refused goes up, and while the inbox is closed, the server has a memory alarm at the node that receives the messages.
+
+**Trigger:** The inboxes hold more than their share of the server's memory, so the server closes the inbox of the node after a Store Changed, Server Events or Node Activity.
+
+Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the default settings: a paused node held 791 messages of 100 KB, 82 MB in memory, when its inbox was closed. Then 10 messages from each of the three nodes were lost. With room, their messages arrived. From the code, not run: Modcron 0.3.264 to 0.3.284 and 26.12.3100 do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it.
+
+**Fix:** Planned
+
 ### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
 
 **What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. In memory, such a message is much larger: for one of 0.6 MB as sent, the server counted about 11 MB at one node. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
