@@ -4,7 +4,33 @@ Changes in Modcron, newest version first. The date is the day a version came to 
 
 Before you update, read the known issues of the version: https://modcron.com/known-issues/latest or https://modcron.com/known-issues/edge
 
-## 26.12.3113 `edge` - 31 December 2026
+## 26.12.3117 `edge` - 31 December 2026
+
+### Fixed
+
+- When the id of a namespace is changed and deployed, users with a level in it now keep it, as its access keys do. Before, they lost it, and a namespace that was later given the old id counted them as its users. At the first start after the update, users who still have the old id get the new one if the change was made less than 90 days ago (the time that events are kept, unless you changed it); each gets an event. For a namespace that has not been deployed before, see the known issues. Check your users' levels after the update. ([known issue](https://modcron.com/known-issues/latest#issue-138))
+- When a namespace that is not deployed is deleted from the draft, or a restored version replaces the draft, its context is now deleted at once, with the context of its flows and nodes. This cannot be undone: if you need the values, read them before (Server API: GET /context/namespace/{id}, and /context/flow/{id} and /context/node/{id}); an export does not contain them. Before, the context stayed, and a namespace made later with the same ID started with it. A namespace that is not deployed and only gets another ID still keeps its context under the old ID: see the known issues. ([known issue](https://modcron.com/known-issues/latest#issue-145))
+- The alarms of full stores and of logs name a store or a log only to those who may see it. Others read only how many there are. Before, access keys and flows of other namespaces could read these names, too. ([known issue](https://modcron.com/known-issues/latest#issue-144))
+- A namespace that is imported with its context as a new namespace now starts with all of that context, also when the server has no namespace with the old ID. ([known issue](https://modcron.com/known-issues/latest#issue-142))
+- "Sign in again" on a service with its own redirect URL shows the box for the address again, so you can finish the sign-in. Before, the box was missing. ([known issue](https://modcron.com/known-issues/latest#issue-147))
+- The window of a log no longer shows an error when the log has just got a new log id, for example because it was made again under the same name. Before, this could happen under load.
+
+### New
+
+- A new setting, modcron.http.websocket-close-after-unanswered-pings, says after how many pings in a row without an answer a WebSocket connection that a node opens to another server is closed. The default is 10, the number that Modcron 26.12.3113 uses. If another server works but does not answer pings, set it to 0 and restart the server: the connection then stays open, and pings are still sent; a server that has stopped working is then not noticed. Setting modcron.http.websocket-ping-after-silence to 0 also turns the closing off, but then no pings are sent either.
+
+### Changed
+
+- Changing the ID of a namespace to one in which a user already has a level is now refused (409), in a dry run too: change the levels of that user, or choose another ID. Before, the change was made, and that user then had this level in the namespace.
+
+### Plugins
+
+- **S3 storage nodes 0.3.1**: When a web page comes in place of an object, for example the maintenance page of a proxy, Get and Head of the S3 node give an error, and S3 In with Download on tries again later. Before, the page was taken for the object. A web page that has an ETag of its own can still pass Get and Head; the node log then has a warning. ([known issue](https://modcron.com/known-issues/latest#issue-136))
+- **S3 storage nodes 0.3.1**: The S3 nodes no longer take an answer without an ETag for an object. An ETag is the tag that S3 sends with every object. A storage service that sends none no longer works with Get and Head, and with S3 In when Download is on. We know of no such service.
+- **Standard nodes 0.21.1**: JS Function ends a script at its Script time limit also while another script that was ended still waits for the server, for example for a store. Before, endless scripts could then hold up the whole server for minutes. ([known issue](https://modcron.com/known-issues/latest#issue-133))
+- **Standard nodes 0.21.1**: When a script of JS Function has reached its Script time limit and still waits for the server 5 seconds later, the node log has a warning, and the error says at its end how much later the script ended. If a flow expects the error to end right after "The script ran longer than the time limit of … ms", change it.
+
+## 26.12.3113 - 31 December 2026
 
 ### Fixed
 

@@ -72,25 +72,25 @@ Messages can also fail at the next start: see "Messages from a Link Out to its L
 
 **What happens:** The Script time limit no longer ends any script. Meanwhile, webhooks are not answered and schedules do not run. From outside, the server looks well: the Server API still answers, and there is no alarm and no event.
 
-In our two tests with Modcron 26.12.0 and the default settings, the server went on by itself after about 10 minutes. In the first of them, we also saw that the scheduled runs that were due in between were not run afterwards.
+With the default settings, the server goes on by itself after about 10 minutes. The scheduled runs that were due in between are not run afterwards.
 
-**Trigger:** JS Function nodes run scripts that do not end, at least as many at the same time as the server has shared threads (four with our image on 1 or 2 CPUs and by default on 4 CPUs), while other JS Function nodes write to a store and reach their script time limit.
-
-Seen in our own tests with Modcron 26.12.0, standard nodes 0.19.1, four shared threads and otherwise the default settings. It does not happen every time. Without the scripts that write to a store, all endless scripts were ended at their script time limit. From the code, not run: standard nodes 0.19.2 to 0.21.0 and versions before 0.19.1 do the same.
+**Trigger:** JS Function nodes run scripts that do not end, at least as many at the same time as the server has shared threads (four with our image on 1 or 2 CPUs and by default on 4 CPUs), while other JS Function nodes write to a store and reach their script time limit. It does not happen every time.
 
 **Affects:** Standard nodes 0.21.0 and earlier
 
-**Workaround:** Any of these helped in our tests with Modcron 26.12.0 (one try each); 30 seconds after the first two, webhooks and schedules worked again:
+**Workaround:** With Modcron 26.12.3113 or newer, update standard nodes to 0.21.1.
+
+With older versions, any of these helps:
 
 1. Deploy without the JS Function nodes whose scripts do not end.
-2. Reset all of these nodes. Resetting only one did not help. The next message can start an endless script again.
-3. Restart the server. The messages that the scripts were working on were lost, because their error outputs were not connected.
+2. Reset all of these nodes. Resetting only one does not help. The next message can start an endless script again.
+3. Restart the server. The messages that the scripts are working on are lost if their error outputs are not connected.
 
 Correct the scripts before you use these nodes again.
 
 As a precaution, set a shorter Time limit per message (seconds) in the Engine settings tab of every JS Function node whose script might not end. This is not the Script time limit of the node. It shortens the standstill; it does not prevent it. The same limit only at the nodes that write to the store does not help. Choose a limit that is longer than the node's longest normal work on a message.
 
-**Fix:** In progress
+**Fix:** Fixed in Standard nodes 0.21.1 (for Modcron 26.12.3113 and newer)
 
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
@@ -347,6 +347,28 @@ Seen with "ended" in our own test of the code of Modcron 26.12.0, not on a whole
 
 **Fix:** In progress
 
+### Messages of a large result can be refused when a deploy connects a new node at that moment {#issue-146}
+
+**What happens:** Some messages of the result do not reach the new node. A refused message leaves by the error output of the node that sends the result. Where that has no room either, the message is only counted as an unhandled error, and the node log has one line for all of them within a minute: "Unhandled error: refused: the inboxes hold all the messages the server's memory allows". A flow behind the error output does not get the messages that are only counted.
+
+**Trigger:** Both at the same time: a deploy connects the sending node to a new node while it is sending a large result, and the memory for inboxes is full.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Fix:** In progress
+
+### "Sign in again" cannot be finished for a service with its own redirect URL {#issue-147}
+
+**What happens:** After you have signed in at the provider, Settings › Services does not show the box for the address that your browser ended up at, so you cannot finish the sign-in. The earlier sign-in stays, and nodes go on using it.
+
+**Trigger:** The service has a redirect URL of its own, it is signed in, and you press "Sign in again".
+
+**Affects:** Modcron 0.3.264 to 26.12.3113
+
+**Workaround:** Update to Modcron 26.12.3117.
+
+**Fix:** Fixed in Modcron 26.12.3117
+
 ### A value from outside can change the rest of a header {#issue-115}
 
 **What happens:** The receiver can read another value than the flow meant, for example another file name, or parameters that were added to that header or are missing from it. Other headers are not affected.
@@ -474,17 +496,15 @@ Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, n
 
 **What happens:** At the next deploy, the server deletes the secrets of the namespace and the secret fields of its services. A node that names such a secret then fails with "Secret not found". The check and the deploy warn that the namespace with the old ID is removed with its secrets, but the deploy goes through.
 
-The stores of the namespace, its namespace context and the levels that access keys have in it stay under the old ID. A node that uses a store then works with a new, empty one.
+The stores of the namespace, its namespace context and the levels that access keys and users have in it stay under the old ID, so a node that uses a store works with a new, empty one. A namespace that is later given the old ID starts with this context, and whoever can read the context of that namespace can read it.
 
 **Trigger:** The ID of a namespace is changed before the namespace has been deployed for the first time, and then the server is deployed.
 
-Seen in our own tests with Modcron 26.12.0.
-
 **Affects:** Modcron 26.12.0 and later
 
-**Workaround:** Deploy the namespace once before you change its ID. In our tests with Modcron 26.12.0, it then kept its secrets, the secret fields of its services, its stores, its namespace context and its access keys. For users with a level on the namespace, see "Users can lose their level on a namespace when its ID is changed" on this page.
+**Workaround:** Deploy the namespace once before you change its ID. It then keeps its secrets, the secret fields of its services, its stores, its namespace context and its access keys. For users with a level on the namespace, see "Users can lose their level on a namespace when its ID is changed" (https://modcron.com/known-issues/latest#issue-138).
 
-If it has already happened: set the secrets and the secret fields of the services again. The records of the stores and the namespace context are still there under the old ID.
+If it has already happened: set the secrets and the secret fields of the services again. Give the users their level again for the new ID, and remove their level for the old ID. The records of the stores and the namespace context are still there under the old ID.
 
 **Fix:** In progress
 
@@ -492,11 +512,11 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **What happens:** After a namespace's ID is changed and deployed, users who had a level on only that namespace lose it, without a message.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 26.12.3113
 
 **Workaround:** Give them the level again for the new ID, and remove their level for the old ID.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3117 for namespaces that have been deployed before; for others, see "Changing the ID of a namespace that has not been deployed loses its secrets" on this page
 
 ### A namespace that is imported as a new namespace can start without its context {#issue-142}
 
@@ -507,39 +527,49 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **Trigger:** A namespace is exported with its context (Server API: GET /bundle with context=true), and the file is imported as a new namespace: with copyAs in the Server API, or with "Add it as a new namespace" in the UI.
 
-Seen in our own tests of the Server API with Modcron 26.12.0, with the context of a namespace and of a flow. From the code, not run: the context of nodes, the import in the UI, and other versions from Modcron 0.3.264 on.
+**Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Affects:** Modcron 0.3.264 and later
+**Workaround:** Update to Modcron 26.12.3117.
 
-**Workaround:** If the server has no namespace with the old ID:
+With older versions, if the server has no namespace with the old ID:
 
 1. Import the file without copyAs, and deploy.
 2. Change the ID of the namespace (Server API: POST /draft/namespaces/{id}/change-id), and deploy again.
 
-If it has one:
+With older versions, if it has one:
 
 1. Import the file with copyAs, and deploy.
 2. Set the values of the namespace context in the new namespace (Server API: PUT /context/namespace/{new ID}/{key}).
 3. If the namespace with the old ID got values that do not belong there, delete them (Server API: DELETE /context/namespace/{old ID}/{key}).
 
-In our tests with Modcron 26.12.0, the new namespace then had the context of the namespace and of its flow.
+**Fix:** Fixed in Modcron 26.12.3117
 
-**Fix:** In progress
+### Alarms name a store or a log to access keys and flows of other namespaces {#issue-144}
 
-### Alarms name a store or a log to access keys of other namespaces {#issue-144}
-
-**What happens:** Access keys that are limited to other namespaces can read these alarms, too:
+**What happens:** Access keys that are limited to other namespaces, and flows in other namespaces, can read these alarms, too:
 
 - When stores are full and refuse writes: the name of the store that refused the latest write, and how many writes were refused. The namespace of the store is not shown.
 - From Modcron 26.12.3113 on, when a log did not take an entry or has lost some: the name of the log, its namespace and the reason.
 
 The alarms do not show any record keys, values, log entries or other content.
 
-**Trigger:** Such an alarm is on, and an access key that is limited to another namespace reads the alarms.
+**Trigger:** Such an alarm is on, and an access key that is limited to another namespace, or a flow in another namespace, reads the alarms.
 
-**Affects:** Modcron 26.12.0 and later
+**Affects:** Modcron 26.12.0 to 26.12.3113
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 26.12.3117
+
+### A new namespace can start with the context of a deleted one that had the same ID {#issue-145}
+
+**What happens:** The context of a namespace that has not been deployed stays when the namespace is deleted. A namespace that you make later with the same ID starts with these old values, and whoever can read the context of the new namespace can read them.
+
+**Trigger:** You set context for a namespace before its first deploy (Server API). Then you delete the namespace from the draft, or a restored version replaces the draft. If you discard the draft, the context goes, too.
+
+**Affects:** Modcron 0.3.264 to 26.12.3113
+
+**Workaround:** Delete each value with DELETE /context/namespace/{id}/{key} (Server API), before you delete the namespace, or after you have made a namespace with this ID again. GET /context/namespace/{id} lists the values. The update does not delete values that are already left behind.
+
+**Fix:** Fixed in Modcron 26.12.3117
 
 ### An import that replaces the records of a store can stop part-way when the memory for stores or the disk is full {#issue-130}
 
@@ -863,17 +893,15 @@ This does not work when Put replaces an object, or when another key begins with 
 
 ### S3 can take a web page for the content of an object {#issue-136}
 
-**What happens:** Get of the S3 node gives the web page as the content of the object, on the normal output and without an error. From the code, not run, S3 In with Download on does the same.
+**What happens:** Get of the S3 node gives the web page as the content of the object, on the normal output and without an error. S3 In with Download on does the same.
 
 **Trigger:** The storage service, or something between it and Modcron, answers with status 200 and a web page instead of its own answer, for example a maintenance page.
 
-Seen only in our own tests, with S3 storage nodes 0.2.0, Modcron 0.3.284 and a stand-in for the storage service. From the code, not run: S3 storage nodes 0.3.0 do the same.
-
 **Affects:** S3 storage nodes 0.3.0 and earlier
 
-**Workaround:** We have no tested way out.
+**Workaround:** Update the S3 storage nodes to 0.3.1. A web page that has an ETag of its own can still pass; the node log then has a warning.
 
-**Fix:** In progress
+**Fix:** Fixed in S3 storage nodes 0.3.1
 
 ### Proxmox nodes can send their command twice {#issue-99}
 
