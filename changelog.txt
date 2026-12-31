@@ -2,15 +2,9 @@
 
 Changes in Modcron, newest version first. The date is the day a version came to `edge`.
 
+Before you update, read the known issues of the version: https://modcron.com/known-issues/latest or https://modcron.com/known-issues/edge
+
 ## 26.12.3101 `latest` `edge` - 31 December 2026
-
-If the disk with the data directory was full at any time since the last start of the server: before you update, pause the nodes that write to stores with Writes set to Fast, then export these stores. The update restarts the server, and what was written to these stores since the disk was full is lost. Follow the workaround on this page: https://modcron.com/known-issues/26.12.3101#issue-132
-
-If a flow uses Link Out: before you update, connect the error output of every Link Out, for example to a node that keeps the messages. The update stops the server, and messages that wait before a Link Out can then be lost. Details: https://modcron.com/known-issues/26.12.3101#issue-131
-
-If you update from a version before 0.3.284: the update can lose QoS 2 messages that wait at the broker. Update when none are waiting. Details: https://modcron.com/known-issues/26.12.3101#issue-18
-
-If a Gmail In is Hard failed: the update can lose Gmail messages. Before you update, follow the workaround on this page: https://modcron.com/known-issues/26.12.3101#issue-102
 
 ### Fixed
 
@@ -49,16 +43,6 @@ If a Gmail In is Hard failed: the update can lose Gmail messages. Before you upd
 - **Standard nodes 0.20.0** (in the catalogue since 31 December 2026): JS Function on Intel Macs: the plugin no longer carries GraalVM's native helper library there. We did not try an Intel Mac.
 
 ## 26.12.3100 - 31 December 2026
-
-Before you import a file into a store and replace its records (mode=replace in the Server API, "Replace all records" in the UI), check that the file is not empty, and with the Server API send the header Content-Type: application/x-ndjson. Otherwise the import can empty the store, in this version too: it does when the file is empty, or when it is sent as a web form (as curl does without a Content-Type, or with -F).
-
-If the disk with the data directory was full at any time since the last start of the server: before you update, pause the nodes that write to stores with Writes set to Fast, then export these stores. The update restarts the server, and what was written to these stores since the disk was full is lost. Follow the workaround on this page: https://modcron.com/known-issues/edge#issue-132
-
-If a flow uses Link Out: before you update, connect the error output of every Link Out, for example to a node that keeps the messages. The update stops the server, and messages that wait before a Link Out can then be lost. Details: https://modcron.com/known-issues/edge#issue-131
-
-If you update from a version before 0.3.284: the update can lose QoS 2 messages that wait at the broker. Update when none are waiting. Details: https://modcron.com/known-issues/edge#issue-18
-
-If a Gmail In is Hard failed: the update can lose Gmail messages. Before you update, follow the workaround on this page: https://modcron.com/known-issues/edge#issue-102
 
 ### Fixed
 

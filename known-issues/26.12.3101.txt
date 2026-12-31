@@ -68,33 +68,6 @@ Messages can also fail at the next start: see "Messages from a Link Out to its L
 
 **Fix:** In progress
 
-### After the disk was full, stores no longer save writes until the server is restarted {#issue-132}
-
-**What happens:** Once a write to a store has failed because the disk was full, nothing more that is written to this store reaches the disk, also when the disk has room again. What happens depends on the setting Writes of the store:
-
-- Fast: writes still succeed, and the records can be read, but they are only in memory. They are lost when the server is stopped, also with a normal stop. The only sign is one event from the time when the disk was full: "Store <name>'s latest changes could not be written yet".
-- Safe (the default): every further write fails. A node that writes to the store sends the message to its error output with "Store <name> could not be written, so nothing changed: Ledger does not accept writes (role PRIMARY, state FAILED)", and the Server API answers a write with 503 or 500. The records can still be read.
-
-In both cases, the store is still shown as open, and there is no alarm once the disk has room again.
-
-**Trigger:** The disk with the data directory is full while something is written to the store. Stores that nothing was written to during this time go on working.
-
-Seen in our own tests with Modcron 26.12.0. From the code, not run: older versions do the same.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** Do not restart the server before you have saved the records of the Fast stores: the restart loses everything that was written to them since the disk was full.
-
-1. Make room on the disk.
-2. Pause the nodes that write to the Fast stores. What they write after the export is lost at the restart.
-3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
-4. Restart the server. Safe stores then take writes again.
-5. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
-
-In our test with Modcron 26.12.0 and the Server API, all 22 records of a Fast store were there again after this, also after a further restart; before the import, only 1 of them was. Nothing wrote to the store during the test, so we did not have to pause nodes. A Safe store took writes again after the restart, and its records were there.
-
-**Fix:** In progress
-
 ### Endless scripts can hold up the whole server for minutes {#issue-133}
 
 **What happens:** The Script time limit no longer ends any script. Meanwhile, webhooks are not answered and schedules do not run. From outside, the server looks well: the Server API still answers, and there is no alarm and no event.
@@ -118,38 +91,6 @@ Correct the scripts before you use these nodes again.
 As a precaution, set a shorter Time limit per message (seconds) in the Engine settings tab of every JS Function node whose script might not end. This is not the Script time limit of the node. It shortens the standstill; it does not prevent it. The same limit only at the nodes that write to the store does not help. Choose a limit that is longer than the node's longest normal work on a message.
 
 **Fix:** In progress
-
-### SFTP In and SSH In keep the old password after you change it {#issue-134}
-
-**What happens:** After you change the password of an SFTP In or SSH In and deploy, programs can still connect to it with the old password, and not with the new one, until the node is reset. Connections that were made with the old password stay open, too. There is no alarm.
-
-**Trigger:** The secret that holds the Password of the node is changed.
-
-Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, not run: SSH nodes 0.6.0 to 0.6.4 do the same.
-
-**Affects:** SSH nodes 0.6.0 to 0.6.5
-
-**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, the new one worked, and the reset closed the connections that were still open.
-
-**Fix:** In progress
-
-### Changing the ID of a namespace that was never deployed loses its secrets {#issue-137}
-
-**What happens:** At the next deploy, the server deletes the secrets of the namespace and the secret fields of its services. A node that names such a secret then fails with "Secret not found". The check and the deploy warn that the namespace with the old ID is removed with its secrets, but the deploy goes through.
-
-The stores of the namespace, its namespace context and the levels that access keys have in it stay under the old ID. A node that uses a store then works with a new, empty one.
-
-**Trigger:** The ID of a namespace is changed before the namespace has been deployed for the first time, and then the server is deployed.
-
-Seen in our own tests with Modcron 26.12.0.
-
-**Affects:** Modcron 26.12.0 and later
-
-**Workaround:** Deploy the namespace once before you change its ID. In our tests with Modcron 26.12.0, it then kept its secrets, the secret fields of its services, its stores, its namespace context and its access keys.
-
-If it has already happened: set the secrets and the secret fields of the services again. The records of the stores and the namespace context are still there under the old ID.
-
-**Fix:** Planned
 
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
@@ -372,22 +313,6 @@ If a line in a later part is refused, the parts before it stay imported, so keep
 
 **Fix:** In progress
 
-### An import that replaces the records of a store can stop part-way when the memory for stores or the disk is full {#issue-130}
-
-**What happens:** The store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
-
-**Trigger:** An import with mode=replace writes its records while another store takes the rest of the memory that all stores share, for example by an import at the same time; or the disk with the data directory becomes full during such an import.
-
-Seen in our own tests of the Server API with Modcron 26.12.0. For the first case, the memory for stores was set to 1 MB (modcron.stores.memory; the default is 10% of the memory for Java), each file needed about three quarters of it, and an import into another store ran at the same time. In both cases, all old records were gone, and only some of the new ones were there. From the code, not run: the import in the UI uses the same call, and older versions do the same.
-
-**Affects:** Modcron 0.3.264 and later
-
-**Workaround:** We have no tested way to prevent it. Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
-
-If the disk was full: make room on it. Before you restart the server, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" on this page; otherwise the restart can lose what was written to Fast stores. After the restart, import the file again. In our test with Modcron 26.12.0, all its records were then there.
-
-**Fix:** In progress
-
 ### Store Changed, Server Events and Node Activity can lose messages without an alarm of their own when the memory for inboxes is full {#issue-135}
 
 **What happens:** While the inbox of the next node is closed, the messages of these three nodes are lost; they do not arrive later either. The node itself does not say so: it stays enabled, and it has no alarm, event or line in its node log. The records that Store Changed reports are in the store.
@@ -485,6 +410,81 @@ Seen in our own tests with Modcron 26.12.0 and standard nodes 0.19.1. That older
 With older versions: send such a value as text, in quotes. In our tests, it arrived unchanged by HTTP In, and stores kept it unchanged, too.
 
 **Fix:** Fixed in Standard nodes 0.20.0; for stores, in Modcron 26.12.3100
+
+### After the disk was full, stores no longer save writes until the server is restarted {#issue-132}
+
+**What happens:** Once a write to a store has failed because the disk was full, nothing more that is written to this store reaches the disk, also when the disk has room again. What happens depends on the setting Writes of the store:
+
+- Fast: writes still succeed, and the records can be read, but they are only in memory. They are lost when the server is stopped, also with a normal stop. The only sign is one event from the time when the disk was full: "Store <name>'s latest changes could not be written yet".
+- Safe (the default): every further write fails. A node that writes to the store sends the message to its error output with "Store <name> could not be written, so nothing changed: Ledger does not accept writes (role PRIMARY, state FAILED)", and the Server API answers a write with 503 or 500. The records can still be read.
+
+In both cases, the store is still shown as open, and there is no alarm once the disk has room again.
+
+**Trigger:** The disk with the data directory is full while something is written to the store. Stores that nothing was written to during this time go on working.
+
+Seen in our own tests with Modcron 26.12.0. From the code, not run: older versions do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Do not restart the server before you have saved the records of the Fast stores: the restart loses everything that was written to them since the disk was full.
+
+1. Make room on the disk.
+2. Pause the nodes that write to the Fast stores. What they write after the export is lost at the restart.
+3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
+4. Restart the server. Safe stores then take writes again.
+5. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+
+In our test with Modcron 26.12.0 and the Server API, all 22 records of a Fast store were there again after this, also after a further restart; before the import, only 1 of them was. Nothing wrote to the store during the test, so we did not have to pause nodes. A Safe store took writes again after the restart, and its records were there.
+
+**Fix:** In progress
+
+### SFTP In and SSH In keep the old password after you change it {#issue-134}
+
+**What happens:** After you change the password of an SFTP In or SSH In and deploy, programs can still connect to it with the old password, and not with the new one, until the node is reset. Connections that were made with the old password stay open, too. There is no alarm.
+
+**Trigger:** The secret that holds the Password of the node is changed.
+
+Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, not run: SSH nodes 0.6.0 to 0.6.4 do the same.
+
+**Affects:** SSH nodes 0.6.0 to 0.6.5
+
+**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, the new one worked, and the reset closed the connections that were still open.
+
+**Fix:** In progress
+
+### Changing the ID of a namespace that was never deployed loses its secrets {#issue-137}
+
+**What happens:** At the next deploy, the server deletes the secrets of the namespace and the secret fields of its services. A node that names such a secret then fails with "Secret not found". The check and the deploy warn that the namespace with the old ID is removed with its secrets, but the deploy goes through.
+
+The stores of the namespace, its namespace context and the levels that access keys have in it stay under the old ID. A node that uses a store then works with a new, empty one.
+
+**Trigger:** The ID of a namespace is changed before the namespace has been deployed for the first time, and then the server is deployed.
+
+Seen in our own tests with Modcron 26.12.0.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Workaround:** Deploy the namespace once before you change its ID. In our tests with Modcron 26.12.0, it then kept its secrets, the secret fields of its services, its stores, its namespace context and its access keys.
+
+If it has already happened: set the secrets and the secret fields of the services again. The records of the stores and the namespace context are still there under the old ID.
+
+**Fix:** Planned
+
+### An import that replaces the records of a store can stop part-way when the memory for stores or the disk is full {#issue-130}
+
+**What happens:** The store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
+
+**Trigger:** An import with mode=replace writes its records while another store takes the rest of the memory that all stores share, for example by an import at the same time; or the disk with the data directory becomes full during such an import.
+
+Seen in our own tests of the Server API with Modcron 26.12.0. For the first case, the memory for stores was set to 1 MB (modcron.stores.memory; the default is 10% of the memory for Java), each file needed about three quarters of it, and an import into another store ran at the same time. In both cases, all old records were gone, and only some of the new ones were there. From the code, not run: the import in the UI uses the same call, and older versions do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it. Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
+
+If the disk was full: make room on it. Before you restart the server, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" on this page; otherwise the restart can lose what was written to Fast stores. After the restart, import the file again. In our test with Modcron 26.12.0, all its records were then there.
+
+**Fix:** In progress
 
 ## WebSocket nodes
 
