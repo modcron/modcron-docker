@@ -133,6 +133,24 @@ Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, n
 
 **Fix:** In progress
 
+### Changing the ID of a namespace that was never deployed loses its secrets {#issue-137}
+
+**What happens:** At the next deploy, the server deletes the secrets of the namespace and the secret fields of its services. A node that names such a secret then fails with "Secret not found". The check and the deploy warn that the namespace with the old ID is removed with its secrets, but the deploy goes through.
+
+The stores of the namespace, its namespace context and the levels that access keys have in it stay under the old ID. A node that uses a store then works with a new, empty one.
+
+**Trigger:** The ID of a namespace is changed before the namespace has been deployed for the first time, and then the server is deployed.
+
+Seen in our own tests with Modcron 26.12.0.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Workaround:** Deploy the namespace once before you change its ID. In our tests with Modcron 26.12.0, it then kept its secrets, the secret fields of its services, its stores, its namespace context and its access keys.
+
+If it has already happened: set the secrets and the secret fields of the services again. The records of the stores and the namespace context are still there under the old ID.
+
+**Fix:** Planned
+
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
 **What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
@@ -354,17 +372,19 @@ If a line in a later part is refused, the parts before it stay imported, so keep
 
 **Fix:** In progress
 
-### An import that replaces the records of a store can stop part-way when the memory for stores runs full {#issue-130}
+### An import that replaces the records of a store can stop part-way when the memory for stores or the disk is full {#issue-130}
 
-**What happens:** The store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written" and "problems" in the answer show it; the text under "problems" says that the stores are full and ends with "The import stopped here."
+**What happens:** The store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
 
-**Trigger:** An import with mode=replace writes its records while another store takes the rest of the memory that all stores share, for example by an import at the same time.
+**Trigger:** An import with mode=replace writes its records while another store takes the rest of the memory that all stores share, for example by an import at the same time; or the disk with the data directory becomes full during such an import.
 
-Seen in our own test of the Server API with Modcron 26.12.0. The memory for stores was set to 1 MB for the test (modcron.stores.memory; the default is 10% of the memory for Java), and an import into another store ran at the same time. Each file needed about three quarters of that memory. In both tries, all 10 old records were gone, and 389 and 406 of the 600 new ones were there. From the code, not run: the import in the UI uses the same call, and older versions do the same.
+Seen in our own tests of the Server API with Modcron 26.12.0. For the first case, the memory for stores was set to 1 MB (modcron.stores.memory; the default is 10% of the memory for Java), each file needed about three quarters of it, and an import into another store ran at the same time. In both cases, all old records were gone, and only some of the new ones were there. From the code, not run: the import in the UI uses the same call, and older versions do the same.
 
 **Affects:** Modcron 0.3.264 and later
 
 **Workaround:** We have no tested way to prevent it. Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
+
+If the disk was full: make room on it. Before you restart the server, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" on this page; otherwise the restart can lose what was written to Fast stores. After the restart, import the file again. In our test with Modcron 26.12.0, all its records were then there.
 
 **Fix:** In progress
 
@@ -394,7 +414,7 @@ Seen in our own tests with standard nodes 0.19.1 and 0.19.2 on Modcron 26.12.0. 
 
 **Affects:** Standard nodes 0.19.2 and earlier
 
-**Workaround:** Update the standard nodes to 0.20.0. A value inside the quotes of a header parameter, such as filename="{{payload.name}}", can then no longer change the rest of the header. This is covered by the tests of the standard nodes; we have not run it on a server. If you escaped such values yourself there, remove that. Keep your own escaping everywhere else in a header.
+**Workaround:** Update the standard nodes to 0.20.0. A value inside the quotes of a header parameter, such as filename="{{payload.name}}", can then no longer change the rest of the header. If you escaped such values yourself there, remove that. Keep your own escaping everywhere else in a header.
 
 Without the update, or if you want to refuse such values altogether: before the node, write the value to a field with a Template node, use that field in the header, and stop values that contain a quotation mark or a backslash with a Router. In our tests with standard nodes 0.19.1 and 0.19.2, none of the values that we tried changed the rest of the header then, and an ordinary name passed unchanged. This also stops harmless names with those characters.
 
@@ -738,27 +758,43 @@ Seen only in our own tests, with stand-ins for the services, on Modcron 26.12.0.
 
 **Workaround:** SOAR: update to SOAR plugin 0.9.2 when no SOAR Bot node is waiting for a reply (otherwise the bot gets that message once more). The triggers then go on by themselves once the key in the service is corrected. In our tests with SOAR plugin 0.9.2, what had come in meanwhile then arrived once.
 
+FTP: update to FTP nodes 0.3.2. FTP In then goes on by itself once the password in the service is corrected, or set if it was missing. In our tests with Modcron 26.12.0 and FTP nodes 0.3.2, what had come in meanwhile then arrived once, also when FTP In had ended its polling with FTP nodes 0.3.0 because of a missing password. If the password was right all along, reset the node.
+
 The others: correct the password or key, or sign the service in again, then reset the node. In our tests, everything that had come in meanwhile then arrived once.
 
-**Fix:** In progress for the Email, UniFi and Google plugins and the FTP nodes; fixed in SOAR plugin 0.9.2
+**Fix:** In progress for the Email, UniFi and Google plugins; fixed in SOAR plugin 0.9.2 and FTP nodes 0.3.2
 
-### S3 can take a web page for a successful upload, download or deletion {#issue-110}
+### S3 can take a web page for a successful upload or deletion {#issue-110}
 
 **What happens:** Put of the S3 node gives a normal result on the normal output, without an error, although the object was not stored. If an object with that key was there before, its old content stays.
-
-Get gives the web page as the content of the object, also as a normal result. From the code, not run, S3 In with Download on gives the web page as the content of the object, too.
 
 Delete says that the object is deleted, although it is still there.
 
 **Trigger:** The storage service, or something between it and Modcron, answers with status 200 and a web page instead of its own answer, for example a maintenance page.
 
-Seen only in our own tests, with S3 storage nodes 0.2.0 and a stand-in for the storage service: Put on Modcron 0.3.284 and 26.12.0, Get, Delete and the workaround on Modcron 0.3.284.
+Seen only in our own tests, with S3 storage nodes 0.2.0 and a stand-in for the storage service: Put on Modcron 0.3.284 and 26.12.0, Delete and the workaround on Modcron 0.3.284.
 
 **Affects:** S3 storage nodes 0.2.0 and earlier
 
-**Workaround:** For Put of a new object: after it, use List of the S3 node with the key as the Prefix, and then a Router that lets a message through only when payload.s3.count is greater than 0. In our tests, it did not let the message through when the object was not stored, and let it through when it was.
+**Workaround:** Update the S3 storage nodes to 0.3.0. Put and Delete then give an error that says that the object may or may not have been stored or deleted. In our test with Modcron 26.12.0 and S3 storage nodes 0.3.0, Put did so; for Delete, this is covered by the tests of the plugin, not run on a server.
 
-This does not work when Put replaces an object, or when another key begins with the same text: List then finds that object. For these cases, and for Get and Delete, we have no tested way out.
+With older versions, for Put of a new object: after it, use List of the S3 node with the key as the Prefix, and then a Router that lets a message through only when payload.s3.count is greater than 0. In our tests, it did not let the message through when the object was not stored, and let it through when it was.
+
+This does not work when Put replaces an object, or when another key begins with the same text: List then finds that object. For these cases, and for Delete, we have no tested way out with older versions.
+
+**Fix:** Fixed in S3 storage nodes 0.3.0
+
+### S3 can take a web page for the content of an object {#issue-136}
+
+**What happens:** Get of the S3 node gives the web page as the content of the object, on the normal output and without an error. From the code, not run, S3 In with Download on does the same.
+
+**Trigger:** The storage service, or something between it and Modcron, answers with status 200 and a web page instead of its own answer, for example a maintenance page.
+
+Seen only in our own tests, with S3 storage nodes 0.2.0, Modcron 0.3.284 and a stand-in for the storage service. From the code, not run: S3 storage nodes 0.3.0 do the same.
+
+**Affects:** S3 storage nodes 0.3.0 and earlier
+
+**Workaround:** We have no tested way out.
 
 **Fix:** In progress
 
@@ -800,13 +836,15 @@ Seen only in our own tests, with the S3 plugin 0.2.0, on Modcron 0.3.284 and 26.
 
 **Affects:** S3 storage nodes 0.2.0 and earlier
 
-**Workaround:** For List: put a Router after the S3 node that lets a message through only when payload.s3.count is greater than 0. A list that is really empty is then not let through either.
+**Workaround:** Update the S3 storage nodes to 0.3.0. List and Copy then give an error, and S3 In raises its alarm and tries again until the service answers correctly. In our tests with Modcron 26.12.0 and S3 storage nodes 0.3.0, S3 In and Copy did so; for List, this is covered by the tests of the plugin, not run on a server.
 
-For S3 In: before you add a new S3 In, or change its bucket or prefix, check with List of the S3 node that the bucket shows its objects.
+With older versions, for List: put a Router after the S3 node that lets a message through only when payload.s3.count is greater than 0. A list that is really empty is then not let through either.
+
+With older versions, for S3 In: before you add a new S3 In, or change its bucket or prefix, check with List of the S3 node that the bucket shows its objects.
 
 If an S3 In had its first look while the service answered with a web page, and the service still does: remove the node and deploy. Add it again once List shows the objects. In our test, after it was added again, it sent only new objects. Disabling the node and enabling it later does not help: in our test, it then sent the old objects.
 
-**Fix:** In progress
+**Fix:** Fixed in S3 storage nodes 0.3.0
 
 ### Some nodes can do part of their work twice after a stop, a deploy or an update {#issue-100}
 
