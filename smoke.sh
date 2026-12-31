@@ -8,11 +8,17 @@
 set -uo pipefail
 IMG=${1:?local image ref}; UI=${2:?the UI directory}; PREV=${3:-}
 S="sudo buildah --storage-driver vfs"
-T=${SMOKE_DIR:-$HOME/build/smoke}; PORT=${SMOKE_PORT:-18750}; FLOW=$((PORT+1))
+# Every smoke run has a working folder and ports of its own (nothing is shared with another run, and each run's output stays): SMOKE_DIR and SMOKE_PORT override.
+RUNID=$(date -u +%Y%m%dT%H%M%S)-$$
+T=${SMOKE_DIR:-$HOME/build/smoke/run-$RUNID}
+if [ -n "${SMOKE_PORT:-}" ]; then PORT=$SMOKE_PORT; else PORT=$((19000 + ($$ % 4000) * 2)); while ss -ltn 2>/dev/null | awk '{print $4}' | grep -q -E ":($PORT|$((PORT+1)))$"; do PORT=$((PORT+2)); done; fi
+FLOW=$((PORT+1))
 # One smoke at a time on a machine: a second one waits here instead of wiping the first one's folder and sharing its port (SMOKE_LOCK names the lock file).
 exec 7>"${SMOKE_LOCK:-${TMPDIR:-/tmp}/modcron-smoke.lock}"; flock -n 7 || { echo "another smoke is running on this machine: waiting for it ($(date -u +%T))"; flock 7; echo "the other smoke has ended: starting ($(date -u +%T))"; }
 U=http://127.0.0.1:$PORT/api/v1
 sudo rm -rf "$T"; mkdir -p "$T"
+ln -sfn "$T" "$(dirname "$T")/last" 2>/dev/null   # the newest run, for whoever looks
+find "$(dirname "$T")" -maxdepth 1 -name 'run-*' -mmin +2880 -exec sudo rm -rf {} + 2>/dev/null   # runs older than two days
 # Nothing a test starts calls out: a dead proxy catches any call to the network, and the plugin catalogue is read from a copy handed in as a file (the real
 # catalogue's files, fetched here by this script, not by the server under test; the server's built-in key checks them). No copy: the catalogue checks are skipped.
 TESTENV=(--env HTTPS_PROXY=http://127.0.0.1:9 --env NO_PROXY=localhost,127.0.0.1)
