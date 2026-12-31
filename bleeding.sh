@@ -3,6 +3,8 @@
 # pushed as ghcr.io/modcron/modcron:<build number> (0.3.200, ...) and :bleeding (which only moves up; push-edge.sh). Nothing is pushed when a check fails.
 #   ./bleeding.sh            build, test, push          PUSH=0 ./bleeding.sh   build and test only
 #   FORCE=1 ./bleeding.sh    build even when no repository head moved since the last bleeding build
+#   CORE_SHA=<40 characters> REPO_SHAS="<repository>=<40 characters> ..." ./bleeding.sh   build named commits instead of the branch heads (CORE_BRANCH names the branch that holds the core commit)
+#   HEADS_ONLY=1 ./bleeding.sh   print the heads that would be built and stop
 # Prints one summary line starting "BLEEDING " at the end.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -28,9 +30,12 @@ napi_ref() {
 }
 die() { n=$(( $(cat "$STATE/fails" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATE/fails"; echo "BLEEDING FAILED ($n in a row): $*"; exit 1; }
 cb=${CORE_BRANCH:-$(branch_of modcron-core)}; CORE=$(head_of modcron-core "$cb")   # CORE_BRANCH: a test build of another core branch (with its own BLEEDING_WORK, PUSH=0); [ -n "$CORE" ] || die "cannot read modcron-core"
+if [ -n "${CORE_SHA:-}" ]; then [[ "$CORE_SHA" =~ ^[0-9a-f]{40}$ ]] || die "CORE_SHA must be 40 hex characters"; CORE=$CORE_SHA; fi   # a named commit instead of the branch head
+sha_of() { for kv in ${REPO_SHAS:-}; do [ "${kv%%=*}" = "$1" ] && echo "${kv#*=}"; done; }
 HEADS="core@$cb:$CORE"; PINS=""
 NAPI_REF=$(napi_ref "$cb" "$CORE"); ref_of() { if [ "$1" = modcron-node-api ]; then echo "$NAPI_REF"; else branch_of "$1"; fi; }
-for r in $REPOS; do b=$(ref_of $r); h=$(head_of $r $b); [ -n "$h" ] || die "cannot read $r"; HEADS="$HEADS $r@$b:$h"; PINS="$PINS $r=$h"; done
+for r in $REPOS; do b=$(ref_of $r); h=$(head_of $r $b); ns=$(sha_of $r); if [ -n "$ns" ]; then [[ "$ns" =~ ^[0-9a-f]{40}$ ]] || die "the sha for $r must be 40 hex characters"; h=$ns; fi; [ -n "$h" ] || die "cannot read $r"; HEADS="$HEADS $r@$b:$h"; PINS="$PINS $r=$h"; done
+[ "${HEADS_ONLY:-0}" != 1 ] || { echo "heads: $HEADS"; exit 0; }
 if [ "${FORCE:-0}" != 1 ] && [ "$(cat "$STATE/last-heads" 2>/dev/null)" = "$HEADS" ]; then echo "BLEEDING skipped: no repository head moved since the last build"; exit 0; fi
 # The build number: taken now (it is stamped into the jars and the UI, so it must be known before the build) by take-number.sh, which pushes a ref
 # that cannot exist twice; a build that fails leaves a gap, never a reused number. A build that will not be pushed (PUSH=0, a test) takes none and
@@ -45,11 +50,14 @@ echo "heads: $HEADS"; echo "tag: $TAGBASE"
 # the checkouts: exactly the heads above
 B=$WORK/b; sudo rm -rf "$B"; mkdir -p "$B"
 git clone -q --branch "$cb" "$GH/modcron-core.git" "$B/modcron-core" || die "clone of modcron-core"
+CD=$(ls -d "$B"/*/ | head -1); CD=${CD%/}   # the core checkout just made
+git -C "$CD" cat-file -e "$CORE^{commit}" 2>/dev/null || git -C "$CD" fetch -q origin "$CORE" || die "cannot fetch the core commit $CORE"
 git -C "$B/modcron-core" checkout -q --detach "$CORE" || die "checkout of modcron-core"
 mkdir -p "$B/modcron-core/.build"
 for r in $REPOS; do
   b=$(ref_of $r)
   git clone -q --branch "$b" "$GH/$r.git" "$B/modcron-core/.build/$r" || die "clone of $r"
+  ns=$(sha_of $r); if [ -n "$ns" ]; then git -C "$CD/.build/$r" cat-file -e "$ns^{commit}" 2>/dev/null || git -C "$CD/.build/$r" fetch -q origin "$ns" || die "cannot fetch $ns of $r"; git -C "$CD/.build/$r" checkout -q --detach "$ns" || die "checkout of $r $ns"; fi
 done
 # the build (about 10 minutes): build-edge.sh in this repository
 # no "rm -a": this script removes only the container it makes itself (by its id, below); a leftover of a crashed run is removed by hand, by id
