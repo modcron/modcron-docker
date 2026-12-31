@@ -6,21 +6,25 @@ Issues that affect Modcron 26.12.0, grouped by who is affected, the most serious
 
 These issues affect every server, whatever its memory setting.
 
-### Importing a file into a store with the Server API can empty the store {#issue-126}
+### Importing a file into a store can empty the store {#issue-126}
 
-**What happens:** An import with mode=replace empties the store, imports nothing and still answers 200, with "written":0. The records that were in the store are lost.
+**What happens:** An import that replaces the records of a store (mode=replace in the Server API, "Replace all records" in the UI) empties the store and imports nothing. The Server API still answers 200, with "written":0, and the UI shows "0 records written, 0 skipped." The records that were in the store are lost.
 
-With mode=merge, or without a mode, nothing is imported and the answer is the same, but the store stays as it was.
+An import that merges (mode=merge or no mode, "Merge into the records" in the UI) gives the same answer, but the store stays as it was.
 
-**Trigger:** A file is imported with the Server API (POST /stores/{scope}/{name}/import), and the request is labelled as a web form, not as application/x-ndjson. curl labels it as a web form when you give it no Content-Type.
+**Trigger:** The file is empty or has only blank lines. This happens with the Server API (POST /stores/{scope}/{name}/import) and with the button Import of a store in Settings › Stores.
 
-Seen in our own test with Modcron 26.12.0. From the code, not run: an import with mode=replace and an empty body empties the store, too, and older versions do the same.
+With the Server API, it also happens when the request is sent as a web form, not as application/x-ndjson. curl does this when you give it no Content-Type, and with -F. The button Import in the UI sends the right type.
+
+Seen in our own tests with Modcron 26.12.0. From the code, not run: older versions do the same.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Send the header Content-Type: application/x-ndjson with every import into a store (curl: -H 'Content-Type: application/x-ndjson'). In our test with Modcron 26.12.0, all records of the file were then imported.
+**Workaround:** Before an import that replaces the records, check that the file holds records, and export the store and keep that file.
 
-Before an import with mode=replace, export the store and keep the file. After every import, compare "written" in the answer with the number of records in the file. If an import with mode=replace answered 200 with "written":0, the store is empty now: import the file again, with the header.
+With the Server API, send the file itself with the header Content-Type: application/x-ndjson (curl: --data-binary @file -H 'Content-Type: application/x-ndjson', not -F). In our test with Modcron 26.12.0, all records of the file were then imported.
+
+After every import, compare the number of records written with the number in the file. If an import that replaces the records wrote 0, the store is empty now: import the right file again in this way, or the file you exported before.
 
 **Fix:** In progress
 
@@ -113,11 +117,31 @@ In our test, a test version with the correction restored all 3,000 messages. The
 
 **Fix:** In progress
 
+### Messages to a node whose plugin is missing or disabled wait without a limit {#issue-127}
+
+**What happens:** The node is not started, but the messages that other nodes send to it are still accepted. They wait in the server's memory, without a limit and without an alarm, and the node is not in the list of nodes with their status.
+
+They use memory that other flows then do not have, and messages of those flows can be refused. We saw this in our own test of the server's code, on a test version later than 26.12.0, not on a whole server.
+
+**Trigger:** A flow sends messages to a node whose plugin is not installed or is disabled.
+
+To find such a node, look for the warning "... is not started: node type '...' is not installed" or "... is not started: plugin '...' is disabled" in the check of the draft.
+
+Seen in our own test with Modcron 26.12.0, a missing plugin, 512 MB of memory for Java and the default settings: one flow sent 50 messages of 8.4 KB, one after the other, and all 50 were waiting, about 43 KB each in memory. From the code, not run: the same with a disabled plugin, and in older versions.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Install the plugin again, or enable it. In our test with Modcron 26.12.0, the server was stopped normally, which saves the waiting messages, and started again with the plugin: the node then handled all 50.
+
+If you no longer need the node, delete it and deploy. The deploy is refused at first and says how many messages are waiting. Merge them into another inbox or delete them, then deploy again.
+
+**Fix:** In progress
+
 ### HTTP Request can fail with servers that close the connection without saying so {#issue-124}
 
 **What happens:** HTTP Request can fail with "The call failed: HTTP/1.1 header parser received no bytes", and the message leaves by the error output. With POST and PATCH, the error also says that the request may or may not have been carried out.
 
-**Trigger:** A POST, PUT, PATCH or DELETE to a server that closes the connection after each answer without announcing it with the header Connection: close, as some old devices do. From the code, not run: GET and HEAD are not affected.
+**Trigger:** A POST, PUT, PATCH or DELETE to a server that closes the connection after each answer without announcing it with the header Connection: close, as some old devices do.
 
 Seen in our own tests with POST, Modcron 26.12.0 and standard nodes 0.19.1 and 0.19.2: of 1,000 calls to such a server, 8 to 28 failed when one node with Workers at 1 (the default) made them (eight runs), and 65 to 82 when it had 2 or 4 Workers, or when two nodes called the server at the same time (five runs). None of these calls had reached the server.
 
@@ -247,7 +271,7 @@ Seen in our own test of the Server API with Modcron 26.12.0, the default setting
 
 **Workaround:** Split the file at the ends of lines into parts of less than 1 MB, and import them one after the other. To replace the records of the store, import the first part with mode=replace and every further part with mode=merge. In our test with Modcron 26.12.0 and three parts of up to 0.9 MB, imported this way, all 2,500 records were then there again, the same as before.
 
-Send the header Content-Type: application/x-ndjson with every part. Without it, an import can empty the store: see "Importing a file into a store with the Server API can empty the store" on this page.
+Send the header Content-Type: application/x-ndjson with every part. Without it, an import can empty the store: see "Importing a file into a store can empty the store" on this page.
 
 If a line in a later part is refused, the parts before it stay imported, so keep the exported file until all parts are in.
 
@@ -316,8 +340,6 @@ Or leave Inbox limit empty on these nodes: in our test, it did not happen then. 
 ### A node can keep one large message in memory after handling it {#issue-118}
 
 **What happens:** The node keeps the message in memory, with its attachments, also after it has handled further messages. It is gone at the latest when the server is restarted. The memory that the server reports for the inboxes does not include it.
-
-From the code, not run, this does not grow: a node keeps at most one such message for each of its workers.
 
 **Trigger:** Own thread of the node is Auto, and the node works on a message for more than about a second, so that the server gives it a thread of its own. The node keeps that message.
 
