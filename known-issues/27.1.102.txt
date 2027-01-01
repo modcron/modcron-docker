@@ -1,0 +1,747 @@
+# Known issues in Modcron 27.1.102
+
+Issues that affect Modcron 27.1.102, grouped by who is affected, the most serious first.
+
+## Every server
+
+These issues affect every server, whatever its memory setting.
+
+### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
+
+**What happens:** The Link Out fails, although its Link In exists, and the message leaves by its error output. If the error output is not connected, the message is lost. There is no alarm, and callers of HTTP In have already been told that the message was accepted.
+
+You can see it only at the Link Out: in Monitor, its number under Errors goes up, and under Unhandled if the error output is not connected; its node log shows "'<name>' in <namespace> is not running (it is being started)" or "'<name>' in <namespace> is enabled".
+
+**Trigger:** One of these:
+
+- A deploy changes the Link In, even if only its name or the name of its flow, or points the Link Out at a new Link In, and also changes a node that is still working, so that the deploy waits for it. Messages that the Link Out handles during this time can fail.
+- The server starts, messages are waiting at the Link Out, and it is started before its Link In. The order depends on the ids of the nodes, so the same flow can be affected again at later starts.
+
+Seen in our own tests with Modcron 26.12.0 and six pairs of Link Out and Link In. Each deploy also changed a node that was still working, and waited 8 to 9 seconds for it:
+
+- A deploy that changed a setting of the Link Ins: all 246 messages sent during this time failed. Without a connected error output, 123 of them were lost.
+- A deploy that renamed the Link Ins: 204 of 210 messages failed, and 102 of them were lost.
+- A deploy that renamed the flows of the Link Ins: all 246 messages failed, and 123 of them were lost.
+- A deploy that pointed the Link Outs at new Link Ins: 24 of 258 messages failed, and 14 of them were lost.
+- Three starts of the server: messages failed at 3 of 18 pairs. One pair without a connected error output lost all 7 waiting messages.
+
+Messages sent before and after the deploys all arrived. From the code, not run: older versions do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, every message that failed at a Link Out with a connected error output left by it, and none was lost.
+
+To send these messages again, connect the error output of the Link Out to a Delay of 2 seconds, and the Delay to the same Link Out. The messages can then arrive in a different order, and some of them twice, so do this only where neither matters.
+
+In our tests with Modcron 26.12.0, every message then arrived at the Link In. With two deploys that each waited 9 seconds, all 906 messages arrived exactly once. We recorded the order in one of the two: the messages sent during the wait were out of order. With four starts of the server, in which the issue affected 6 of 24 pairs, 216 of 240 messages arrived once and 24 twice. A message can arrive twice when the node after the normal output of the Link Out has no room while the server is stopped. From the code, not run: while the Link In is disabled, the messages go through the loop until it is enabled again.
+
+**Fix:** In progress
+
+### Messages waiting before a Link Out can be lost when the server is stopped {#issue-131}
+
+**What happens:** When the server is stopped, messages that still wait before a Link Out fail at it, because the Link In has already stopped taking messages. They leave by the error output of the Link Out. If the error output is not connected, they are lost.
+
+The event of the stop says how many were lost, and at which node: "... messages lost during the stop, because the error output they left by is not connected". There is no alarm after the next start.
+
+**Trigger:** Messages wait before a Link Out when the server is stopped, and one of these applies:
+
+- A stream is running anywhere on the server, for example a download by an HTTP Request with Answer as set to stream. The server waits for the stream before it stops the nodes, for up to 30 seconds by default (modcron.stop-wait).
+- modcron.shutdown-mode is set to drain (the default is soft).
+
+Seen in our own tests with Modcron 26.12.0: six pairs of Link Out and Link In, messages arriving all the time, and three stops in each case.
+
+- Default settings and a running stream: 228 messages left by a connected error output, and all 230 that failed at a Link Out without one were lost.
+- drain, without a stream: 233 messages left by a connected error output, and all 234 that failed at a Link Out without one were lost.
+- Default settings, without a stream: the stops lost no message.
+
+From the code, not run: older versions do the same, but 0.3.264 does not say in the event how many were lost.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, no message was lost there.
+
+To send these messages again, connect the error output of the Link Out to a Delay of 2 seconds, and the Delay to the same Link Out. In our tests with Modcron 26.12.0 and four stops of the server, all 1,176 messages arrived at the Link In exactly once, about half of them only after the server had started again. With drain, the stop then takes the whole drain time limit, 60 seconds by default (modcron.drain-time-limit).
+
+Do this only where the order does not matter and a message may arrive twice: in our tests of deploys and starts of the server, some messages sent again in this way arrived in a different order or twice.
+
+Messages can also fail at the next start: see "Messages from a Link Out to its Link In can be lost during a deploy or a start of the server" on this page.
+
+**Fix:** In progress
+
+### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
+
+**What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
+
+Other nodes wait, too. An HTTP Request node can fail meanwhile, for example with "The call took longer than 30 seconds". A JS Function node with a backlog can fail a message with "The script ran longer than the time limit of 1000 ms", although its own work was short (100 milliseconds a message in our tests). A message that fails leaves by the node's error output.
+
+With more such nodes than shared threads, some of them can stand still for a long time while the others go on. Many of their messages then fail at the script time limit.
+
+The connection of a Bridge pairing of this server can stay down, or close and open again and again, until the load ends. In our test of 10 minutes with Modcron 26.12.0, Bridge plugin 0.7.5 and 4 CPUs, no message was lost; they arrived late. With the higher time limit described under Workaround, no pairing went down.
+
+**Trigger:** As many JS Function nodes as the server has shared threads (the threads that nodes share) work through a backlog at the same time. That is four with our image on 2 CPUs and by default on 4 CPUs, and two on 2 CPUs without the image.
+
+Seen only in our own tests. Those with webhooks and schedules ran with Modcron 26.12.0, 2 CPUs and 512 MB of memory. While the backlog lasted, 90 webhooks were sent and 45 scheduled runs were due:
+
+- Four shared threads, as in our image, and 4 nodes with a backlog (two runs): 69 and 16 webhooks were answered, and 1 and 0 scheduled runs happened.
+- Four shared threads and 8 nodes with a backlog (two runs): all webhooks were answered, most of them late (only after the caller had waited more than 10 seconds); 4 and 5 scheduled runs happened.
+- Two shared threads and 3 nodes with a backlog (two runs): 0 and 90 webhooks were answered, 51 of the 90 late; 0 and 4 scheduled runs happened.
+- Four shared threads and 3 nodes with a backlog (one run), and two shared threads and 1 such node (two runs): all webhooks were answered at once, and all scheduled runs happened.
+
+The counts vary from run to run and with what else the computer is doing.
+
+Other tests ran with scripts that wrote to a store, with the code of Modcron 26.12.0 and a test version of standard nodes 0.19.2, 4 CPUs, four shared threads and 512 MB of memory. With 4 such nodes, all went on. With 12 and with 24 nodes, some nodes stood still in nearly every test, while the others handled hundreds of messages. In most of these tests, schedules ran far less often than set, and in half of them, some webhooks were answered late.
+
+That Modcron versions before 0.3.294 have the issue too is from the code, not run.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 26.12.0. Both ways also helped with 12 nodes whose scripts wrote to a store: no node stood still, no script failed, and all schedules ran.
+
+More shared threads than JS Function nodes with a backlog: add -Djdk.virtualThreadScheduler.parallelism=16 to the environment variable JAVA_TOOL_OPTIONS and restart the server. With 8 such nodes and 16 threads, and with 3 nodes and 8 threads (two runs each), all webhooks were answered at once, all scheduled runs happened and no script failed. With 8 nodes and 8 threads, the issue was back. We have not run more than 16 threads.
+
+A higher time limit, with up to 32 such nodes: set Script time limit (milliseconds) of these nodes to 10000. With 8 and 32 nodes, all webhooks were answered at once, all scheduled runs happened and no script failed. With 64 nodes, 10000 is not enough: in one of four starts of the server, the first messages of every node failed at the limit. With 30000, none failed in three starts. With 80, calls were held up again: a server gives at most 64 nodes a thread of their own by default (modcron.engine.own-threads). The limit applies to every message of those nodes: an endless script then ends only after 10 or 30 seconds instead of 1 second.
+
+You can deploy the new limit while the backlog lasts. Pause these nodes first and wait until they have finished the message that they are handling; then deploy and resume them. In two tests with 8 nodes and no new messages coming in, the deploy was then answered at once and no message failed. Without the pause, the deploy can take until the stop wait (modcron.stop-wait, 30 seconds by default) has run out, and each node with a backlog can fail the message that it is handling.
+
+**Fix:** In progress
+
+### An attachment replaces another one with the same name {#issue-2}
+
+**What happens:** When a node adds an attachment to a message that already has an attachment with that name, the first attachment is lost. From Modcron 26.12.3100 on, the node's log says so, once while the node runs; before, nothing is logged.
+
+**Trigger:** Two files with the same name in one message, or two nodes in a flow that write their attachment under the same fixed name.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Set a different attachment name in nodes that have a setting for it.
+
+**Fix:** In progress
+
+### Keep waiting messages on disk does not work for a node whose plugin is missing {#issue-128}
+
+**What happens:** The messages that wait at the node are lost when the server is killed, crashes or loses power, although Keep waiting messages on disk is on. This includes messages that were on disk before. After the next start, the server reports only that it did not shut down cleanly and that messages may be missing.
+
+**Trigger:** The server is started without the plugin of the node, messages wait at the node, and the server is then killed, crashes or loses power.
+
+Seen in our own test with Modcron 26.12.0: 10 messages that were on disk before the start without the plugin, and 10 that were sent after it, were all lost when the server was killed. With the plugin there, all 10 were handled after the same kill. From the code, not run: the same with a disabled plugin, and in older versions.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Install the plugin, or enable it, before the server takes messages. We know of no other way.
+
+**Fix:** In progress
+
+### Messages to a node whose plugin is missing or disabled wait without a limit {#issue-127}
+
+**What happens:** The node is not started, but the messages that other nodes send to it are still accepted. They wait in the server's memory, without a limit and without an alarm, and the node is not in the list of nodes with their status. After a start without the plugin, an Inbox limit of the node has no effect either.
+
+They use memory that other flows then do not have, and messages of those flows can be refused. We saw this in our own test of the server's code, on a test version later than 26.12.0, not on a whole server.
+
+If the plugin is disabled while the server runs, an Inbox limit of the node still holds, but callers of HTTP In above the limit get no answer while they wait. Their messages are handled when the plugin is enabled again. If a caller has sent its message again in the meantime, it can be handled twice.
+
+**Trigger:** A flow sends messages to a node whose plugin is not installed or is disabled.
+
+From Modcron 26.12.3113 on, Log Follow can do this with a whole log at once: when it reads a log from its start and the next node is not started, all entries of the log wait in memory.
+
+To find such a node, look for the warning "... is not started: node type '...' is not installed" or "... is not started: plugin '...' is disabled" in the check of the draft.
+
+Seen in our own tests with Modcron 26.12.0, 512 MB of memory for Java and the default settings. With a missing plugin, one flow sent 50 messages of 8.4 KB, one after the other, and all 50 were waiting, about 43 KB each in memory. With a disabled plugin and an Inbox limit of 5, 5 of 10 callers at the same time got no answer within 60 seconds, and all 10 messages were handled after the plugin was enabled. From the code, not run: messages without a limit at a disabled plugin, and older versions.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Install the plugin again, or enable it. In our test with Modcron 26.12.0, the server was stopped normally, which saves the waiting messages, and started again with the plugin: the node then handled all 50.
+
+If you no longer need the node, delete it and deploy. The deploy is refused at first and says how many messages are waiting. Merge them into another inbox or delete them, then deploy again.
+
+**Fix:** In progress
+
+### A node that is stopped just before it begins to wait can lose messages {#issue-90}
+
+**What happens:** The messages that the node has in hand leave by its error output instead of being kept. If the error output is not connected, they are lost. Most nodes then lose the message they are working on; by the code, Batch loses all messages it has collected so far.
+
+After a deploy, the node log says "Unhandled error: the node was stopped or replaced by a deploy while handling this message". After a server stop, the shutdown event says how many messages were lost and at which node.
+
+**Trigger:** The server stops, or a deploy replaces the node, and the node begins to wait only after that. A node that is already waiting keeps its messages. By the code, a plugin update can do the same.
+
+By the code, these nodes are concerned:
+
+- Most plugin nodes that call a service, such as those for Google, Microsoft 365, S3 and Home Assistant: while a request is under way, if its answer (for example HTTP 429) makes the node wait before it tries again.
+- Delay, Batch, Ping, Stream Collect, JS Function, Buffer and Load Balancer: in the short moment before their next wait.
+- Send Email and the database nodes: in the short moment before they wait for a connection.
+
+Seen in our own tests, on a server with Modcron 0.3.294: when we made a deploy or a stop fall into such a request, Home Assistant lost each message. We do not know how often this happens on its own. Delay and Batch lost none there, in 300 deploys and 20 stops under load. In a test of the engine alone, a test node lost its messages when we forced the moment.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Connect the error output of these nodes. The messages then leave by it, and you can send them in again from there.
+
+Check first what the node has already done for the message: it is done again. In our tests with Notion, the page was already there with a part of its blocks.
+
+**Fix:** Planned
+
+### An exported store of more than 1 MB cannot be imported in one file {#issue-125}
+
+**What happens:** The import of the exported file is refused, whether it is to merge into the records or to replace them. The Server API answers 413 ("The request body is larger than this call takes (1 MB at most)."). The store stays unchanged.
+
+**Trigger:** The file is larger than 1 MB, and it is imported with the Server API (POST /stores/{scope}/{name}/import) or with the button Import of a store in Settings › Stores. The export itself works.
+
+**Affects:** Modcron 0.3.214 and later
+
+**Workaround:** Split the file at the ends of lines into parts of less than 1 MB, and import them one after the other, to merge into the records ("Merge into the records" in the UI; the Server API does this when no mode is given). On Linux, this makes such parts:
+
+`split -C 1000000 --additional-suffix=.jsonl <file> part-`
+
+To replace the records of the store, import the first part with mode=replace ("Replace all records" in the UI) and every further part with mode=merge.
+
+With the Server API, send the header Content-Type: application/x-ndjson with every part. Without it, curl sends the part as a web form, and nothing is imported. With Modcron 26.12.3100 and earlier, an import with mode=replace then empties the store.
+
+If a line in a later part is refused, the parts before it stay imported, so keep the exported file until all parts are in.
+
+**Fix:** In progress
+
+### Fast stores can lose writes at a stop or an update when the disk is or was full {#issue-139}
+
+**What happens:** What a store with Writes set to Fast took since the disk became full is lost. While the disk is full, the store is still shown as open and has no alarm of its own.
+
+**Trigger:** One of these two:
+
+- The disk with the data directory is full, and the server is stopped before there is room again. The server log and an event then say how many changes are lost.
+- You update from Modcron 26.12.3101 or earlier, and the disk was full at any time since the last start of that server, also if it has room again now: these versions do not write to such a store again until they are restarted.
+
+**Affects:** Modcron 26.12.3113 and later
+
+**Workaround:** Make room on the disk before you stop the server. From Modcron 26.12.3113 on, the store then writes what it took, at the next write or within about 30 seconds.
+
+Before you update from Modcron 26.12.3101 or earlier:
+
+1. Make room on the disk.
+2. Pause the nodes that write to the Fast stores (in Operate: "Pause" on the node, or "Pause flow…" on its flow).
+3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
+4. Update.
+5. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+
+**Fix:** In progress
+
+### Store Changed, Server Events and Node Activity can lose messages without an alarm of their own when the memory for inboxes is full {#issue-135}
+
+**What happens:** While the inbox of the next node is closed, the messages of these three nodes are lost; they do not arrive later either. The node itself does not say so: it stays enabled, and it has no alarm, event or line in its node log. The records that Store Changed reports are in the store.
+
+Two things show it: in Monitor, the number of the node under Refused goes up, and while the inbox is closed, the server has a memory alarm at the node that receives the messages.
+
+**Trigger:** The inboxes hold more than their share of the server's memory, so the server closes the inbox of the node after a Store Changed, Server Events or Node Activity.
+
+Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the default settings: a paused node held 791 messages of 100 KB, 82 MB in memory, when its inbox was closed. Then 10 messages from each of the three nodes were lost. With room, their messages arrived. From the code, not run: Modcron 0.3.264 to 0.3.284 and 26.12.3100 do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it.
+
+**Fix:** In progress
+
+### "done" and "ended" messages can be missing at some nodes when the memory for inboxes is full {#issue-143}
+
+**What happens:** A trigger such as HTTP In sends a message by its output "done" after each request, and a trigger such as HTTP Stream In sends one by its output "ended" after each stream. A node that has no room for this message does not get it, and neither do the nodes that come after it in the list of connections of that output, even if they have room. The message does not arrive later either.
+
+For "done", the node log of the trigger has a warning that names only the node without room. For "ended", no node log says so, and the other nodes of this stream can then fail to send their "ended" message and their result, too.
+
+**Trigger:** The memory for inboxes is full at the moment when the message is sent, and one of the connected nodes has no room for it. For "done", the output is connected to two or more nodes. For "ended", one is enough.
+
+Seen with "ended" in our own test of the code of Modcron 26.12.0, not on a whole server: a second node with an Inbox limit of its own had room and did not get the message, and the other node of the stream did not count the stream as ended. From the code, not run: "done", the missing messages of the other nodes, and older versions.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it.
+
+**Fix:** In progress
+
+### Messages of a large result can be refused when a deploy connects a new node at that moment {#issue-146}
+
+**What happens:** Some messages of the result do not reach the new node. A refused message leaves by the error output of the node that sends the result. Where that has no room either, the message is only counted as an unhandled error, and the node log has one line for all of them within a minute: "Unhandled error: refused: the inboxes hold all the messages the server's memory allows". A flow behind the error output does not get the messages that are only counted.
+
+**Trigger:** Both at the same time: a deploy connects the sending node to a new node while it is sending a large result, and the memory for inboxes is full.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Fix:** In progress
+
+### The server can run out of memory when several nodes have Inbox limit set {#issue-116}
+
+**What happens:** The server can run out of memory and stop. We have seen this with JSON messages of about 0.2 to 0.7 MB as sent, 12 at the same time, and six nodes with Inbox limit set, on a server with 512 MB of memory and the default settings. In memory, such a message is much larger: for one of 0.6 MB as sent, the server counted about 11 MB at one node. Messages that wait only in the server's memory are then lost; as long as the server runs, no message is lost.
+
+There are two causes. The server's count of the memory that the inboxes hold falls below what they really hold, and stays too low until the server is restarted; the inboxes then take more than the memory set for them. And messages that wait at nodes with Inbox limit set do not count against the memory of the inboxes. The server does not report that the count is wrong.
+
+**Trigger:** Several nodes that have Inbox limit set pass the same large message on to one node at the same moment, and the inboxes have no room for it.
+
+Seen only in our own tests, with Modcron 26.12.0, 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes; there, each message was a list of 8,000 to 24,000 small records. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
+
+**Affects:** Modcron 0.3.294 and later
+
+**Workaround:** Give the server more memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too). This does not correct the count, but the same load then needs longer to use the memory up. We have not tested it with more than 512 MB.
+
+Or restart the server: in our test, the count was then right again, and the waiting messages were kept. It can happen again under the same load.
+
+Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503): in our test, it refused most of them.
+
+**Fix:** In progress
+
+### SFTP In and SSH In keep the old password after you change it {#issue-134}
+
+**What happens:** After you change the password of an SFTP In or SSH In and deploy, programs can still connect to it with the old password, and not with the new one, until the node is reset. Connections that were made with the old password stay open, too. There is no alarm.
+
+**Trigger:** The secret that holds the Password of the node is changed.
+
+Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, not run: SSH nodes 0.6.0 to 0.6.4 do the same.
+
+**Affects:** SSH nodes 0.6.0 to 0.6.5
+
+**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, the new one worked, and the reset closed the connections that were still open.
+
+**Fix:** In progress
+
+### Changing the ID of a namespace that has not been deployed loses its secrets {#issue-137}
+
+**What happens:** At the next deploy, the server deletes the secrets of the namespace and the secret fields of its services. A node that names such a secret then fails with "Secret not found". The check and the deploy warn that the namespace with the old ID is removed with its secrets, but the deploy goes through.
+
+The stores of the namespace, its namespace context and the levels that access keys and users have in it stay under the old ID, so a node that uses a store works with a new, empty one. A namespace that is later given the old ID starts with this context, and whoever can read the context of that namespace can read it.
+
+**Trigger:** The ID of a namespace is changed before the namespace has been deployed for the first time, and then the server is deployed.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Workaround:** Deploy the namespace once before you change its ID. It then keeps its secrets, the secret fields of its services, its stores, its namespace context and its access keys. For users with a level on the namespace, see "Users can lose their level on a namespace when its ID is changed" (https://modcron.com/known-issues/latest#issue-138).
+
+If it has already happened: set the secrets and the secret fields of the services again. Give the users their level again for the new ID, and remove their level for the old ID. The records of the stores and the namespace context are still there under the old ID.
+
+**Fix:** In progress
+
+### An import that replaces the records of a store can stop part-way when the memory for stores or the disk is full {#issue-130}
+
+**What happens:** The store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
+
+**Trigger:** An import with mode=replace writes its records while another store takes the rest of the memory that all stores share, for example by an import at the same time; or the disk with the data directory becomes full during such an import.
+
+Seen in our own tests of the Server API with Modcron 26.12.0. For the first case, the memory for stores was set to 1 MB (modcron.stores.memory; the default is 10% of the memory for Java), each file needed about three quarters of it, and an import into another store ran at the same time. In both cases, all old records were gone, and only some of the new ones were there. From the code, not run: the import in the UI uses the same call, and older versions do the same.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** We have no tested way to prevent it. Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
+
+If the disk was full: make room on it, wait a minute, and import the file again. In our test with a test version of Modcron 26.12.3113, an import right after there was room still failed, and 40 seconds later all records were there.
+
+Up to Modcron 26.12.3101, the server must be restarted before you import again. Before you restart it, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" (https://modcron.com/known-issues/latest#issue-132); otherwise the restart can lose what was written to Fast stores. In our test with Modcron 26.12.0, all its records were then there.
+
+**Fix:** In progress
+
+## WebSocket nodes
+
+You are affected only if a flow uses WebSocket In or WebSocket Out, or a plugin that opens WebSocket connections.
+
+### Messages sent right after a WebSocket connection opens can be lost {#issue-14}
+
+**What happens:** Messages that the other server sends immediately after the connection opens are lost, in the worst case often.
+
+**Trigger:** On ws:// and wss://: the other server sends the message right with the opening and ends the connection at once, without a WebSocket close frame. On wss://, this happens most often when that server ends TLS properly first; we have seen it on wss:// only in our own tests, with Modcron 0.3.264, 0.3.284 and 0.3.294. Also, on ws:// and without such an end, in the cases that Modcron 0.3.284 did not correct: the host name of the other server ends in a dot or has a part longer than 63 characters, or a plugin whose HTTP client follows redirects opens the connection.
+
+From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections that nodes open, and from Modcron 26.12.3113 on, not on wss:// connections either. They can still be lost on connections that a plugin opens with an HTTP client of its own, and on servers whose setting modcron.http.websocket-client is java, or on which modcron.http.websocket-keep-early-messages is false and websocket-client is not set.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Update to Modcron 26.12.3113, and leave the setting modcron.http.websocket-client on modcron, the default.
+
+With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection. We have not tested this on older versions; on wss://, we have tested it with Modcron 0.3.294 only.
+
+**Fix:** Fixed in Modcron 26.12.3113 for the connections that nodes open, with the default setting; none planned for the others
+
+### WebSocket In does not notice that the other server hangs {#issue-15}
+
+**What happens:** The node shows Enabled but receives nothing, and no alarm is raised.
+
+**Trigger:** The other server hangs or stops sending while the TCP connection stays open. Since Modcron 0.3.284, a connection that is gone is noticed after about 90 seconds, except one that a plugin opens itself.
+
+From Modcron 26.12.3113 on, the server notices it when the other server no longer answers pings and nothing else comes from it for at least 5 minutes; the node then connects again. It still does not notice it with a server that has not answered a ping before, and on a connection that a plugin opens itself.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** Fixed in Modcron 26.12.3113 for servers that answer pings, on the connections that nodes open; none planned for the others
+
+### The server can close the connection of a WebSocket program that reads everything it is sent {#issue-104}
+
+**What happens:** The server closes the program's connection with code 1013 and the reason "too slow: the client does not read what is sent" (from Modcron 26.12.3113 on: "no room: the server has no memory for this message"), although the program reads everything. The message is not sent.
+
+When WebSocket Out sends to one connection, the message leaves by its error output. When it sends to a path, the message leaves by the normal output, although not every program got it; only the node log says so.
+
+**Trigger:** A program is connected to a WebSocket path of the server, and the memory that the server keeps for requests and WebSocket messages (modcron.http.in-flight-bytes) is used up at the moment when the server sends to the program, for example by a few large requests at the same time. By the code, it can also happen when the server sends one very large message.
+
+Seen only in our own tests, with Modcron 26.12.0 and this memory set to 1 MB. We have not measured how easily it happens with the default setting. That older versions have the issue too is from the code.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** In progress
+
+## MQTT In
+
+You are affected only if a flow uses MQTT In.
+
+### A slow flow loses most of its messages with a clean session {#issue-17}
+
+**What happens:** MQTT In closes the broker connection when a message has waited 10 seconds for room, and the broker drops the messages it held for this client.
+
+**Trigger:** QoS 1, Keep messages while away off, and a flow that takes more than about 10 seconds per message. At QoS 1 or 2 with a clean session, a message of up to 8 KB that finds no room is dropped with an alarm.
+
+**Affects:** Standard nodes 0.18.4 and later
+
+**Workaround:** Turn on Keep messages while away.
+
+**Fix:** None planned: with a clean session, the broker keeps no messages for a client whose connection has closed
+
+### The update from a version before 0.3.284 can lose QoS 2 messages {#issue-18}
+
+**What happens:** Most QoS 2 messages that the broker has sent but the flow has not yet taken are lost during the update, some of them without a log line.
+
+**Trigger:** MQTT In at QoS 2 with Keep messages while away on, and messages waiting when Modcron is updated from a version before 0.3.284, or the standard nodes from a version before 0.19.0.
+
+**Affects:** Standard nodes 0.19.0 and later
+
+**Workaround:** Update when no QoS 2 messages are waiting.
+
+**Fix:** None planned: it happens once, at the update
+
+## SOAR nodes
+
+You are affected only if the SOAR plugin is installed.
+
+### Resetting, disabling or deploying a SOAR trigger can silence all SOAR triggers of that service {#issue-76}
+
+**What happens:** All event triggers that use the same SOAR service (SOAR Group In, SOAR Integration Datatable In, SOAR Integration Bot In) stop receiving events. They show Listening, and no alarm is raised. Another reset of one node does not help.
+
+**Trigger:** Two or more event triggers use the same SOAR service, and the one that started first is reset, disabled and enabled again, or changed and deployed; once or twice is enough. Seen only in our own tests, with SOAR Group In; the other two nodes use the same poll.
+
+**Affects:** SOAR plugin 0.8.3
+
+**Workaround:** Update the SOAR plugin to 0.9.0 in Settings › Plugins. Silent triggers then receive again without a restart, and read the events that SOAR still keeps. With 0.8.3, restart the server.
+
+**Fix:** Fixed in SOAR plugin 0.9.0
+
+### SOAR triggers lose or falsify events after empty answers {#issue-26}
+
+**What happens:** Event triggers clear their alarm, miss the events in between and poll SOAR without a pause (thousands of requests a second). SOAR Datatable In reports every record as left, and later as entered again.
+
+**Trigger:** A proxy between Modcron and SOAR answers with an empty or incomplete response.
+
+**Affects:** SOAR plugin 0.8.3
+
+**Workaround:** Update the SOAR plugin to 0.9.0 in Settings › Plugins.
+
+**Fix:** Fixed in SOAR plugin 0.9.0
+
+### SOAR triggers stay stopped until the server is restarted {#issue-27}
+
+**What happens:** The trigger receives nothing more and does not recover by itself, in some cases without an alarm.
+
+**Trigger:** SOAR is not reachable while SOAR Integration Bot In starts, or SOAR answers that the group, table or address of a trigger does not exist.
+
+**Affects:** SOAR plugin 0.8.3
+
+**Workaround:** Update the SOAR plugin to 0.9.0 in Settings › Plugins; its triggers recover by themselves. With 0.8.3: when SOAR is back, or the group, table or address exists again, restart the server. We have tested the restart for SOAR Integration Bot In only.
+
+**Fix:** Fixed in SOAR plugin 0.9.0
+
+### A SOAR trigger can miss events when it is changed to all groups {#issue-81}
+
+**What happens:** Events that were posted in one group or table in the meantime are not read, and neither an alarm nor the log says so.
+
+**Trigger:** An event trigger is changed from chosen groups, or a chosen table, to all of them while SOAR does not know one of the chosen ones. This is from the code; we have not seen it happen.
+
+**Affects:** SOAR plugin 0.9.0
+
+**Workaround:** Update the SOAR plugin to 0.9.1 in Settings › Plugins.
+
+**Fix:** Fixed in SOAR plugin 0.9.1
+
+## Other nodes and plugins
+
+You are affected only if you use the node or plugin that the issue names.
+
+### The update can lose Gmail messages if a Gmail In is Hard failed {#issue-102}
+
+**What happens:** Before you update: if a Gmail In is Hard failed, follow the workaround below first. The update starts the node again; Gmail In then begins from now, and the mail that has come in since the trouble began is not sent.
+
+**Trigger:** With Google plugin 0.5.5 or earlier, every call to Google was refused for a time, a Gmail In is Hard failed because of it, and its First run is "from-now". Google plugin 0.6.1, which comes with Modcron 26.12.3100, prevents new cases, but does not bring back a place that is already deleted. Details: https://modcron.com/known-issues/26.12.0#issue-87
+
+Seen only in our own tests with a stand-in for Google: at a restart of the server, at an update of the plugin, and at the update from Modcron 26.12.0 to a test version of Modcron 26.12.3100.
+
+**Affects:** Google plugin 0.5.5 and earlier
+
+**Workaround:** When Google accepts calls again, and before you update Modcron or the Google plugin: do not reset the node. Set First run to "existing", set Existing mail limit (50 by default) higher than the number of mails that have come in since the trouble began, and deploy. Then update.
+
+If Google still refuses calls, you can do this and update all the same; then set the limit higher than the number of mails that will have come in by the time Google accepts calls again. If the node is still Hard failed after the update, reset it now: with First run at "existing", the mail is not lost.
+
+This also sends mail again that was sent before, and mail that is older than the node. It goes through the whole flow: a flow that answers mails or places orders does that twice.
+
+**Fix:** None planned: it happens once, at the update
+
+### A very large answer from a service can stop the server {#issue-84}
+
+**What happens:** The server runs out of memory and stops.
+
+**Trigger:** A node of one of these plugins gets a JSON answer of about 95 MB that is a single long text. We have not checked whether the real services send such answers. Seen only in our own tests, with the Airtable plugin 0.1.3, the HubSpot plugin 0.1.2, the Notion plugin 0.1.2, the Supabase plugin 0.1.4 and the Home Assistant plugin 0.2.2, and 512 MB of memory; with Airtable, answers of up to 60 MB, and of 150 MB or more, did not stop the server there. We have not run the UniFi plugin; from the code, it reads answers the same way.
+
+**Affects:** UniFi plugin 0.1.2 and earlier, Supabase plugin 0.1.4 and earlier, Home Assistant plugin 0.2.2 and earlier, Airtable plugin 0.1.4 and earlier, HubSpot plugin 0.1.2 and earlier, and Notion plugin 0.1.3 and earlier with Modcron 0.3.264 and later
+
+**Workaround:** Update the plugin: UniFi to 0.2.0, Supabase to 0.1.5, Home Assistant to 0.2.3, and Airtable, HubSpot or Notion to 0.2.0. The nodes then refuse an answer of more than 60 MB with an error, and the server keeps running.
+
+If you update from Airtable plugin 0.1.3 or Notion plugin 0.1.2 or earlier, do it when none of their nodes is working on a message: otherwise that message can be sent once more.
+
+**Fix:** Fixed in UniFi plugin 0.2.0, Supabase plugin 0.1.5, Home Assistant plugin 0.2.3, Airtable plugin 0.2.0, HubSpot plugin 0.2.0 and Notion plugin 0.2.0
+
+### Some triggers do not go on after a refused password or key is corrected {#issue-113}
+
+**What happens:** After a trigger stopped because its sign-in was refused 5 times, correcting the password or key is not enough: reset the node; what was missed then arrives. The alarm says "Polling has stopped: … refused the sign-in 5 times. …", or with SOAR "SOAR refused the integration key 5 times in a row …". A deploy after correcting only the password or key does not start it either.
+
+With the default settings, the 5 tries take about 4 minutes, and about 40 seconds for Mail In. Earlier versions of these plugins kept trying for about 21 minutes, and Mail In for about 8 minutes; a password or key that was corrected in the first minutes was picked up without a reset. SOAR Group In, SOAR Datatable In (integration) and SOAR Bot In (integration) did not end their polling at all before SOAR plugin 0.9.0. This is from the code, not run; only the correction without a reset was seen, with Google plugin 0.5.5.
+
+**Trigger:** The service or its server refuses the sign-in of one of these triggers 5 times, for example because the password or key is wrong or has expired:
+
+- Mail In (Email plugin 0.4.0 and 0.4.1), also when the password is missing
+- FTP In (FTP nodes 0.3.0), also when the password is missing at a start of the server
+- UniFi In (UniFi plugin 0.2.0)
+- SOAR Group In, SOAR Datatable In, SOAR Datatable In (integration) and SOAR Bot In (integration) (SOAR plugin 0.9.0 and 0.9.1)
+- Gmail In, Google Calendar In and Google Drive In (Google plugin 0.6.0 and 0.6.1)
+
+Seen only in our own tests, with stand-ins for the services, on Modcron 26.12.0. With SOAR plugin 0.9.0, we have run only SOAR Group In, and not the reset.
+
+**Affects:** Email plugin 0.4.0 and 0.4.1, FTP nodes 0.3.0, UniFi plugin 0.2.0, SOAR plugin 0.9.0 and 0.9.1, and Google plugin 0.6.0 and 0.6.1 with Modcron 0.3.264 and later
+
+**Workaround:** Update the plugin: Email to 0.4.2, FTP to 0.3.2, UniFi to 0.2.1, SOAR to 0.9.2 or Google to 0.6.2. The triggers then go on by themselves once the password or key in the service is corrected or, with Google, once you have signed in to the service again, also if they had ended their polling with an older version. In our tests with Modcron 26.12.0 and these versions, what had come in meanwhile then arrived once. If the password, key or sign-in was right all along, reset the node.
+
+Update the SOAR plugin when no SOAR Bot node is waiting for a reply: otherwise the bot gets that message once more.
+
+With older versions: correct the password or key, or sign the service in again, then reset the node. In our tests, everything that had come in meanwhile then arrived once.
+
+**Fix:** Fixed in Email plugin 0.4.2, FTP nodes 0.3.2, UniFi plugin 0.2.1, SOAR plugin 0.9.2 and Google plugin 0.6.2
+
+### Proxmox nodes can send their command twice {#issue-99}
+
+**What happens:** The node sends its command to Proxmox a second time, for example a second reboot of the same guest. Nothing shows this: the message leaves by the normal output, once.
+
+**Trigger:** Wait for the task is on in Proxmox Power, Snapshot or Call, and while the node waits, the server stops, a deploy changes the node, or the plugin is updated.
+
+Seen only in our own tests, with the Proxmox plugin 0.1.1, Modcron 26.12.0 and a stand-in for Proxmox. We do not know what Proxmox itself does with the second command.
+
+**Affects:** Proxmox plugin 0.1.1 and earlier
+
+**Workaround:** Update the Proxmox plugin to 0.1.2 when no Proxmox node is waiting for a task: if the update comes during the wait, the command can be sent once more.
+
+With Proxmox plugin 0.1.2, the node goes on waiting for the same task. If the stop, the deploy or the update comes just as the node looks at the task, the message goes to the error output instead; the task's id is in the node log.
+
+The command can still be sent again in two cases: the server is killed before the node has saved the task's id, and Keep waiting messages on disk is on; or the node's context is full.
+
+With Proxmox plugin 0.1.1: turn off Wait for the task in these nodes, and deploy this change when none of them is waiting for a task. In our tests with the setting off, each message sent its command once. The node then gives the task's id as soon as Proxmox has started the task, and the flow goes on while the task runs. It no longer says how the task ended: a task that fails does not go to the error output.
+
+Or leave it on, and stop the server, deploy a change to these nodes or update the plugin only when none of them is waiting for a task.
+
+**Fix:** Fixed in Proxmox plugin 0.1.2
+
+### Some nodes can do part of their work twice after a stop, a deploy or an update {#issue-100}
+
+**What happens:** The node handles the message again from the beginning, although it has done a part of the work already. That part is then done twice, without a message in the log. In our tests, the message left by the normal output, once.
+
+**Trigger:** The server stops, a deploy changes the node, or the plugin is updated, while the node waits between two of its requests.
+
+Seen only in our own tests, with Modcron 26.12.0 and a stand-in for each service:
+
+- Notion (plugin 0.1.2), create a page with more than 100 blocks: two pages, the first with only a part of the blocks.
+- Notion (plugin 0.1.2), append more than 100 blocks: the first blocks twice.
+- Airtable (plugin 0.1.3), create with more than 10 records: the first records twice.
+- Telegram (plugin 0.3.1), send a message of more than 4,096 characters with Split long text on, when Telegram asks the node to wait: the first parts twice. From the code, not run, the same happens when Telegram cannot be reached.
+- InfluxDB (plugin 0.1.0), Write with more points than one request holds, when the service asks the node to wait: the first points that have no time of their own are written twice. From the code, not run, the same happens when the service cannot be reached.
+- MCP (plugin 0.3.2), MCP Call with an MCP server that uses sessions, when the MCP server asks the node to try again later as the node ends the session: the tool is called twice. From the code, not run, the same happens when the MCP server cannot be reached at that moment.
+- Microsoft Mail (Microsoft 365 plugin 0.6.4), adding several attachments to a draft, when Microsoft asks the node to wait: the first files are on the draft twice.
+- SOAR Bot (SOAR plugin 0.9.1), ask, when it pauses between two looks for the answer: the message is sent to the bot twice. SOAR Bot (integration) does the same when Wait for the reply is longer than 120 seconds.
+
+**Affects:** Notion plugin 0.1.2 and earlier, Airtable plugin 0.1.3 and earlier, InfluxDB plugin 0.1.0, SOAR plugin 0.9.1 and earlier, Telegram plugin 0.3.1 and earlier, Microsoft 365 plugin 0.6.4 and earlier, and MCP plugin 0.3.2 and earlier with Modcron 0.3.264 and later
+
+**Workaround:** Update the plugin when none of its nodes is working on a message: Notion to 0.1.3, Airtable to 0.1.4, InfluxDB to 0.1.1, SOAR to 0.9.2, Telegram to 0.4.0, Microsoft 365 to 0.7.2 or MCP to 0.3.3. If the update comes between two requests, that message can be sent once more from the beginning, or the tool called once more.
+
+Notion, Airtable, InfluxDB, Telegram and Microsoft 365: connect the error output of these nodes. A message that a stop, a deploy or an update cuts off later goes there. The error, or the node log if it came during a request, says how much was sent. Some of a message can still be sent twice in two cases: the server is killed before the node has saved what was sent, and Keep waiting messages on disk is on; or the node's context is full.
+
+SOAR: after a later stop, deploy or update, the node goes on waiting for the reply to the same message. If a stop comes during a request, the message leaves by the error output, and the bot does not get it again.
+
+MCP: the result leaves the node as usual, and the tool is called once.
+
+With older versions: stop the server, deploy a change to these nodes or update the plugin only when none of them is working on a message.
+
+**Fix:** Fixed in Notion plugin 0.1.3, Airtable plugin 0.1.4, InfluxDB plugin 0.1.1, SOAR plugin 0.9.2, Telegram plugin 0.4.0, Microsoft 365 plugin 0.7.2 and MCP plugin 0.3.3
+
+### Large downloads can stop the server {#issue-28}
+
+**What happens:** The server can run out of memory and stop. Seen only in our own tests.
+
+**Trigger:** One of these plugins, in an old version, downloads a large file.
+
+**Affects:** Google plugin before 0.5.5, WhatsApp plugin before 0.5.3, Microsoft 365 plugin before 0.6.3 and SOAR plugin before 0.5.6
+
+**Workaround:** Update the plugins from the catalogue.
+
+**Fix:** Fixed in Google plugin 0.5.5, WhatsApp plugin 0.5.3, Microsoft 365 plugin 0.6.3 and SOAR plugin 0.5.6
+
+### A database write is saved although it is reported as interrupted {#issue-30}
+
+**What happens:** The database commits the write, but the message leaves by the error output as interrupted. A flow that then repeats the write stores the data twice.
+
+Up to Modcron 26.12.0, the text of this error does not say that the write may have been saved. From Modcron 26.12.3100 on, it says that what the node was doing may have been carried out, and to check before you send the message again.
+
+**Trigger:** A write of a MySQL, MariaDB or PostgreSQL node is still running when the stop wait (30 seconds) ends at a server stop or a deploy. With Own thread set to Always, this concerns a transaction and also a single statement without one; with Auto, only the single statement.
+
+Seen in our own tests with the code of MySQL/MariaDB plugin 0.1.0 and PostgreSQL plugin 0.1.3, and Modcron 26.12.0.
+
+**Affects:** MySQL/MariaDB plugin 0.1.0 and earlier, and PostgreSQL plugin 0.1.3 and earlier with Modcron 0.3.264 and later
+
+**Workaround:** Update the MySQL/MariaDB plugin to 0.1.1 and the PostgreSQL plugin to 0.1.4: a transaction is then no longer committed after the stop wait.
+
+A single statement without a transaction that is already running still takes effect, also with these versions. After a write that is reported as interrupted, check in the database whether it was saved before you send it again.
+
+**Fix:** Fixed in MySQL/MariaDB plugin 0.1.1 and PostgreSQL plugin 0.1.4, for writes in a transaction
+
+### PostgreSQL keeps only the last attachment of a bytea[] value {#issue-122}
+
+**What happens:** All elements of one bytea[] value get the same attachment name, and only the last one is kept. The others are missing from the message, without an error or a line in the log.
+
+**Trigger:** The setting bytea as attachment of a PostgreSQL node is on (it is off by default), and a column of the result is an array (bytea[]) with more than one element.
+
+Seen in our own test of the node with a real PostgreSQL server and an array of two elements, with a development version of the plugin. That PostgreSQL plugin 0.1.1 to 0.1.3 are affected is from the code, not run.
+
+**Affects:** PostgreSQL plugin 0.1.1 to 0.1.3
+
+**Workaround:** Update the PostgreSQL plugin to 0.1.4: each element is then its own attachment. Before you update: the names change for arrays. A flow that reads the attachment of an array element by its old name (photo-1) needs the new one (photo-1-2).
+
+**Fix:** Fixed in PostgreSQL plugin 0.1.4
+
+### Ping reports a wrong result in the container image {#issue-32}
+
+**What happens:** A host that answers ping but drops TCP port 7 is reported as not reachable; a host that drops ping but refuses port 7 is reported as reachable.
+
+**Trigger:** The image has no ping command, and the container may not send ICMP (rootless Podman). Ping then tests TCP port 7.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Fix:** In progress
+
+### Bridge library: files of a call that is given up fill the app's disk {#issue-92}
+
+**What happens:** When Modcron gives up a call to an app that uses the Modcron Bridge library, the app can keep the files that came with the call on its disk until its next start. They are in the folder incoming of its data folder (data/bridge/incoming by default in a Spring Boot app). If this happens again and again, the disk fills. The Modcron server is not affected.
+
+**Trigger:** Modcron calls the app with a file and gives the call up while it waits in the app behind another message with the same name.
+
+The fault was seen in our own tests, with the library before the fix; that the released versions have it is from the code.
+
+**Affects:** Modcron Bridge for Java 0.3.2 and earlier
+
+**Workaround:** Update the library in the app to 0.3.3.
+
+**Fix:** Fixed in Modcron Bridge for Java 0.3.3
+
+## Going back to an older version
+
+You are affected only if you replace Modcron 27.1.102 by an older version.
+
+### "Callers need a key" is ignored: every caller gets in {#issue-33}
+
+**What happens:** The older version does not know the setting Callers need a key and accepts requests without a key.
+
+**Trigger:** Going back while an HTTP In or HTTP Stream In node has Callers need a key switched on.
+
+**Affects:** Modcron 0.3.210 and earlier
+
+**Workaround:** Protect the address in another way before you go back.
+
+**Fix:** Fixed in Modcron 0.3.211
+
+### A server stop hangs or loses messages {#issue-34}
+
+**What happens:** With 2 or more workers, the stop does not end, and all messages in the flow are lost when the server is killed. With 1 worker, the message in work is lost.
+
+**Trigger:** A node is still working when the stop wait (30 seconds) ends, and its error output leads to a node whose Inbox limit is reached.
+
+**Affects:** Modcron 0.3.210 to 0.3.267
+
+**Workaround:** Set no Inbox limit on a node that an error output leads to.
+
+**Fix:** Fixed in Modcron 0.3.272
+
+### Stored QoS 2 messages are lost or replace new ones {#issue-35}
+
+**What happens:** The older version completes the stored QoS 2 messages with the broker without delivering them. After the return to Modcron 0.3.284 or later, a stored old message can be delivered in place of a new one.
+
+**Trigger:** Going back while MQTT In has QoS 2 messages stored on disk (Keep messages while away on).
+
+**Affects:** Modcron 0.3.272 and earlier
+
+**Workaround:** Before you start the newer version again, delete plugin-data/modcron-nodes-standard/_server/mqtt in the data folder. This prevents wrong deliveries; the stored messages, and new ones that the older version had not finished, are lost. We ran this with Modcron 0.3.272 and 0.3.284 only.
+
+**Fix:** In progress
+
+### The older version does not start {#issue-36}
+
+**What happens:** The server refuses to start because modcron.properties contains a setting it does not know.
+
+**Trigger:** modcron.properties contains modcron.safe-start (new in 0.3.224), modcron.stop-wait (0.3.221) or a modcron.engine.own-thread setting (0.3.214), and you go back to a version before that.
+
+**Affects:** Modcron 0.3.223 and earlier
+
+**Workaround:** Delete these lines from modcron.properties before you go back.
+
+**Fix:** Fixed in Modcron 0.3.224
+
+### Flows with secrets in fields fail {#issue-58}
+
+**What happens:** A flow with {{secrets.name}} in a field fails with "Unknown path root 'secrets'" and sends nothing.
+
+**Trigger:** The older version does not know secrets in fields.
+
+**Affects:** Modcron 0.3.210 and earlier
+
+**Fix:** Fixed in Modcron 0.3.211
+
+### The Attachments node is not started {#issue-37}
+
+**What happens:** A flow with an Attachments node starts, but that node does not.
+
+**Trigger:** The older version brings back standard nodes older than 0.19.0.
+
+**Affects:** Modcron 0.3.272 and earlier
+
+**Workaround:** Update the standard nodes again in Settings › Plugins.
+
+**Fix:** Fixed in Modcron 0.3.284
+
+### WebSocket In stops receiving after a message over 16 MB {#issue-38}
+
+**What happens:** A WebSocket In node that connects to another server receives nothing more, and no alarm is raised.
+
+**Trigger:** A message over 16 MB, on a server with more than about 768 MB of memory.
+
+**Affects:** Modcron 0.3.261 and earlier
+
+**Workaround:** Disable the node and enable it again. A deploy without changes does not help.
+
+**Fix:** Fixed in Modcron 0.3.262
+
+## Limits
+
+These are limits by design; no change is planned. A refused message leaves by the error output of the node, and is lost if that output is not connected.
+
+- **Less than 512 MB of memory:** Modcron is tested with 512 MB of memory and more. With less it runs, but limits are lower, and a flow with large messages, or with many at once, can stop it. An older compose.yaml of ours has the line mem_limit: 512m, which leaves the server 128 MB: remove that line and recreate the container (docker compose up -d --force-recreate).
+- **JSON of many small records:** It takes far more memory than its size as text: in our tests with Modcron 26.12.0, the server counted about 18 to 21 times that size while such a message waits at a node, more for each further node it is sent on to at the same moment, and more again while a node works on it. If such messages are refused, give the server more memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too).
+- **Scripts:** A script in a JS Function or Native Function node can use more memory than the server has; the server then stops.
+- **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
+- **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
+- **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
+- **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power. With Keep waiting messages on disk on (Engine settings tab), a node keeps the messages that had waited longer than its Write after time and were not finished; it handles them after the next start. A message that had waited less than that time is lost with the setting on, too. A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
+- **Messages on wss:// connections can come late:** This happens when a large message goes to another server that reads nothing, and that server changes its encryption key at that moment. The messages come when it reads again. If it does not, the connection stays open and receives nothing, until the node is disabled or more than 16 MB wait to be sent; what waits is then lost. In our test of the code for Modcron 26.12.3113, not on a whole server, this did not happen with modcron.http.websocket-client set to java.
+- **Logs after a power cut:** By default (Safe), a log keeps the entries that it has taken, also when the server is killed or loses power. A log set to Fast can lose the entries of the last second when the machine crashes or loses power. This is from the code; we have not tried a real power cut.
+- **One CPU:** A node that computes can hold up other flows. We have not measured for how long.
+- **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.
+- **MQTT In, repeated messages:** MQTT In can deliver a message twice when the server is short of memory (at-least-once delivery, with Keep messages while away on).
+- **MQTT In, stored QoS 2 messages:** Standard nodes 0.19.0 and later store these messages on disk, but do not force each one to disk, so a power cut can lose them. A clean stop and a restart keep them.
+- **Captured HTTP requests:** Kept in memory only; gone after a restart.
