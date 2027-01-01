@@ -150,6 +150,34 @@ Messages can also fail at the next start: see "Messages from a Link Out to its L
 
 **Fix:** In progress
 
+### Saved messages are lost when the next start of the server fails {#issue-154}
+
+**What happens:** When the server stops, it saves the messages that are waiting at the nodes, and the next start brings them back. If this next start fails for one of the reasons under Trigger, the saved messages are lost: a later start does not bring them back, and there is no alarm.
+
+The event log then has "Drain shutdown: saving … waiting messages failed, so they are lost" (the disk is full), or only "Drain shutdown: 0 messages saved from 0 inboxes" (the port is in use).
+
+**Trigger:** Messages were waiting when the server was stopped, also for an update, and at the next start, one of these is true:
+
+- The disk with the data folder has no free space at all. The server does not start.
+- The port of a named socket (the setting modcron.sockets.<name>.port) is already in use. The server does not start: "Socket … cannot listen on tcp port …: Address already in use."
+- The server was started with a configuration that it could not read. It starts, runs no flow, and its alarm says that the saved messages are kept; at the next stop they are lost.
+
+If the port of the Server API or of the flows is in use, the server does not start either, but the messages are kept.
+
+**Affects:** Modcron 26.12.3101 and later
+
+**Workaround:** Before you stop, restart or update the server, let all waiting messages be handled. Nothing is then waiting that could be lost:
+
+1. In Operate, choose "Disable" on every node that takes in data from outside, for example HTTP In. Senders are then refused. Do not pause the flow instead: it then still takes in messages, and they wait. Resume the nodes that are paused.
+2. Wait until no messages are waiting at the nodes. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In.
+3. Stop and start the server, or update it. Then choose "Enable" on the nodes that you disabled: they stay disabled until you do.
+
+If messages have to wait over a restart: before you start the server, check that the disk has free space and that no other program uses the port of a named socket.
+
+If this has happened: copy the folder `inboxes` in the data folder before you do anything else, and contact support. The messages may still be in it.
+
+**Fix:** In progress
+
 ### Endless scripts can hold up the whole server for minutes {#issue-133}
 
 **What happens:** The Script time limit no longer ends any script. Meanwhile, webhooks are not answered and schedules do not run. From outside, the server looks well: the Server API still answers, and there is no alarm and no event.
