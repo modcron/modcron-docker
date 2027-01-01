@@ -24,7 +24,9 @@ Until the restart, the server and the store work, and nothing warns.
 
 **Affects:** Modcron 26.12.0 to 27.1.0
 
-**Workaround:** Update to Modcron 27.1.102. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
+**Workaround:** If records are missing from a store after a restart, do not restart or update the server again before you have copied the folder of that store: `stores/{namespace ID}/{store name}` in the data folder, or `stores/server/{store name}` for a server store. In Operate, choose "Disable" on the nodes that take in data for this store, for example HTTP In. Then copy the folder while the server runs; the missing records may still be in it. If you have restarted already, copy the folder all the same. Then contact support.
+
+Update to Modcron 27.1.102. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
 
 Before you stop, restart or update the server, let all waiting messages of these flows be handled:
 
