@@ -1,567 +1,108 @@
 # Change log
 
-Changes in Modcron, newest version first. A version that is an older one with only a fix stands right above that one. The date is the day a version came out.
-
-Before you update, read the known issues of the version: https://modcron.com/known-issues/latest or https://modcron.com/known-issues/edge
+Changes in Modcron, newest version first. Known issues: https://modcron.com/known-issues/latest and https://modcron.com/known-issues/edge
 
 ## 27.1.112 `edge` - 1 January 2027
 
-If you update from a version before 27.1.111, and messages with attachments are waiting, let all waiting messages be handled first: the update stops the older version, which can lose attachments then. How to do this: https://modcron.com/known-issues/latest#issue-167
-
-If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
-
-If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept. If the last write to a store cannot be read, this version first copies the files of the store to a folder that an event names, and opens the store without this write: keep this folder, too.
-
-Before you update, also check that the disk with the data folder has enough free space. Otherwise, messages that are still waiting can be lost: https://modcron.com/known-issues/latest#issue-155
-
-### Fixed
-
-- Messages from a Link Out now reach their Link In also while a deploy that adds or changes the Link In waits for a node that is still working on a message, and after a start of the server. Before, they could fail at the Link Out, and were lost if its error output was not connected. ([known issue](https://modcron.com/known-issues/latest#issue-129))
-- When the server stops with `soft` or `drain`, a Link In takes messages until the other nodes have stopped. Before, messages waiting before a Link Out could fail and be lost: with `drain`, and with `soft` while a stream was running. ([known issue](https://modcron.com/known-issues/latest#issue-131))
-- When you change the ID of a namespace that has not been deployed, what is kept for it now goes to the new ID at once: its secrets, the secret fields and sign-ins of its services, its stores, logs, context and plugin data, its dashboards, and the levels that access keys and users have in it. Before, its secrets were deleted at the next deploy, and its stores, its context and these levels stayed under the old ID. What an older version left under an old ID is not moved. ([known issue](https://modcron.com/known-issues/latest#issue-137))
-- A store no longer takes a value that needs more than about 1 MB when it is saved, for example a text with very many control characters. The node reports an error that names the size that fits. Before, a store with Writes set to Fast took such a value and never saved it; with several of them, records that were written after them could be lost when the server stopped. A record within about 200 bytes of the 1 MB limit, as saved, can still be read and deleted, but no longer changed.
-- An import that replaces the records of a store (mode=replace) now keeps the room for its records before it removes the old ones, and an import that the disk stops is answered with an error that says what is left. Before, when another store filled the memory for stores at the same moment, or when the disk failed, the old records could be lost, and the answer was still 200. While such an import runs, writes that make other stores larger can be refused as full. ([known issue](https://modcron.com/known-issues/edge#issue-130))
-- An import that replaces the records of a store now checks every value first. If the store does not take one of them, nothing is imported and the store stays as it was. Before, the old records could already be gone when a value was refused.
-- "Keep waiting messages on disk" now also works for a node whose plugin is missing or disabled. Before, messages waiting there were lost when the server stopped uncleanly. ([known issue](https://modcron.com/known-issues/latest#issue-128))
-- When a node is reset while it waits for working memory, or is still waiting when the Stop wait of a stop or a deploy is over, inboxes with "Keep waiting messages on disk" on go on writing new messages to disk. Before, they wrote none until the server was restarted, so these messages were lost if the server then crashed. ([known issue](https://modcron.com/known-issues/latest#issue-157))
-- While nodes wait for working memory, new waiting messages of nodes with "Keep waiting messages on disk" on are now written to disk within about 5 seconds after their own wait (Write after, 1 second by default), so within about 6 seconds in all by default. Before, they could stay in memory only for as long as a node waited, and were lost if the server crashed or was killed then. In one case, a crash or a kill can now lose more messages than before: when two or more messages that are being processed wait for working memory at the same time and hold none yet, earlier versions could still write new waiting messages to disk once these had waited for about 1 second (the default). Now this can take up to about 6 seconds there, too. A message of more than about 64 KB, with its history and attachments, can still be written later. While the memory of the server is nearly full (setting modcron.memory-high-water-mark, 85% by default), and for some time after that (30 seconds or more by default), no waiting message is written to disk, as before. ([known issue](https://modcron.com/known-issues/latest#issue-156))
-- When messages come to a node whose plugin is missing or disabled, and the memory for inboxes is full or the node's Inbox limit is reached, the sender is now told to try again later; an HTTP caller gets the status 503. Before, such messages could fill the server's memory without a limit. While messages wait at such a node, an alarm names it and says what to do: install or enable the plugin, or delete the node. ([known issue](https://modcron.com/known-issues/latest#issue-127))
-- During a deploy or a start, messages to a node that has not started yet are counted from the first one, and the sender is told at once when there is no room for them. Before, they were let in without being counted, and others were then refused with an error.
-- During a deploy or a start, a reply sent to a Link In that has not started yet reaches the HTTP caller.
-- When one of several nodes connected to a trigger's "done" or "ended" output has no room, the others now get the message, and, for a stream, the results of its other nodes. Before, both could be missing. ([known issue](https://modcron.com/known-issues/latest#issue-143))
-- When the server is short of memory for waiting messages and refuses a message from Store Changed, Server Events or Node Activity, the node now says so: Store Changed raises its alarm, and Server Events and Node Activity count it in their status text. Before, the node said nothing. The message is still lost, and it is not sent later. ([known issue](https://modcron.com/known-issues/edge#issue-135))
-- When several nodes with an Inbox limit pass the same large message on to one node at the same moment, and the inboxes have no room for it, the server's count of the memory of its inboxes no longer goes wrong. Before, it could be wrong until the next restart, so the inboxes could take more than the memory set for them.
-- When a result of several messages that share a large part of their content fits, it is no longer refused as one that can never be delivered. Before, the shared part was counted once for each message.
-- At a full memory, a result that fits is no longer held behind one that does not until its result wait has run out (30 seconds by default).
-- While the results of two or more nodes wait for room in the inboxes, an attempt that finds no room no longer makes the others try again at once. Before, they could keep waking each other while nothing else moved, until room came.
-- An inbox that the server has closed because the memory for inboxes was full now stays closed until it is empty, or until the memory is under the reopen level and its node has worked through half of what it held. Before, it could open again at once while messages were still waiting in it, when the server closed it again just as it was opening it, and was then no longer counted by the memory alarm.
-- An inbox in which no message waits is no longer closed for want of memory. Before, this could happen when waiting messages held more than the closing mark, because the message that its node had just finished was still counted as waiting for a moment.
-- An import that merges (mode=merge) now takes up to 256 MB. Before, it took at most 1 MB, so a larger exported store could not be imported in one file. With mode=replace, 1 MB is still the most, and the refusal says how to put a larger file back. ([known issue](https://modcron.com/known-issues/edge#issue-125))
-- A store whose records are larger than about 1 MB together can now be copied. Before, the copy of some of these stores was refused; nothing was lost, and no new store was made. ([known issue](https://modcron.com/known-issues/latest#issue-151))
-- A store that is still being imported now goes along when its namespace gets another ID.
-- After you change the ID of a namespace that runs, you can set and delete its secrets under both IDs until you deploy. A new value is used at once and goes along with the deploy. Before, a secret that you set under the new ID did not reach the running flows, and the next deploy was refused if the namespace already had secrets. The secret fields and sign-ins of its services stay under the old ID until you deploy; under the new ID, the server asks you to deploy first. ([known issue](https://modcron.com/known-issues/latest#issue-152))
-- When you change the ID of a namespace that runs, and duplicate it with its secrets before you deploy, the copy now gets the secrets and the secret fields of the services. Before, the copy came without them.
-- When the data folder holds stores that are not in the server's list of stores (the file stores/stores.json), for example because this file was lost, the server now says so at every start, and how to get the stores back. Before, these stores were missing without a message.
-- While Modcron cannot renew a service's sign-in, the alarm "A service cannot refresh its sign-in token" now has the reason and the time of the next try of the latest failure. Before, both stayed those of the first failure. This concerns the alarm's text and `services` in `GET /alarms`.
-- A picture for a flow that is sent to the Server API in a web form (`curl -F`) is now refused in words that say to send the picture's bytes as the body (415). Before, the refusal said "There is no picture in this request".
-- When a change to a flow cannot be saved because somebody else keeps changing the same flow, or because the server does not answer, the UI now tries again by itself. Before, the change stayed unsaved until you changed the flow again.
-- "Sign in again" on a service with its own redirect URL now shows the box in which you paste the address. Before, the sign-in could not be finished there.
-- In Operate, the panel of a node now scrolls in a low window. Before, it could run over the log.
-- A stop now also ends a TCP connection that a node is just opening, as it ends those that are open. Before, such a connection could hold up the stop or the deploy for up to the Stop wait (30 seconds by default).
-- In Settings › Stores, you can now delete a closed store. Before, this was possible only with the Server API. ([known issue](https://modcron.com/known-issues/latest#issue-158))
-
-### New
-
-- **Linked servers:** you can work on several Modcron servers from one. One server is the controller; the others are its satellites. From the controller, you see, operate, edit and deploy a satellite, with its live view, over an encrypted link. Either server can open the connection, so only one of them has to be reachable. After a cut network or a restart, a link comes back by itself.
-- To link two servers, a person at each server takes part: a link code made on one is pasted on the other, and then both check that the two servers show the same check number. Each satellite says what its controller may do there: up to which level, in which namespaces, and whether it may administer the server. You can unlink on either side at any time. If the other server cannot be reached at that moment, it is told when the two servers reach each other again; where the server on which you unlink opens the connection, it goes on trying for a limited time. To end the link on the other server at once, unlink there as well.
-- A satellite can be set to run only from its controller. If the controller has not been in touch for 60 seconds, the satellite can be used directly again.
-- **Copy between servers:** you can copy a namespace, some of its flows, a store or secrets from one linked server to another. Flows and namespaces arrive in the draft and run after you deploy. They keep their ids, so a second copy, with replace chosen, updates the first. What is there already stays as it is unless you choose to replace it, and you can check a copy first without changing anything. Secrets are copied only between servers that you may administer, and travel sealed. A list on the controller shows the namespaces and flows that you copied: where each one went, and whether it runs there.
-- **Dashboards:** pages of values, charts, tables, pictures and controls, each at its own address `/d/<slug>`. They show live data from messages, nodes, stores, logs, services and the server, also from linked servers. Controls act on the dashboard's own server only. Saving a dashboard publishes it; no deploy is needed.
-- Each dashboard has one kind of access, which you choose under "Who can open it". "Anyone with its link": whoever has a link with a key of this dashboard; this is the default for a new one. "Users": users with Monitor in its namespace, who connect on the page with their name and password. "Public": everybody, but only if the server allows public dashboards (off by default), and only to see values. Whoever has the link can also use the dashboard's controls; a user needs Operate for that. A dashboard key belongs to the dashboard, not to a user: it stays valid when a user is removed. Revoke the key to end that access.
-- Bundles and copies of a namespace bring its dashboards along, without their keys and chart history. In a copy to a linked server, they are published there at once.
-- An import of a store's records can make a new store. It is made whole or not at all.
-- An alarm says when messages that wait at nodes with an Inbox limit hold much of the server's memory, and names the node that holds the most. If it comes, give the server more memory or set a smaller Inbox limit. ([known issue](https://modcron.com/known-issues/latest#issue-116))
-- A stream that waits long for room now says so: its node's alarm names the nodes that hold the memory.
-- In Settings › Plugins, a plugin with a newer version that cannot be installed on this server now says why. The Server API says it, too (`GET /plugins`).
-- In Settings › Services, a service says which of the scopes that you ticked the provider did not give, and when its sign-in has ended. In the Server API, the status of a service has three new fields: `failingSince` and `nextTryAt` while renewing its sign-in fails, and `notGiven`: the scopes that you ticked and the provider did not give.
-- `GET /server` says how much memory the messages at nodes with an Inbox limit hold: `inboxes.withInboxLimitBytes`.
-- For plugin authors: Node API 0.28. Plugins built for Node API 0.27 or older run as before; a plugin built for Node API 0.28 does not load on an older server.
-
-### Changed
-
-- Once a dashboard shows data from messages, its values and charts use up to one sixteenth of the message log's memory, so the oldest traces may go sooner.
-- Replacing a store's records by an import, and emptying a store, now write events.
-- When the saved context cannot be read, no flow runs by itself any more, also not at later starts, until you start it: enable the flow, then resume it. This also starts nodes that you had paused or disabled by hand; to keep one of them off, pause or disable it and start the others one by one. Before, all flows ran again at the next start, with nodes that you had paused or disabled by hand. An alarm counts the nodes that the server holds, and `GET /server` has the field `held` as long as there are any. If you go back to an older version and then forward again, every node can be held once more, also in flows that you have started meanwhile. ([known issue](https://modcron.com/known-issues/latest#issue-153))
-- When the context or the event log cannot be read at a start, the event now has a kind of its own, `context-set-aside` or `events-set-aside`. Before, both had the kind `storage-failed`, and when both came at one start, only one event was recorded. If a flow or a program looks for these events by their kind, add the new ones.
-- Events about users and access keys are now shown only to those who may see the users or keys themselves. When a user or an access key is added, changed or removed, the event log, the log and the live log say so, with names, ids and levels. Before, every key or user with Operate on the whole server could read that. Now it needs Configure on the whole server, and for a dashboard's keys, Configure in the dashboard's namespace. If a program of yours reads these events with an Operate key, give it a key with Configure. ([known issue](https://modcron.com/known-issues/latest#issue-148))
-- When only scripts are busy, the server keeps one of its shared threads free for other work, so scripts share one thread fewer (with four threads: up to a quarter less). While every one of those threads is computing a script, the next script waits for its turn to compute, and its message stays in the inbox; the script that has computed least goes first. ([known issue](https://modcron.com/known-issues/edge#issue-94))
-- A flow with a node that could not be started, because its plugin is missing or disabled or its settings no longer fit, is now shown as failed, and the status of the node is "Not started", with the reason. Before, such a node had no status, and its flow looked healthy. ([known issue](https://modcron.com/known-issues/latest#issue-127))
-- The inbox of such a node can now be cleared with the same action as any other node's, *Clear inbox*. That also deletes the messages kept on disk.
-- A store that cannot write, for example because the disk is full, now says so in an alarm and in its status (Server API: `statusWords`), with the reason and what to do. ([known issue](https://modcron.com/known-issues/edge#issue-139))
-- A store with the setting Writes: Fast now raises an alarm, and says so in its status (Server API: `statusWords`), when some of its latest changes cannot be saved although the disk works. Before, only an event said so. ([known issue](https://modcron.com/known-issues/latest#issue-150))
-- If waiting messages of an inbox that is kept on disk cannot be read when the server starts, the event `messages-lost` names the node and its flow and how many. After a crash, the storage alarm also says how many, for a day. Before, only the server log said so.
-- A stop with `drain` now also works through the messages waiting before a Link Out, so it can take up to the drain time limit (60 seconds by default).
-- A new Link In can show Enabled before it has started, for as long as the deploy waits.
-- At a full memory, a result that is too large and holds up one that fits is now refused after about 2 seconds. Before, it waited out its result wait (30 seconds by default), and was served only if room came meanwhile. The one that is refused can also be the result behind it, when its refusal lets the first one go on.
-- While a large result waits for room in the inboxes, the server can make more short-lived data than before, so Java can have more to clear from memory.
-- A message that waits at a node with an Inbox limit takes some more memory, because the server now counts it.
-- Clear and reset always says how many bytes it discarded. Before, `bytesDiscarded` was `null` when messages waited at a node with an Inbox limit.
-- `GET /stores` and `GET /stores/{scope}/{name}`: `durability` is null for a closed store. Before, it said "safe" there, also for a Fast store.
-- When you have signed a service in again and a node that uses it still has trouble with the old sign-in, the UI now says so, and that the next deploy starts the node again. Discard now says that it does not take the new sign-in back.
-- Store Changed's alarm has new words, also for too many waiting changes and for a loop. It now says first what to do, and its count is brought up to date about once a second. If a flow searches for the old words ("Store Changed missed 5 changes to store orders since …"), change it. ([known issue](https://modcron.com/known-issues/edge#issue-135))
-- The alarm of a trigger that cannot save its state because context is full says first what to do. If a flow searches for the old words, change it.
-- The event for an inbox closed because memory is short now also says how much is on its way to the inboxes. If a flow searches for the old words, change it.
-- When a trigger's message is refused because the memory for inboxes is full, the refusal now says so. Before, it said that the inbox of the next node was closed, also when that inbox was open. The Server API still answers 503 with the code `busy`. If a program searches for "closed for want of memory" in the text, use the code instead.
-- The error of a result refused at a full memory now ends "this result is refused because that lets another result go on". Before, it ended "this result is refused because that makes room for another". If a flow searches for the old words, change it.
-- The error at a Link Out whose Link In is being stopped says "is being stopped". Before, it said "is enabled". If a flow searches for the old words, change it.
-- When a store stays closed because its last write cannot be read and its files could not be copied first, its message now says in fewer words what to do, so that the alarm of a node shows all of that. The alarm can leave out the cause; the store's `statusWords` and the server log have it.
-- "Saved inboxes" in Operate now says that messages can also be set aside because they could not be read. For such a save, the question at Discard says so, too.
-- When you add a service, the types are grouped by the plugin that they come from. In narrow windows, Check, Discard and Versions in Configure show as icons, with their names when you point at them. The UI says "data folder" instead of "data directory".
-- While the server stops, a request on the port for flows that the server refuses before a flow can get it is now answered 503 with `Retry-After`. Before, the sender could get a 404, a 500, or a 503 without `Retry-After`.
-- When a call needs a level on the whole server that you do not have, the refusal now names the level, for example "whole-server Configure". Before, it spoke of a key, although a user can have the level, too.
-
-### Plugins
-
-- **SSH nodes 0.6.6**: SFTP In and SSH In use a changed password from the next sign-in on, without a reset of the node. Before, they kept the old password until the node was reset. While the secret that holds the password is missing or empty, they refuse every sign-in with a password. Connections that are already open stay open until the node is reset. ([known issue](https://modcron.com/known-issues/latest#issue-134))
-- **Standard nodes 0.21.2**: The Script time limit of JS Function no longer counts the time that a script waits for its turn to compute, so a script is no longer stopped only because others are computing. Waiting for a store or a log still counts. With versions before Modcron 27.1.112, nothing changes. ([known issue](https://modcron.com/known-issues/edge#issue-94))
+- New: linked servers. Work on several Modcron servers from one, and copy flows, stores and secrets between them.
+- New: dashboards with live values, charts, tables, pictures and controls, each at its own address.
+- Busy scripts no longer hold up webhooks and schedules.
+- You can import a store file of up to 256 MB when you merge records.
+- To see events about users and access keys, you now need Configure on the whole server.
+- Reliability fixes for rare cases.
 
 ## 27.1.111 - 1 January 2027
 
-If messages with attachments are waiting, let all waiting messages be handled before you update: the update stops the older version, which can lose attachments then. How to do this: https://modcron.com/known-issues/latest#issue-167
-
-If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
-
-If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept. If the last write to a store cannot be read, this version first copies the files of the store to a folder that an event names, and opens the store without this write: keep this folder, too.
-
-Before you update, also check that the disk with the data folder has enough free space. Otherwise, messages that are still waiting can be lost: https://modcron.com/known-issues/latest#issue-155
-
-### Fixed
-
-- Waiting messages now keep their attachments when the server is stopped, restarted or updated. Before, some of them came back without their attachments when the attachments of all waiting messages together were larger than the memory that the server keeps for attachments (setting modcron.attachments.window-bytes, about 26 MB by default when the server has 512 MB of memory). If the data of attachments still cannot be saved, for example because the disk is full, the new event `attachments-lost` says how many messages it concerns, and at which nodes and flows. An alarm says so for a day after the next start. The update itself stops the older version, which can still lose attachments: let all waiting messages be handled before you update. Do the same before you go back to an older version. The event `inboxes-loaded` has new words: if a flow or a program searches for the old ones ("after an unclean stop ("), change it. If the server is killed during the stop, while it saves the attachments, messages can still come back without them. So give the stop enough time: see https://modcron.com/known-issues/latest#issue-160. On a disk with little free space, attachments can still be left out at a stop, and whole messages can be lost, because the server always keeps some of the disk free (how much: see https://modcron.com/known-issues/latest#issue-155). The event `attachments-lost` or `messages-lost` then says how many messages it concerns. So make room on the disk before you stop the server. ([known issue](https://modcron.com/known-issues/latest#issue-167))
+- Reliability fixes for rare cases.
 
 ## 27.1.106 - 1 January 2027
 
-If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
-
-If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept. If the last write to a store cannot be read, this version first copies the files of the store to a folder that an event names, and opens the store without this write: keep this folder, too.
-
-Before you update, also check that the disk with the data folder has enough free space. Otherwise, messages that are still waiting can be lost: https://modcron.com/known-issues/latest#issue-155
-
-### Fixed
-
-- When a start of the server fails because the port of a named socket is in use, the waiting messages that the last stop saved are no longer lost: the next start that succeeds brings them back. The same applies when the server cannot read its running configuration and is stopped again. Before, a later start did not bring them back. On a disk with only a few KB free, a start can still end after it has put the messages back. They cannot be saved again then, and the event `shutdown` says so. In one case, a message is handled a second time: when the server could not delete these saved messages after it had put them back, and a later stop cannot save all waiting messages. ([known issue](https://modcron.com/known-issues/edge#issue-154))
-
-### Plugins
-
-- **SSH nodes 0.6.7** (in the catalogue since 1 January 2027): Only words have changed. The help of the switch for the generated key, and the node log about a key from SSH nodes 0.1 that is still to be moved, now say that a level for the whole server is needed. Before, they said that it takes a whole-server key.
+- Reliability fixes for rare cases.
 
 ## 27.1.104 - 1 January 2027
 
-If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
-
-If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept. If the last write to a store cannot be read, this version first copies the files of the store to a folder that an event names, and opens the store without this write: keep this folder, too.
-
-Before you update, also check that the disk with the data folder has free space and that no other program uses the port of a named socket. Otherwise, messages that are still waiting can be lost: https://modcron.com/known-issues/latest#issue-154
-
-### Fixed
-
-- A store whose last write cannot be read opens without that write, and all its files as they were are kept in a folder. An event names the folder and says how many records that write held; an alarm says it for a day. Before, they were gone, and only the server log said so. In a store with Writes set to Fast, this one write can be a whole import. When the files of such a store cannot be copied first, for example because the disk has no room, the store is not opened: before, it was opened without its last write and nothing was kept. An alarm says so, and its files stay as they are. A start that can copy them opens it. ([known issue](https://modcron.com/known-issues/latest#issue-153))
-
-### Changed
-
-- When a stop could not save all waiting messages, the storage alarm says at the next start how many, for a day; the event `messages-lost` says at which node and flow, and why. Before, only the event and the server log said it, while the server stopped. If the save as a whole fails, for example with a write error, or the server was stopped with the shutdown mode `hard`, there is no such alarm: the event `shutdown` says it.
-- When a node refuses a request body or a message because it needs more working memory than the server can ever give, the memory alarm says so until 10 minutes after the last such refusal. Before, only a message that was refused at the inboxes raised it.
-- Server API: the list of saves that were set aside (GET /inboxes/set-aside) says with `reason` why each is there: `too-large` or `unreadable`.
+- Reliability fixes for rare cases.
 
 ## 27.1.102 - 1 January 2027
 
-Before you update, let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
-
-If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept.
-
-### Fixed
-
-- Stores and context no longer take a value with a field name or a number that the server could not read again. The node reports an error that says why, and what was there before is unchanged. Before, such a value was written. After the next restart, the store then stayed closed, or the server did not start. A store whose last record cannot be read still opens without that record; in a store with Writes set to Fast, records that were written in the same moment are then missing, too, for example a whole import. A flow that wrote such values until now shows this error. ([known issue](https://modcron.com/known-issues/latest#issue-153))
-- When the server stops and a waiting message has such a field name or number in it, only this message is not saved. The event `messages-lost` and the server log name it. Before, all waiting messages could be lost, or the server did not start again. ([known issue](https://modcron.com/known-issues/latest#issue-153))
-- The server starts also when its saved messages, its context or its events cannot be read. What it cannot read is moved to a folder of its own in the data folder and kept; an event and an alarm name the folder. Before, the server did not start. If the context was set aside, no flow runs after this start. To start a flow, enable it and then resume it; this also starts nodes that you had paused by hand. At the next start, all flows run again, these nodes included, unless you keep them off as the known issue says. Context that a newer version has written in a form that this version does not know still stops the start. ([known issue](https://modcron.com/known-issues/latest#issue-153))
+- Reliability fixes for rare cases.
 
 ## 27.1.0 - 1 January 2027
 
-Modcron 27.1.0 has the same changes as 26.12.3122: see the next section.
+- The same changes as 26.12.3122.
 
 ## 26.12.3122 - 31 December 2026
 
-Before you update, export every store with the setting Writes: Fast to which many records were written at once since the server was started. The update stops the server, and these records can be lost then. Import the file after the update, a file of more than 1 MB in parts. How to do this: https://modcron.com/known-issues/latest#issue-150
-
-### Fixed
-
-- A store with the setting Writes: Fast now also saves its records when many are written at once. Before, these records and everything written to the store after them were in memory only, and could be lost when the server stopped. ([known issue](https://modcron.com/known-issues/latest#issue-150))
+- Fast stores now save their records also when many are written at once.
 
 ## 26.12.3117 - 31 December 2026
 
-### Fixed
-
-- When the id of a namespace is changed and deployed, users with a level in it now keep it, as its access keys do. Before, they lost it, and a namespace that was later given the old id counted them as its users. At the first start after the update, users who still have the old id get the new one if the change was made less than 90 days ago (the time that events are kept, unless you changed it); each gets an event. For a namespace that has not been deployed before, see the known issues. Check your users' levels after the update. ([known issue](https://modcron.com/known-issues/latest#issue-138))
-- When a namespace that is not deployed is deleted from the draft, or a restored version replaces the draft, its context is now deleted at once, with the context of its flows and nodes. This cannot be undone: if you need the values, read them before (Server API: GET /context/namespace/{id}, and /context/flow/{id} and /context/node/{id}); an export does not contain them. Before, the context stayed, and a namespace made later with the same ID started with it. A namespace that is not deployed and only gets another ID still keeps its context under the old ID: see the known issues. ([known issue](https://modcron.com/known-issues/latest#issue-145))
-- The alarms of full stores and of logs name a store or a log only to those who may see it. Others read only how many there are. Before, access keys and flows of other namespaces could read these names, too. ([known issue](https://modcron.com/known-issues/latest#issue-144))
-- A namespace that is imported with its context as a new namespace now starts with all of that context, also when the server has no namespace with the old ID. ([known issue](https://modcron.com/known-issues/latest#issue-142))
-- "Sign in again" on a service with its own redirect URL shows the box for the address again, so you can finish the sign-in. Before, the box was missing. ([known issue](https://modcron.com/known-issues/latest#issue-147))
-- The window of a log no longer shows an error when the log has just got a new log id, for example because it was made again under the same name. Before, this could happen under load.
-
-### New
-
-- A new setting, modcron.http.websocket-close-after-unanswered-pings, says after how many pings in a row without an answer a WebSocket connection that a node opens to another server is closed. The default is 10, the number that Modcron 26.12.3113 uses. If another server works but does not answer pings, set it to 0 and restart the server: the connection then stays open, and pings are still sent; a server that has stopped working is then not noticed. Setting modcron.http.websocket-ping-after-silence to 0 also turns the closing off, but then no pings are sent either.
-
-### Changed
-
-- Changing the ID of a namespace to one in which a user already has a level is now refused (409), in a dry run too: change the levels of that user, or choose another ID. Before, the change was made, and that user then had this level in the namespace.
-
-### Plugins
-
-- **S3 storage nodes 0.3.1**: When a web page comes in place of an object, for example the maintenance page of a proxy, Get and Head of the S3 node give an error, and S3 In with Download on tries again later. Before, the page was taken for the object. A web page that has an ETag of its own can still pass Get and Head; the node log then has a warning. ([known issue](https://modcron.com/known-issues/latest#issue-136))
-- **S3 storage nodes 0.3.1**: The S3 nodes no longer take an answer without an ETag for an object. An ETag is the tag that S3 sends with every object. A storage service that sends none no longer works with Get and Head, and with S3 In when Download is on. We know of no such service.
-- **Standard nodes 0.21.1**: JS Function ends a script at its Script time limit also while another script that was ended still waits for the server, for example for a store. Before, endless scripts could then hold up the whole server for minutes. ([known issue](https://modcron.com/known-issues/latest#issue-133))
-- **Standard nodes 0.21.1**: When a script of JS Function has reached its Script time limit and still waits for the server 5 seconds later, the node log has a warning, and the error says at its end how much later the script ended. If a flow expects the error to end right after "The script ran longer than the time limit of … ms", change it.
+- New: a setting for WebSocket connections to servers that do not answer pings.
+- Users keep their access when the ID of a deployed namespace changes.
+- "Sign in again" now works for services with their own redirect URL.
+- A namespace that you import with its context now keeps all of it.
+- The S3 nodes no longer take a web page for an object.
+- Reliability fixes for rare cases.
 
 ## 26.12.3113 - 31 December 2026
 
-### Fixed
-
-- On a wss:// connection that a node opens to another server, the last message is no longer lost when that server sends it and then ends the connection without a closing message. ([known issue](https://modcron.com/known-issues/edge#issue-14))
-- A trigger that is reset at the very moment its start is refused, or while it crashes, runs afterwards. Before, a reset at the moment of a refused start could leave it not running, without an alarm. ([known issue](https://modcron.com/known-issues/latest#issue-91))
-- An edit that you saved is no longer replaced by an older copy of the flow when a change made elsewhere shows up late. ([known issue](https://modcron.com/known-issues/latest#issue-119))
-- An edit whose save failed stays on the page as not saved, and the UI saves it again later. Before, it could disappear without a message. ([known issue](https://modcron.com/known-issues/latest#issue-107))
-- A deploy that changes only Own thread of a node now restarts the node, as other setting changes do. Before, the change was deployed but did not take effect. A message that the node is working on and that takes longer than the stop wait leaves by the error output and is not handled again. ([known issue](https://modcron.com/known-issues/latest#issue-101))
-- A node with Own thread set to Auto that worked on a message for more than about a second no longer keeps that message in memory, with its attachments, after handling it. ([known issue](https://modcron.com/known-issues/latest#issue-118))
-- After the password or another secret field of a service is corrected, the next deploy starts again the nodes that use the service and were Hard failed or had an alarm because of it. Before, the deploy said "Nothing had changed", and they needed a reset. After you correct a secret that a field of a node names with {{secrets.name}}, reset the node if it is Hard failed or has an alarm.
-- After the disk with the data folder was full, a store takes writes again by itself once there is room, at the next write or within about 30 seconds. Before, it took none until the server was restarted, and what a Fast store took from then on was lost at the restart. If the server is stopped while the disk is still full, what a Fast store took since is still lost; the server log says how many changes. ([known issue](https://modcron.com/known-issues/latest#issue-132))
-- A node that waits for a lot of memory now gets it when it becomes free during the wait. Before, the node could be told that this server cannot give it that much at all.
-- A node is started again also when the text of its own error cannot be read. Before, it could stay not running, and the message it was working on could be lost; now that message leaves by the error output.
-- A trigger that is enabled while it is still being disabled runs afterwards.
-- A WebSocket connection that opens at the very moment its trigger is reset, disabled or stopped is now closed with code 1013 (try again later) and can connect again at once. Before, it could stay open without the flow knowing of it.
-- With a raised body limit (modcron.http.flow-body-bytes), a request body that is too large only while another one is being received is answered 503 with Retry-After. Before, it was wrongly answered 413. A body that can never fit still gets 413, and the answer now names how large a body can be.
-- When a deploy deletes a node while it sends a large result in parts, the log of the node says how many messages were sent and that the rest were not. Before, it could say nothing.
-- A trigger whose start is refused again and again for the same reason writes one alarm event while the alarm stands. Before, it could write one for each try.
-- The event log no longer shows a node as an access key or a user when its name looks like the label of one. Events that an older version has kept stay as they are.
-- The status line of a node is also cleared when a Control node resets or disables the node.
-- When an access key may not read or change something in Settings, the UI names the highest level of the key and the namespaces in which it has it. Before, it named one level as if the key had it everywhere. A tab that could not read its list offers no editing.
-- Under "Service endpoints", Monitor shows the reason of a failed endpoint once. Before, it stood there twice.
-- In the light theme, a tick box that is not ticked is no longer filled dark.
-- In Settings › Services, a service that cannot refresh its token says so once, with the reason, since when and, while it lies ahead, the next try. Before, the same failure stood there up to three times.
-
-### New
-
-- Flows can write logs. The new node Log writes entries to a log, as text or JSON, and the new trigger Log Follow starts a flow for each new entry. Native Function can write to a log with flowLog("name").write(…). In Settings › Logs, you make a log and see its entries; a window that you can keep open beside the canvas shows them live. The server keeps a log in files, by default for 30 days and up to 100 MB, or in memory only; then it is gone when the server stops. If you go back to Modcron 26.12.3101 or earlier, a flow with one of these nodes does not deploy there (from the code, not run).
-- You can sign in to an MCP server at its provider (OAuth). Modcron finds the provider from the address of the MCP server service, and registers itself there if you leave the client id empty and the provider allows it. Before the provider's page opens, a dialog shows its address and lets you choose the scopes and, if the provider offers it, whether Modcron renews the sign-in by itself. Settings › Services then shows the scopes that you allowed. Set "How to sign in" of the service to "Sign in", deploy, then press Sign in in Settings › Services. This needs MCP plugin 0.4.0: it comes with the image; without the image, update it in Settings › Plugins. We have tried it with our own test providers only, not with a real one.
-- The new setting modcron.oauth.allow-private-addresses allows a service at a public address to sign in at a provider at a private address. It is off by default. Behind an outbound proxy, which addresses are reached is the proxy's own rule.
-- The Server API has the new call POST /services/{scope}/{name}/sign-in/prepare. The status of a service also gives scopes and renews, and GET /server gives features.
-- The Server API has new calls under /flow-logs and /stream/flow-logs: they make, change, empty and delete logs, and list, read, search, download and follow them.
-- For plugin authors: Node API 0.27.
-
-### Changed
-
-- Unsaved edits belong to their connection: when you disconnect, or connect with another key or to another server, the UI drops them. Before, an edit could be saved to the server that you connected to next. Wait until the mark says "saved" before you disconnect. ([known issue](https://modcron.com/known-issues/latest#issue-117))
-- A WebSocket connection that a node opens to another server is closed and opened again when that server no longer answers pings and nothing else comes from it for at least 5 minutes. Before, a server that hung was not noticed. This can also happen with a server that works but has stopped answering pings; what it sends until the node has connected again is lost. To turn this off, set modcron.http.websocket-ping-after-silence to 0 and restart the server; a connection whose other server is gone can then stay open unnoticed. ([known issue](https://modcron.com/known-issues/edge#issue-15))
-- The wss:// connections of nodes now use Modcron's own WebSocket code, as ws:// connections have since Modcron 26.12.3100. The setting modcron.http.websocket-client applies to both: if you have set it to modcron yourself, it now applies to wss:// connections too. If another server does not work with it, set modcron.http.websocket-client to java. With java, the last message before the end of a connection can still be lost.
-- After only a secret of a service was changed and no node has to be started again, the next deploy says so and names the service, instead of "Nothing had changed". If a script looks for those words, change it.
-- While a node waits for a lot of memory, the server runs a full garbage collection about a second into the wait, as before, and now again about every 5 seconds, or less often where one takes long. Each one holds up the whole server for a moment.
-- When the server closes the WebSocket connection of a program because it cannot send it a message, the reason says which of three things it was: no memory for the message, too much already waiting, or a message that is too large. The server log says the same with the sizes. If a program acts on the old reason, change it. ([known issue](https://modcron.com/known-issues/edge#issue-104))
-- All messages that ask for more memory now name the setting. The alarms for a loop, for full inboxes and for refused outgoing connections, and the draft check's warning about a loop have clearer words. The alarm for a message that is larger than all the inboxes may hold says that it ends 10 minutes after the last such refusal. If a flow or an alarm filter compares these texts, adapt it.
-- When you import a file into a store that is empty or has only blank lines, the UI says at once: "This file has no records: nothing to import."
-- If the Java option jdk.internal.httpclient.disableHostnameVerification is set, the server log says at the start that the server does not check whether the certificate of another server is for its name. The server reads this option once, before it loads plugins: a plugin that sets it later no longer changes the check for the wss:// connections of nodes. Remove the option unless you need it.
-- When Modcron cannot renew a sign-in, the error says "Refreshing the token of … fails (…). Modcron tries again by itself." Before, it said "Refreshing the token of … has failed since <time> (…); it is tried again from <time>." The alarm "A service cannot refresh its sign-in token" still says since when. If a flow searches for the old words, change it.
-
-### Plugins
-
-- **Bridge plugin 0.7.6**: When the server has no memory to send a message on to the other end, Bridge Status says "the server has no memory to send now" instead of saying that the connection closed. The connection is still ended and opened again. A server that opens the connection to the other end shows the new words with Modcron 26.12.3100 or later; a server that waits for the connection still says that it closed.
-- **Email plugin 0.4.2**: When the mail server refuses the sign-in, Mail In goes on by itself once the account is corrected, without a reset or a deploy. Before, it ended its polling after 5 refused sign-ins and needed a reset. It now spreads the 5 tries over about 8 minutes instead of 40 seconds, so after a short refusal it can take almost 3 minutes longer until it goes on. If the account was right all along, reset the node. ([known issue](https://modcron.com/known-issues/edge#issue-113))
-- **FTP nodes 0.3.2**: When the FTP server refuses the sign-in, FTP In goes on by itself once the password in the service is corrected, or set if it was missing. Before, it ended its polling after 5 refused sign-ins and needed a reset. It now spreads the 5 tries over about 22 minutes instead of 4 minutes when it checks every 60 seconds, and keeps trying when it checks every 150 seconds or more. If the password was right all along, reset the node. ([known issue](https://modcron.com/known-issues/edge#issue-113))
-- **Google plugin 0.6.2**: Gmail In, Google Calendar In and Google Drive In go on by themselves once you have signed in to the service again, also when Google had refused the sign-in and they had ended their polling. Before, they then needed a reset. They now spread the 5 tries over about 22 minutes instead of 4 minutes with an interval of 60 seconds, and do not end their polling with 150 seconds or more. The alarm for this no longer begins with "Polling has stopped". If a flow looks for those words, change it. ([known issue](https://modcron.com/known-issues/edge#issue-113))
-- **MCP plugin 0.4.0**: The new trigger MCP Bridge offers tools of another MCP server on one of your MCP endpoints, and every call goes through your flow. Only the tools that you tick are offered. MCP Call can take the tool to call from the message.
-- **MCP plugin 0.3.3**: MCP Call no longer calls a tool twice when a stop, a deploy or a plugin update comes while it waits to close the session with the MCP server. Update when no MCP Call node is calling a tool: otherwise the tool can be called once more. ([known issue](https://modcron.com/known-issues/edge#issue-100))
-- **Microsoft 365 plugin 0.7.2**: The Microsoft 365 triggers go on by themselves once you have signed in to a signed-out service again. Before, they became Hard failed and needed a reset. If a trigger is Hard failed already when you update, reset the node after it. ([known issue](https://modcron.com/known-issues/latest#issue-114))
-- **Microsoft 365 plugin 0.7.2**: Microsoft Mail no longer adds the first files to a draft twice when a stop, a deploy or a plugin update comes while it waits between two files. The message leaves by the error output, which says how many files were added. Update when no Microsoft Mail node is adding files: if the update comes in such a wait, the first files are added once more. ([known issue](https://modcron.com/known-issues/edge#issue-100))
-- **Microsoft 365 plugin 0.7.2**: Microsoft Files refuses some names and destination folders from a message that would leave the chosen folder. Before, it passed them on. ([known issue](https://modcron.com/known-issues/latest#issue-31))
-- **Microsoft 365 plugin 0.7.2**: Mail In, Files In, Calendar In, Contacts In and To Do In keep trying, with their alarm on, while Microsoft cannot be reached or something has to be changed, and go on by themselves once that is put right. Before, they could end their polling after repeated failures. Only a refused sign-in can still end the polling, and only with an interval under 150 seconds; they then go on by themselves once you have signed in to the service again.
-- **RSS nodes 0.2.0**: Feed In keeps trying, with its alarm on, while the feed cannot be reached or something has to be changed, and goes on by itself once that is put right. Before, it could end its polling after repeated failures. Only a refused sign-in (401) can still end the polling, after 5 tries and with Check every at 1 or 2 minutes; Feed In then goes on by itself once the Feed sign-in service is corrected. If the sign-in was right, reset the node.
-- **S3 storage nodes 0.3.0**: When the storage service answers with a web page, or with something else that is not its own answer, List, Copy, Put and Delete of the S3 node and the end of an upload in parts give an error, and S3 In raises its alarm and tries again. Before, the S3 nodes could take such an answer for an empty bucket or for a success. A blank answer to Copy, or to the end of an upload in parts, still counts as done. An answer to Put or Delete that has a body is now an error, also with status 200. ([known issue](https://modcron.com/known-issues/latest#issue-98))
-- **S3 storage nodes 0.3.0**: When a stop, a deploy or a plugin update cuts an upload in parts while the S3 node waits to try a part again, the node tries to give this upload up at the storage service. Before, its parts stayed there, and Amazon S3 charges for them. If the service does not answer, they can still stay. Parts that older versions left at the service stay there: look for unfinished uploads there and stop them.
-- **S3 storage nodes 0.3.0**: S3 In keeps trying, with its alarm on, while the storage service cannot be reached or something has to be changed, and goes on by itself once that is put right. Before, it could end its polling after repeated failures. Only a key that the service refuses with 401 can still end the polling, after 5 tries and with a check interval under 150 seconds; S3 In then goes on by itself once the secret key in the service is corrected. If you correct the access key ID, deploy. If the keys were right, reset the node.
-- **Standard nodes 0.21.0**: When you turn Keep messages while away off, MQTT In at QoS 2 no longer deletes the messages that it has stored on disk and that still wait for the flow. They go to the flow at the next connect. A message that the flow has already taken can then arrive twice. If you turn the setting off to get rid of old messages: those now reach the flow. ([known issue](https://modcron.com/known-issues/latest#issue-103))
-- **Standard nodes 0.21.0**: HTTP Request no longer fails again and again with "header parser received no bytes" when it calls a server that closes the connection after each answer without saying so. After the first call that fails in this way, it opens a new connection for every call to that server. The call that failed is not sent again: check at the server whether it was carried out. ([known issue](https://modcron.com/known-issues/latest#issue-124))
-- **Standard nodes 0.21.0**: When memory is nearly full, a JS Function script no longer waits at its start until Java has finished a full garbage collection.
-- **Standard nodes 0.21.0**: JS Function can write to a log: flowLog('name').write(entry) adds an entry. The new field Logs lists the logs that the script may write to.
-- **Standard nodes 0.21.0**: The alarm and the error lines in the node log of MQTT In about a message that is too large for this server say "can never fit" instead of "can never be taken". If you search logs or alarms for the old words, change the search.
-- **Standard nodes 0.20.0**: MQTT In and MQTT Out go on by themselves after a refused sign-in, once you have corrected the password in the service. They try 5 times in about 6 minutes and then stop trying, because more tries could lock the account; an alarm says what to do. If you correct the user name, deploy. If both are right, reset the node. ([known issue](https://modcron.com/known-issues/latest#issue-21))
-- **Standard nodes 0.20.0**: When the broker refuses the Client id or a subscription, MQTT In no longer fails. It keeps trying, with its alarm on, and goes on once the broker accepts it. ([known issue](https://modcron.com/known-issues/latest#issue-21))
-- **Standard nodes 0.20.0**: At QoS 1 and 2, a message that is larger than the server's connections memory can give one connection (about 31 MB with 512 MB of memory) no longer holds up the messages behind it. MQTT In acknowledges and drops it, with an error in the node log and an alarm. Before, with Keep messages while away, the broker kept such a message. To receive it, give the connections more memory (modcron.connections.memory). ([known issue](https://modcron.com/known-issues/latest#issue-19))
-- **Standard nodes 0.20.0**: After a change of the Client id or the broker address, MQTT In at QoS 2 hands the messages that it still had on disk to the flow. This needs one start of standard nodes 0.20.0 before the change. If you change the Client id back later, messages published in between arrive twice. ([known issue](https://modcron.com/known-issues/latest#issue-20))
-- **Standard nodes 0.20.0**: MQTT In hands over QoS 2 messages kept from an earlier session in the order in which they came. Those that standard nodes 0.19 had already set aside have no order among themselves. If you update from standard nodes before 0.19.0, do it at a quiet time: QoS 2 messages that MQTT In holds at that moment can be lost one last time. ([known issue](https://modcron.com/known-issues/latest#issue-88))
-- **Standard nodes 0.20.0**: With Keep messages while away, a QoS 2 message that the flow is still working on no longer arrives twice when the broker refuses the sign-in and you then correct the password. ([known issue](https://modcron.com/known-issues/latest#issue-120))
-- **Standard nodes 0.20.0**: When you turn Keep messages while away off, QoS 2 messages that were set aside in an earlier session go to the flow. Before, they were deleted. Those of the current session that still wait are deleted, as before.
-- **Standard nodes 0.20.0**: HTTP In, HTTP Stream In, WebSocket In, MQTT In, Transform, Attachments and HTTP Request keep a JSON number that is too large for a 64-bit float, such as 1e400, as the text of its digits, and the node log says so. Before, it became the text "Infinity". ([known issue](https://modcron.com/known-issues/latest#issue-57))
-- **Standard nodes 0.20.0**: CSV keeps a number that is too large for a decimal value, such as 1e400, as text, and reads one that is too small as 0. Such numbers no longer make Filter or List work for a long time. When Filter compares such a text as a number, or List adds it up, the message leaves by the error output; before, Filter passed it. To handle such rows, connect the error output of that node. ([known issue](https://modcron.com/known-issues/latest#issue-83))
-- **Standard nodes 0.20.0**: When Transform parses a very large text as JSON, the node waits for memory or refuses the text with an error. Before, the server could run out of memory.
-- **Standard nodes 0.20.0**: A value from a message that a flow puts inside the quotes of a header parameter, such as filename="{{payload.name}}", can no longer change the rest of that header, in HTTP Request and in the answers of HTTP In. If you escaped such values yourself there, remove that. Keep your own escaping everywhere else in a header. ([known issue](https://modcron.com/known-issues/latest#issue-115))
-- **Standard nodes 0.20.0**: WebSocket In in connect mode always tries to connect again after a lost connection. Before, it could stop trying on a server under heavy load.
-- **Standard nodes 0.20.0**: HTTP In, HTTP Stream In and WebSocket In always refuse a JSON body or message that is larger than all the inboxes may hold as one that can never fit. Before, the sender was sometimes told to try again later.
-- **Standard nodes 0.20.0**: At QoS 1 and 2 without Keep messages while away, MQTT In says at its start that messages held by the broker are lost whenever the connection closes, and an alarm says how many were waiting. It also warns in the node log when the broker completes QoS 2 messages that the node does not have; that warning can also count a message that the flow has already taken.
-- **Standard nodes 0.20.0**: WebSocket In in listen mode closes a connection with code 1009 (message too big) instead of 1013 (try again later) when a message can never fit this server. If a program acts on the close code, check it.
-- **Standard nodes 0.20.0**: Alarms and log lines say "the flow has no room" instead of saying that the flow is backed up or busy, and the setting of WebSocket In for this case is called When the flow has no room. If you search logs or alarms for the old words, change the search.
-- **Standard nodes 0.20.0**: File Read, and HTTP Request when the answer says its length, hold the bytes once instead of twice while they read them.
-- **Standard nodes 0.20.0**: JS Function uses GraalVM JavaScript 25.0.5.1 (before: 25.0.1).
-- **Standard nodes 0.20.0**: JS Function on Intel Macs: the plugin no longer carries GraalVM's native helper library there. We did not try an Intel Mac.
-- **Telegram plugin 0.4.0**: With Split long text on, the Telegram node no longer sends the first parts of a long text twice when a stop, a deploy or a plugin update comes while it waits between two parts. The message leaves by the error output, which says how many parts were sent. Update when no Telegram node is sending a long text: if the update comes in such a wait, the first parts are sent once more. ([known issue](https://modcron.com/known-issues/edge#issue-100))
-- **Telegram plugin 0.4.0**: Telegram In keeps trying, with its alarm on, while Telegram cannot be reached or something has to be changed, and goes on by itself once that is put right. Before, it could end its polling after repeated failures. Only a refused bot token (401) can still end the polling, after 5 tries over almost 9 minutes; Telegram In then goes on by itself once the bot token in the service is corrected. If the bot token was right all along, reset the node.
+- New: flows can write logs, with the nodes Log and Log Follow.
+- New: sign in to an MCP server at its provider (OAuth).
+- New: MCP Bridge offers the tools of another MCP server on your own MCP endpoint.
+- Mail, FTP, MQTT, Google and Microsoft 365 triggers go on by themselves after you correct a sign-in.
+- HTTP Request works better with servers that close the connection after each answer.
+- Reliability fixes for rare cases.
 
 ## 26.12.3101 `latest` - 31 December 2026
 
-### Fixed
-
-- An import into a store that replaces its records no longer empties the store when no record would be written: the file is empty, has only blank lines, or holds only records past their forgetAt time. The import is refused, with the Server API (400) and in the UI, and the store stays unchanged. To empty a store with the Server API, use POST /stores/{scope}/{name}/empty.
-
-### Changed
-
-- The Server API now refuses an import of up to 1 MB into a store with 415 when it is sent as a web form, as curl does with -F, and with --data-binary or -d when you give it no Content-Type. Before, it answered 200 and imported nothing, and with mode=replace it emptied the store. A script that sends the file as a web form now gets an error: send it with the header Content-Type: application/x-ndjson.
-
-### Plugins
-
-- **Airtable plugin 0.2.0** (in the catalogue since 31 December 2026): The Airtable nodes refuse an answer of more than 60 MB with an error. Before, such an answer could still arrive, but a very large one could make the server run out of memory. ([known issue](https://modcron.com/known-issues/edge#issue-84))
-- **Airtable plugin 0.2.0** (in the catalogue since 31 December 2026): Airtable In keeps trying, with its alarm on, while Airtable cannot be reached or something has to be changed, and goes on by itself once that is put right. Before, it could end its polling after repeated failures. Only a refused token can still end the polling, and only with an interval under 150 seconds; Airtable In then goes on by itself once the token in the service is corrected. If the token was right all along, reset the node. If you update from Airtable plugin 0.1.3 or earlier, do it when no Airtable node is creating records: otherwise that message can be sent once more.
-- **HubSpot plugin 0.2.0** (in the catalogue since 31 December 2026): The HubSpot nodes refuse an answer of more than 60 MB with an error. Before, such an answer could still arrive, but a very large one could make the server run out of memory. ([known issue](https://modcron.com/known-issues/edge#issue-84))
-- **HubSpot plugin 0.2.0** (in the catalogue since 31 December 2026): HubSpot In keeps trying, with its alarm on, while HubSpot cannot be reached or something has to be changed, and goes on by itself once that is put right. Before, it could end its polling after repeated failures. Only a refused token can still end the polling, and only with an interval under 150 seconds; HubSpot In then goes on by itself once the token in the service is corrected. If the token was right all along, reset the node.
-- **Notion plugin 0.2.0** (in the catalogue since 31 December 2026): The Notion nodes refuse an answer of more than 60 MB with an error. Before, such an answer could still arrive, but a very large one could make the server run out of memory. ([known issue](https://modcron.com/known-issues/edge#issue-84))
-- **Notion plugin 0.2.0** (in the catalogue since 31 December 2026): Notion In keeps trying, with its alarm on, while Notion cannot be reached or something has to be changed, and goes on by itself once that is put right. Before, it could end its polling after repeated failures. Only a refused token can still end the polling, and only with an interval under 150 seconds; Notion In then goes on by itself once the token in the service is corrected. If the token was right all along, reset the node. If you update from Notion plugin 0.1.2 or earlier, do it when no Notion node is creating a page or appending blocks: otherwise that message can be sent once more.
-- **Standard nodes 0.20.2** (in the catalogue since 1 January 2027): For Modcron before 26.12.3113: the corrections of standard nodes 0.21.0 and 0.21.1. When you turn Keep messages while away off, the QoS 2 messages that MQTT In has stored on disk and that still wait go to the flow at the next connect; before, they were deleted. After the first call that fails with "header parser received no bytes", HTTP Request opens a new connection for every call to that server. In JS Function, a script no longer waits at its start until Java has finished a full garbage collection, and endless scripts no longer hold up the whole server for minutes. Some words in alarms, errors and the node log have changed: see the lines of standard nodes 0.21.0 and 0.21.1 under Modcron 26.12.3113.
-- **UniFi plugin 0.2.1** (in the catalogue since 31 December 2026): When the UniFi console refuses the API key, UniFi In goes on by itself once the key in the service is corrected, without a reset or a deploy. Before, it ended its polling after 5 refused tries and needed a reset. With a poll interval under 150 seconds, it now spreads the 5 tries over a longer time (about 9 minutes at 10 seconds); at 150 seconds or more, it keeps trying. If the key was right all along, reset the node. ([known issue](https://modcron.com/known-issues/edge#issue-113))
+- Importing an empty file no longer empties a store.
+- Server API: a store import sent as a web form is refused. Send it as `application/x-ndjson`.
+- Airtable, HubSpot, Notion and UniFi triggers go on by themselves after you correct the key.
 
 ## 26.12.3100 - 31 December 2026
 
-### Fixed
-
-- A service that signs in with OAuth stays signed in when the provider's token endpoint answers "try again later" or is down, or when the client secret is wrong. The server tries again, with an alarm, and asks for a new sign-in only when the provider says that the sign-in is no longer valid. A service that was already signed out needs one more sign-in.
-- When the container's thread limit is reached, the Server API and the UI answer again by themselves once threads are free. Before, they did not answer again.
-- Messages that another server sends right after a ws:// connection opens are no longer lost when that server then ends the connection at once. Messages can still be lost on wss:// connections, on connections that a plugin opens with a client of its own, and on servers whose WebSocket client is set to java. ([known issue](https://modcron.com/known-issues/edge#issue-14))
-- A save in Saved inboxes is no longer refused with a far too large size when many of its messages come from one large message, for example the parts of a Split. If a save was refused before, press Restore again; the update alone does not restore it.
-- A message is no longer interrupted by the time limit of the message before it.
-- HTTP In no longer refuses a large body with 503 because the body of the same sender's last request is still being counted. With a raised body limit (modcron.http.flow-body-bytes), a body sent right after another one could also be refused with a wrong 413 ("Body too large"); that is corrected too.
-- A number that is too large for a 64-bit float, such as 1e400, is kept as the text of its digits when it is written to a store by the Server API or by an import. Before, it was stored as the text "Infinity" or "-Infinity", without a warning. The server log now names it, at most once a minute per store. Values already stored as "Infinity" or "-Infinity" stay as they are: write them again.
-- Waiting messages that a restart puts back into the inboxes no longer take up to twice the memory they took before. We saw this with the parts of large arrays.
-- When nodes wait for each other's room, the server ends the standstill also when one of them waits for an inbox that is closed.
-- After five refused saves in a row, the UI no longer writes another person's older value over their newest one when it saves again, and no longer brings back a node that they removed.
-- An exception that ends a thread is written to the server log with its class and stack trace, but without its text, which can contain message content. The full text is logged only when modcron.failure-detail is set to debug.
-- When the server cannot create a thread to start a node again, it tries again, and the node has an alarm meanwhile. Before, the node was not started again. The issue was seen only in our own tests.
-- A node that ignores its time limit no longer keeps its TCP connections and scripts open: they are ended when a new worker takes its place.
-- The UI downloads attachments with %, ; or / in their name. Before, the download failed or the name was cut. A browser may save a / as another character: Chromium saves a/b.txt as a_b.txt.
-- The canvas in Configure no longer moves by itself after your own edit, also when the window changes its size. A locked view keeps its place when you reload the page.
-- When a WebSocket path or its port already has as many connections as it may have, a further caller is always refused with 503 before the connection opens. Before, some callers that came at the same moment got a connection that the server closed again at once (code 1013).
-- After the id of a namespace is changed, a key for that namespace still sees its older recent messages and "Would have received" samples.
-
-### New
-
-- Nodes open ws:// connections with Modcron's own WebSocket code; fewer connections are refused for memory. The new setting modcron.http.websocket-client (modcron or java) switches back to Java's code with java, for the next connection and without a restart. A server with modcron.http.websocket-keep-early-messages set to false stays on java until the new setting is set.
-- For plugin authors: Node API 0.25. Plugins built for Node API 0.24 or older run as before; a plugin built for Node API 0.25 does not load on an older server.
-- For plugin authors: on a WebSocket connection that a program has opened to the server, trySend answers NOT_OPEN when there is no memory for the frame, because the server then closes that connection. On connections that a node opens to another server, it answers NO_ROOM. This differs from the documentation of Node API 0.25, which names NO_ROOM for both kinds of connection.
-- The check of a draft warns when a name in a key-value field, such as a header, has no value. The deploy is still possible.
-- A node whose large result, sent on in parts, waits a long time for room raises an alarm. The alarm says since when it waits and how much the inboxes hold.
-- A new alarm, threads, is raised when the operating system or the container refuses the Server API a thread; it ends after a minute without a refusal.
-- Server API: GET /messages/{id}/attachment?name= returns an attachment whatever its name. Before, an attachment with a / in its name could not be fetched.
-- Under "Service endpoints", Monitor shows the status line that a service gives, for example a Bridge pairing: "Not paired yet: paste a pairing code on this service, or make one here".
-- For plugin authors: with NodeHarness.holdOutput, a test can hold an output of a node, so that the inboxes fill, and check how the node answers when the flow has no room.
-
-### Changed
-
-- An update of a plugin starts its nodes that are Hard failed; before, they stayed Hard failed until somebody reset them, or changed them and deployed.
-- When a node replaces an attachment by another one with the same name, its log says so, once while the node runs. ([known issue](https://modcron.com/known-issues/edge#issue-2))
-- When messages arrive on hundreds of ws:// connections faster than a flow can handle them, Modcron's own WebSocket code keeps connections open that Modcron 26.12.0 closed for want of memory. As more messages then come in, requests to other flows can be refused (503) for moments, more often than in Modcron 26.12.0: in our test on one machine, with 300 connections and 512 MB of memory, 96 of 1,600 with Modcron 26.12.3100, 5 of 1,600 with Modcron 26.12.0, and 23 of 1,600 with Modcron 26.12.3100 and Java's code. At a steady load, none were refused in any of the three. To go back to Java's code, set modcron.http.websocket-client to java. Messages that another server sends right after a ws:// connection opens can then be lost if that server ends the connection at once, without a closing message.
-- With Modcron's own WebSocket code, an opening fails with a reason if the other server answers with more than about 25,000 characters in its Sec-WebSocket headers. If the other server breaks the WebSocket protocol, the connection ends without a closing message.
-- When a node is stopped in the middle of a message, that message's error now says that what the node was doing may have been carried out, and to check before you send the message again.
-- When only a part of a large result can be sent on and nothing is connected to the node's error output, the node counts an unhandled error. Before, only its log said so.
-- When a node crashes or fails to start, its log also shows the stack trace of the error.
-- In a container with a low thread limit, the Server API uses at most three quarters of the threads that the container permits. A value set in modcron.http.api-threads is not lowered; if it is above what the container leaves free, the server says so at the start, Settings › Server shows a warning under the setting, and GET /settings has it in the new field warning.
-- Server API: a trigger run by hand with a message that can never fit in the inboxes answers 413 (too-large) instead of 503. A trigger that does its own work when it is run by hand, such as Schedule, MCP Tool or Agent Tool, answers 503 with Retry-After when there is no room now, and 413 when there can never be; before, both were 500. A script that retries on 503 now gets the 413 instead.
-- When WebSocket Out sends to connections that nodes have opened to another server (the path is a ws:// or wss:// address) and there is no memory for the message, the node log says so and names the setting, modcron.connections.memory. Before, it said that the connections were closed or too slow.
-- When Link Out hands over a message that can never fit in the inboxes, its error says so, with the size of the message and the limit. Before, it said that the server is low on memory.
-- At the start, the lines "Server API" and "Webhook address" in the console show the public addresses, if they are set, and the local ones after "Or:".
-- In a namespace with 500 nodes or more, the canvas draws only the nodes that are in view. If you are typing in a Text there and it moves out of view, its editor closes; your words are saved.
-- When a key is refused for its level, the message says in which namespace the key has its highest level, and who can change that.
-- Server API: a 400 for a body or parameter of the wrong form names the field and what it must be, for example "Field 'namespaceIds[0]' must be text.", instead of Java class names.
-- An update of a listed plugin right after a start waits up to 10 seconds for the catalogue, instead of asking GitHub, which allows only a limited number of requests.
-- Under "Service endpoints", Monitor lists endpoints with the state "Failed" first.
-- When a deploy is refused because messages wait for a node that was removed, the message names the field that decides about them: the field resolution of each entry in inboxPieces.
-- In narrow windows, the buttons beside the namespace tabs show as icons. Operate's Reset counters buttons stay on one line, and a tab keeps its width when you point at it.
-- In Operate, the panel of an opened node shows the node's alarm at the top.
-- While a deploy waits for nodes to finish, the bar and the result card name each node with its flow, for example "Script 1 in Billing".
-- Settings › Server shows large numbers with a thousands separator, for example 16,384; the byte counts in brackets have none.
-- The error after a wait for room writes out the time and the number of messages, for example "30 seconds" and "6,441 messages".
-- Most messages that ask for more memory now name the setting: MODCRON_HEAP with the image, -Xmx without it. The alarm of a node that refuses TCP connections because there is no memory for them begins with what to raise. If a flow or an alarm filter compares these texts, adapt it.
-- The error for a stream piece that is too large for the inboxes gives the sizes in MB, for example "a message of 1.9 MB", instead of in bytes.
-- For plugin authors: in tests with NodeHarness, a node's ws:// connections use Modcron's own WebSocket code, as on a server. To test with Java's, call webSocketClient("java") on the harness builder.
-
-### Plugins
-
-- **Bridge plugin 0.7.5**: A new pairing code that has already expired is refused as soon as you paste it, and an earlier pairing goes on as it was. Before, pasting such a code could end a working pairing. The message gives the expiry of the code and the time of this server, so that you can see a wrong clock.
-- **Bridge plugin 0.7.5**: An Unpair that you make while a connection is opening now reaches the other end, and that connection does not come up.
-- **Bridge plugin 0.7.5**: When a newer connection replaces an open one, Bridge Status says down, with the reason "replaced by a newer connection", and then up. Before, it said up twice. A flow that raises an alarm on "down" now also sees this short "down". If it should not raise an alarm then, let it ignore a "down" with that reason.
-- **Bridge plugin 0.7.5**: When the other end refuses a pairing code as already used or expired, the node log says so.
-- **Email plugin 0.4.1**: Send Email no longer says that the user or password is wrong when the mail server only cannot check the sign-in at the moment.
-- **Email plugin 0.4.1**: While it waits, Mail In looks for new mail every minute instead of every five, also when the mail server has announced none. This way, it also notices sooner that the server no longer answers.
-- **FTP nodes 0.3.0**: FTP In no longer gets stuck after the FTP server has refused to list its folder several times. The update also frees a node that is stuck already, without a reset or a restart.
-- **FTP nodes 0.3.0**: FTP In keeps trying, with its alarm on, while the server cannot be reached or refuses what it asks, and goes on by itself once that is put right. Before, it stopped polling after 5 failures. It still stops after 5 refused sign-ins in a row. Then correct the sign-in and reset the node.
-- **GPIO plugin 0.2.3**: When a line or device is already taken, the refusal says first who holds it and what to do, so that the alarm shows it.
-- **Google plugin 0.6.1**: Gmail In, Google Calendar In and Google Drive In go on by themselves after you sign a signed-out service in again. In Google plugin 0.6.0, they ended their polling after 5 polls and needed a reset. After 5 refused sign-ins (Google itself refuses them), a trigger still ends its polling: then sign the service in again and reset the node.
-- **Google plugin 0.6.0**: Gmail In, Google Calendar In and Google Drive In no longer lose mail or changes while Google refuses every call for a time. Before you update: if a Gmail In is Hard failed, follow the way out of the known issue first. The update does not bring back a place that is already deleted. ([known issue](https://modcron.com/known-issues/edge#issue-102))
-- **Google plugin 0.6.0**: Google Drive In no longer loses changes when Google refuses the saved page token for a short time.
-- **Google plugin 0.6.0**: Gmail In, Google Calendar In and Google Drive In keep trying, with their alarm on, when Google cannot be reached or refuses a request. They stop only after 5 refused sign-ins, with the alarm "Polling has stopped". Then sign the service in again and reset the node.
-- **Google plugin 0.6.0**: When Gmail In skips a mail because it is too large, it names the mail by its Gmail id and, if it can be read, its subject.
-- **Google plugin 0.6.0**: Gmail and Gmail In: when two files of one mail have the same name, attachments lists the second under its new name, with the old one as originalName.
-- **Home Assistant plugin 0.2.3**: The Home Assistant nodes refuse an answer of more than 60 MB with an error. This applies to get states too: Home Assistant sends all states in one answer, and the filters work only after it is read. If get states is refused, use get state for single entities, or render template to pick out what you need. ([known issue](https://modcron.com/known-issues/edge#issue-84))
-- **LLM plugin 0.5.1**: LLM Completion refuses a value from the message that brings ".." into a path of Files, or that is empty where the path would then name the folder itself. The message leaves by the error output, and nothing is sent to the provider. Flows that rely on such a value from the message stop working.
-- **LLM plugin 0.5.1**: OpenAI Realtime Speech refuses a Text or Style that contains half a character, such as an emoji cut in two, before it opens a session.
-- **LLM plugin 0.5.1**: The older types LLM (before 0.5) and LLM endpoint (before 0.5) are no longer offered for new nodes and services. Flows that use them run as before.
-- **LLM plugin 0.5.1**: LLM Completion refuses a file that grows while the node reads it.
-- **MCP plugin 0.3.2**: MCP Call: when there is not enough memory to read a tool's answer, the error no longer advises trying again, which would call the tool a second time. Flows that match on the old words of this error stop matching.
-- **Standard nodes 0.19.2**: A very large text message no longer ends the server in MQTT In. For a text of 4 MB or more that is not plain ASCII, the node asks for the memory first; without room, the message is dropped at QoS 0 and waits at the broker at QoS 1.
-- **Standard nodes 0.19.2**: File Read, File Write and File refuse a value from the message that brings ".." into the path, or that is empty where the path would then name the folder itself. The message leaves by the error output. Flows that rely on such a value from the message stop working.
-- **Standard nodes 0.19.2**: Attachments no longer counts spaces around a new name towards the limit of 255 bytes.
-- **WhatsApp plugin 0.5.4**: The WhatsApp (GOWA) nodes refuse some paths on the GOWA server from a message that they passed on before.
-- **WhatsApp plugin 0.5.4**: WhatsApp In writes a warning in the node log, at most one a minute, when it refuses a call because its signature is missing or wrong.
-- **XLSX nodes 0.1.1**: XLSX Read and XLSX Write refuse a value from the message that brings ".." into the path, or that is empty where the path would then name the folder itself. The message leaves by the error output. Flows that rely on such a value from the message stop working.
+- New: the check of a draft warns when a header or other named field has no value.
+- Services stay signed in when the provider cannot be reached for a time.
+- An update of a plugin starts its failed nodes again.
+- In namespaces with 500 nodes or more, the canvas draws only the nodes in view.
+- File, XLSX and LLM nodes refuse ".." in a path that comes from a message.
+- Reliability fixes for rare cases.
 
 ## 0.3.294, also released as 26.12.0 - 30 December 2026
 
-### Fixed
-
-- A node no longer stops taking messages for good after the server closed its inbox to save memory. The fault was seen only in our own tests.
-- A trigger that crashes and a node that is Hard failed have an alarm, and a deploy names the Hard failed nodes that it did not start, also when nothing changed.
-- A text with half an emoji no longer silences a WebSocket connection; it leaves by the error output with the reason.
-- A WebSocket In header without a value no longer blocks the outgoing WebSocket connections of other nodes.
-- A node no longer waits up to a second for memory that was already free. The fault was seen only in our own tests.
-- A store's size on disk no longer reads 0 for a moment while the server tidies the store's files. The fault was seen only in our own tests.
-- A TCP connection through the outbound proxy fails with an error when the proxy's answer is longer than 384 KB.
-
-### New
-
-- Server API: the monitor stream sends the new text of an active alarm (alarm-text).
-
-### Changed
-
-- The update notice also shows versions with the new numbers (year.month.build, such as 26.12.0). Servers on 0.3.284 or older do not show them: pull the `latest` or `edge` image once. 0.3.294 has been on both channels and therefore shows only versions that come to `latest`. If you use the `edge` image, pull it again when the first `edge` version with the new numbers is out; from that version on, the notice shows each newer `edge` version.
-- Updated libraries with security fixes: Tomcat 11.0.30, Jackson 3.3.1, zstd-jni 1.6.0-3.
-- A request whose address line is too long is answered with 414, no longer with 400.
-- Namespace tabs that do not fit no longer get a scrollbar: fades and ‹ › buttons show that there are more, and the mouse wheel scrolls them.
-- Namespaces whose names start with the same word, such as Test 1 and Test 2, fold into one group.
-- Namespace tabs can also be moved with 9 or more namespaces: a group moves as one block, and a tab moves within its group.
-- The Server API also compresses its answers for a caller that sends Accept-Encoding: *.
-- The text of an active alarm updates in an open page, without a reload.
-- Monitor › Overview lists a flow with an alarm once, and shows the alarm's text when you point at a tile.
-- Settings › Context, Settings › Services and the store dropdowns show more clearly what belongs to the server and what to a namespace, a flow or a node.
-
-### Plugins
-
-- **Bridge plugin 0.7.4**: The Bridge cleans attachment names from an app or another server: control characters are removed, an empty name becomes attachment, and a name is cut to 255 bytes. A flow that matches on such a name stops matching.
-- **Email plugin 0.4.0**: Mail In keeps trying, with its alarm on, when the mail server answers "try later" or the mail folder is missing, and goes on by itself when the fault is over. After the update, reset each Mail In node that is Hard failed.
-- **Email plugin 0.4.0**: Mail In stops after 5 refused sign-ins, no longer after 20; it then shows Enabled with the alarm "Polling has stopped". Correct the account, then reset the node.
-- **Email plugin 0.3.4**: Mail In keeps trying, with its alarm on, when a mail server closes new connections at once. After the update, reset each Mail In node that is Hard failed.
-- **SSH nodes 0.6.5**: New library version, Apache MINA SSHD 2.21.0. By its notes, it closes files that SFTP In left open after an error, and contains other security fixes; we have not tested the fault itself.
-- **SSH nodes 0.6.5**: SSH In and SFTP In offer only the sign-in methods they can answer (public key, and password when switched on); keyboard-interactive, which never succeeded, is no longer offered.
-- **Standard nodes 0.19.1**: Attachments node: clearer error texts for refused names.
-- **Airtable plugin 0.1.4** (in the catalogue since 30 December 2026): Update when no Airtable node is working on a message; otherwise that message can be sent once more. Create records with more than 10 records no longer creates records twice after a stop, a deploy or an update between two requests: the message goes to the error output, which says how much was sent. Connect the error output of these nodes. ([known issue](https://modcron.com/known-issues/edge#issue-100))
-- **InfluxDB plugin 0.1.1** (in the catalogue since 30 December 2026): Update when no InfluxDB Write node is working on a message; otherwise its first points can be written once more. InfluxDB Write no longer writes points that have no time of their own twice after a stop, a deploy or an update between two requests: the message goes to the error output, which says how many points were written. Connect the error output of these nodes. ([known issue](https://modcron.com/known-issues/edge#issue-100))
-- **MySQL/MariaDB plugin 0.1.1** (in the catalogue since 30 December 2026): Once the stop wait of a stop or a deploy has ended, the MySQL and MariaDB nodes no longer commit a transaction and send no further statement. Before, a write could be saved although its message had left by the error output as interrupted. A single statement without a transaction that is already running still takes effect: check in the database before you send an interrupted write again. ([known issue](https://modcron.com/known-issues/edge#issue-30))
-- **Notion plugin 0.1.3** (in the catalogue since 30 December 2026): Update when no Notion node is working on a message; otherwise that message can be sent once more. Create page and append blocks with more than 100 blocks no longer send blocks twice after a stop, a deploy or an update between two requests: the message goes to the error output, which says how much was sent. Connect the error output of these nodes. ([known issue](https://modcron.com/known-issues/edge#issue-100))
-- **PostgreSQL plugin 0.1.4** (in the catalogue since 30 December 2026): With bytea as attachment on, each element of a bytea[] value is its own attachment. Before, all elements of the array had the same name, and only the last one was kept. Before you update: a flow that reads the attachment of an array element by its old name (photo-1) needs the new one (photo-1-2). ([known issue](https://modcron.com/known-issues/edge#issue-122))
-- **PostgreSQL plugin 0.1.4** (in the catalogue since 30 December 2026): Once the stop wait of a stop or a deploy has ended, the PostgreSQL nodes no longer commit a transaction and send no further statement. Before, a write could be saved although its message had left by the error output as interrupted. A single statement without a transaction that is already running still takes effect: check in the database before you send an interrupted write again. ([known issue](https://modcron.com/known-issues/edge#issue-30))
-- **Proxmox plugin 0.1.2** (in the catalogue since 30 December 2026): Update when no Proxmox node is waiting for a task; otherwise its command can be sent once more. Proxmox Power, Snapshot and Call no longer send their command again after a stop, a deploy or an update during the wait: the node goes on waiting for the same task. Wait up to now counts from the start of the task, so the time when the server was down counts too. ([known issue](https://modcron.com/known-issues/edge#issue-99))
-- **SOAR plugin 0.9.2** (in the catalogue since 30 December 2026): SOAR Bot, and SOAR Bot (integration) with a wait of more than 120 seconds, go on waiting for the reply after a stop, a deploy or a plugin update. Before, the bot could get the message twice (seen with SOAR plugin 0.9.1). Update when no SOAR Bot node is waiting for a reply: otherwise the bot gets that message once more. ([known issue](https://modcron.com/known-issues/edge#issue-100))
-- **SOAR plugin 0.9.2** (in the catalogue since 30 December 2026): SOAR event triggers whose key was refused go on by themselves once the key in the service is corrected, without a reset. SOAR Group In, SOAR Datatable In (integration) and SOAR Bot In (integration) try again every minute until then; SOAR Datatable In tries longer than with SOAR plugin 0.9.1, then ends its polling until the key or the SOAR address is changed. If something between Modcron and SOAR blocks a caller after many wrong keys, correct a wrong key before you update. ([known issue](https://modcron.com/known-issues/edge#issue-113))
-- **SOAR plugin 0.9.1** (in the catalogue since 30 December 2026): When a SOAR event trigger is changed from chosen groups to all of them, it no longer misses what was posted in a group that SOAR did not have at that moment. It reads it once SOAR has the group again. ([known issue](https://modcron.com/known-issues/edge#issue-81))
-- **SOAR plugin 0.9.1** (in the catalogue since 30 December 2026): SOAR event triggers start by themselves once their service is filled in. Before, they raised their alarm and waited for a reset.
-- **SOAR plugin 0.9.1** (in the catalogue since 30 December 2026): After an unexpected error, SOAR event triggers raise their alarm and go on reading from their place. Before, they stopped reading without a message.
-- **SOAR plugin 0.9.1** (in the catalogue since 30 December 2026): The SOAR nodes refuse more ways to write ".." in a path to SOAR.
-- **SOAR plugin 0.9.1** (in the catalogue since 30 December 2026): SOAR Bot In writes to the node log why it refused a post, for example because the signature does not match the signing secret. Before, the log said nothing.
-- **Supabase plugin 0.1.5** (in the catalogue since 30 December 2026): The Supabase nodes refuse an answer of more than 60 MB with an error. After a change or a function call, the error says that it may have been carried out. Flows that get larger answers from Supabase now get this error instead. ([known issue](https://modcron.com/known-issues/edge#issue-84))
-- **UniFi plugin 0.2.0** (in the catalogue since 30 December 2026): The UniFi nodes refuse an answer of more than 60 MB with an error. Flows that get larger answers from UniFi now get this error instead. ([known issue](https://modcron.com/known-issues/edge#issue-84))
-- **UniFi plugin 0.2.0** (in the catalogue since 30 December 2026): UniFi In keeps trying, with its alarm on, while the console cannot be reached or something has to be changed, and goes on by itself once that is put right. Before, it stopped polling after 5 failures. It still stops after 5 refused API keys in a row. Then correct the key and reset the node.
+- The update notice also shows versions with the new numbers (year.month.build).
+- Security updates for the included libraries.
+- Namespace tabs scroll with the mouse wheel, and similar names fold into one group.
+- Mail In keeps trying when the mail server cannot answer for a time.
+- PostgreSQL nodes keep every attachment of an array, each with its own name.
+- Reliability fixes for rare cases.
 
 ## 0.3.284 - 29 December 2026
 
-### Fixed
-
-- Messages that another server sends right after a ws:// connection opens are no longer lost or damaged, except for some host names and plugins.
-- WebSocket In connects again when the other server ends the connection without a close frame.
-- A node with a full inbox no longer keeps other nodes from opening WebSocket connections.
-
-### New
-
-- Configure, Operate and Monitor show which nodes a deploy, a rollback or a plugin update waits for, with a countdown.
-- Namespace tabs can be moved: drag a tab, press Ctrl+Shift+Left or Right, or use its menu (up to 8 namespaces).
-
-### Changed
-
-- At a server stop or a deploy, a node that waits for memory goes on waiting until the stop wait ends.
-
-### Plugins
-
-- **Bridge plugin 0.7.3**: The Bridge keeps both attachments when an app sends two with the same name. A flow that takes such an attachment by name now gets the first one.
-- **Bridge plugin 0.7.2**: A Bridge message refused for a wrong attachment checksum no longer ends the connection when another attachment follows.
-- **Email plugin 0.3.3**: Send Email replaces line breaks and control characters in attachment names and content types; before, a line break damaged the email. Flows and receivers that match on such a name stop matching.
-- **Email plugin 0.3.3**: Mail In gives the original name (originalName) of an attachment that it renamed.
-- **FTP nodes 0.2.2**: The FTP nodes refuse a value from the message that leads out of the configured folder with "..". Flows that rely on ".." from the message stop working.
-- **Microsoft 365 plugin 0.6.4**: Microsoft Mail puts all attachments with the same name on the message, not only the last. A flow that takes such an attachment by name now gets the first one.
-- **Microsoft 365 plugin 0.6.4**: Microsoft Files and Microsoft Excel refuse most values from the message that lead out of the folder with "..".
-- **Microsoft 365 plugin 0.6.4**: Graph Request: settings for the name and the content type of the attachment.
-- **SSH nodes 0.6.4**: The SFTP nodes refuse a value from the message that leads out of the configured folder with "..". Flows that rely on ".." from the message stop working.
-- **Standard nodes 0.19.0**: MQTT In stores QoS 2 messages on disk (with Keep messages while away on), so that a restart no longer loses them. Update when no QoS 2 messages are waiting: the update itself can lose them once.
-- **Standard nodes 0.19.0**: Attachments node: rename, remove, create, read, list and split the attachments of a message.
-- **Standard nodes 0.19.0**: File Read: the setting Result path writes the file's data to one place in the payload and keeps the rest.
-- **Standard nodes 0.18.6**: MQTT In no longer drops QoS 1 and 2 messages after the first 10 when the flow is slow; the connections memory is now the limit.
-- **Standard nodes 0.18.6**: Ping keeps its result at a stop or a deploy on servers with a ping command (the container image has none).
-- **SOAR plugin 0.9.0** (in the catalogue since 30 December 2026): Resetting, disabling or redeploying one SOAR event trigger no longer silences the others on the same service. ([known issue](https://modcron.com/known-issues/edge#issue-76))
-- **SOAR plugin 0.9.0** (in the catalogue since 30 December 2026): SOAR triggers no longer lose or falsify events after an empty or incomplete answer, and wait between their tries. ([known issue](https://modcron.com/known-issues/edge#issue-26))
-- **SOAR plugin 0.9.0** (in the catalogue since 30 December 2026): SOAR triggers keep trying, with their alarm on, while SOAR cannot be reached or does not know a group, table or address, and then read the events that SOAR still keeps. After 5 refused keys in a row, they stop. Then correct the key in the service and reset the node. ([known issue](https://modcron.com/known-issues/edge#issue-27))
-
-### Installation files
-
-- The example compose files and docker run commands set the container's thread limit to 16384. If you have an older compose file, add pids_limit: 16384 yourself.
+- New: the Attachments node renames, removes, creates, reads, lists and splits attachments.
+- New: Configure, Operate and Monitor show which nodes a deploy waits for.
+- New: you can move namespace tabs.
+- MQTT In keeps QoS 2 messages over a restart when "Keep messages while away" is on.
+- FTP and SFTP nodes refuse ".." in a path that comes from a message.
+- Reliability fixes for rare cases.
 
 ## 0.3.272 - 28 December 2026
 
-### Fixed
-
-- A server stop no longer hangs when an error output leads to a node with a full inbox.
-- A node that passes its time limit releases its working memory at once.
-- Settings › Access control no longer says that older versions do not start with keys that have levels; they do.
-
-### New
-
-- The event of a server stop says how many messages were lost at unconnected error outputs, and at which nodes.
-- Server API: the monitor stream (stop-wait) and the answer to a deploy (waitedFor) say which nodes a deploy waits for.
-
-### Changed
-
-- When the text of an active alarm changes, the new text is written to the node log.
-- The flow list is in the order of the canvas, from top to bottom.
-
-### Plugins
-
-- **SOAR plugin 0.8.3** (in the catalogue since 28 December 2026): SOAR Group In and SOAR Datatable In give the display name of a person or bot, if your SOAR server sends it.
+- The flow list now has the order of the canvas, from top to bottom.
+- SOAR triggers give the display name of a person or bot.
+- Reliability fixes for rare cases.
 
 ## 0.3.267 - 28 December 2026
 
-### Fixed
-
-- Execute Script: a stop or a deploy waits for the running script, up to the stop wait, instead of passing on half a result.
-- MQTT In drops a message that needs more memory than the server can ever give, with an alarm, instead of holding up the messages behind it.
-
-### Plugins
-
-- **Standard nodes 0.18.5**: MQTT In no longer acknowledges a QoS 1 or 2 message that arrives while the node stops; with Keep messages while away on, the broker sends it again.
-- **Standard nodes 0.18.5**: MQTT In connects again after an unreadable answer to its subscription, instead of crashing.
+- Execute Script: a stop or a deploy now waits for the running script.
+- Reliability fixes for rare cases.
 
 ## 0.3.265 - 28 December 2026
 
-### Fixed
-
-- A node that finishes within the stop wait (30 seconds) keeps its result at a server stop or a deploy; before, its message could go to the error output.
-- A plugin uploaded under a file name other than its plugin id finds its stored data again after a restart.
+- Reliability fixes for rare cases.
 
 ## 0.3.264 - 27 December 2026
 
-### Fixed
-
-- Configure no longer freezes for more than a minute with about 7,000 nodes in a namespace; it answers after 6 to 12 seconds. With about 14,000 nodes, it is still too slow to use.
-
-### New
-
-- For plugin authors: Node API 0.24. Plugins built for 0.23 or older run as before; a plugin built for 0.24 does not load on an older server.
-
-### Changed
-
-- The namespace id _server is reserved: a new namespace cannot get it, and an existing one cannot be renamed from it.
-
-### Plugins
-
-- **Standard nodes 0.18.4**: MQTT In no longer crashes and takes a QoS 1 message twice when the flow needs more than about 10 seconds per message (with Keep messages while away on).
-- **Standard nodes 0.18.4**: MQTT In drops a JSON message that needs more memory than one node can ever get, with an alarm, instead of blocking the messages behind it.
-- **Standard nodes 0.18.4**: MQTT In no longer leaves a waiting message unread when memory becomes free at the same moment.
+- Configure opens much faster with thousands of nodes in one namespace.
+- For plugin authors: Node API 0.24.
+- Reliability fixes for rare cases.
