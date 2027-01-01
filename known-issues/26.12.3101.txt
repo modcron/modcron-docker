@@ -32,6 +32,28 @@ Changing the store to Safe before the restart does not save the records: it fail
 
 **Fix:** Fixed in Modcron 26.12.3122
 
+### A store can stay closed after a restart when texts from messages are used as field names {#issue-153}
+
+**What happens:** After the next restart or update of the server, also an ordinary one, the store cannot be opened: "Store '…' could not be opened. Its files are kept as they are; the server log says why." Its records can no longer be read or exported, every call on the store is answered with 503, and nodes that use it do not start or fail. This stays so at every later start. Nothing is deleted, and the server and its other stores work as usual.
+
+Until the restart, the store works, and nothing warns.
+
+**Trigger:** A flow uses text from messages as the name of a field in a store record, for example a counter per word, with Store Update, or with increment in a script. It can then write a name that the store cannot read again. Stores with Writes set to Safe are affected, too.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Workaround:** If a flow does this, follow these steps before you restart or update the server:
+
+1. Change the flow so that it uses a fixed field name instead, and deploy it.
+2. Export the store. Once the store is closed, this is no longer possible.
+3. Make a new store with Writes set to Safe, and import the file into it. A name that the store could not read again can be different in the new store. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+
+What is written to the old store after the export is not in the file.
+
+If the store is closed already, do not delete it: its files are kept.
+
+**Fix:** In progress
+
 ### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
 
 **What happens:** The Link Out fails, although its Link In exists, and the message leaves by its error output. If the error output is not connected, the message is lost. There is no alarm, and callers of HTTP In have already been told that the message was accepted.
