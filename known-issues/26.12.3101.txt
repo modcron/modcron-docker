@@ -26,7 +26,7 @@ Until the restart, the server and the store work, and nothing warns.
 
 **Workaround:** If records are missing from a store after a restart, do not restart or update the server again before you have copied the folder of that store: `stores/{namespace ID}/{store name}` in the data folder, or `stores/server/{store name}` for a server store. In Operate, choose "Disable" on the nodes that take in data for this store, for example HTTP In: as long as the store is written to, the missing records can be removed for good. Then copy the folder while the server runs; the missing records may still be in it. If you have restarted already, copy the folder all the same. Do not delete the store. Then contact support.
 
-Update to Modcron 27.1.111. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
+Update to Modcron 27.1.112. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
 
 Before you stop, restart or update the server, let all waiting messages of these flows be handled:
 
@@ -43,7 +43,7 @@ If the new version has opened a store without its last write, the event `store-l
 
 If the new version has set waiting messages aside at its start, it cannot restore them. Keep the folder that the alarm names, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good.
 
-If the new version has set the context aside at its start, no flow runs after this start. HTTP In answers 404 until you enable it. At the next start, all flows run again, also nodes that you had paused or disabled by hand, unless you keep them off as follows. The alarm names the folder; keep it. To start your flows again, in Operate:
+If the new version has set the context aside at its start, no flow runs after this start. HTTP In answers 404 until you enable it. With versions before Modcron 27.1.112, all flows run again at the next start, also nodes that you had paused or disabled by hand, unless you keep them off as follows. From Modcron 27.1.112 on, all flows stay off, also at later starts, until you start them: enable the flow, then resume it. This also starts nodes that you had paused or disabled by hand; to keep one of them off, pause or disable it and start the others one by one. The alarm names the folder; keep it. To start your flows again, in Operate:
 
 - A flow in which every node may run: choose "Enable flow…", and then "Resume flow…". Enabling alone starts only the triggers.
 - A flow with a node that must stay off: Operate offers only "Resume" for this node now, or "Enable" for a trigger. So pause it with the Server API first: POST /nodes/{nodeId}/actions/pause; for a trigger: POST /nodes/{nodeId}/actions/disable. Then enable the other triggers and resume the other nodes one by one. The node then stays off at the next start, too. Do not use "Resume flow…": it also starts this node. Without the Server API, you can choose "Resume" on this node and then "Pause" at once, or "Enable" and then "Disable" for a trigger: it then also stays off at later starts, but it runs for a moment.
@@ -74,7 +74,7 @@ The event log shows the event `storage-failed`: "Store …'s latest changes coul
 
 **Affects:** Modcron 0.3.264 to 26.12.3117
 
-**Workaround:** Update to Modcron 27.1.111. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
+**Workaround:** Update to Modcron 27.1.112. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
 
 With older versions, use the setting Safe for a store that gets many records at once by an import. A script should write them in parts of 2,000, 1.5 seconds apart. It cannot write thousands of records to a Safe store in one message: it reaches its time limit, and the node reports an error.
 
@@ -106,7 +106,7 @@ This also happens at nodes with "Keep waiting messages on disk" on. Data in the 
 
 **Affects:** Modcron 0.3.214 to 27.1.106
 
-**Workaround:** Update to Modcron 27.1.111, but first let all waiting messages be handled.
+**Workaround:** Update to Modcron 27.1.112, but first let all waiting messages be handled.
 
 Before you stop, restart or update the server, let all waiting messages be handled: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
@@ -135,15 +135,17 @@ Seen in our own tests with Modcron 26.12.0 and six pairs of Link Out and Link In
 
 Messages sent before and after the deploys all arrived. From the code, not run: older versions do the same.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 27.1.111
 
-**Workaround:** Connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, every message that failed at a Link Out with a connected error output left by it, and none was lost.
+**Workaround:** Update to Modcron 27.1.112.
+
+With an older version: connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, every message that failed at a Link Out with a connected error output left by it, and none was lost.
 
 To send these messages again, connect the error output of the Link Out to a Delay of 2 seconds, and the Delay to the same Link Out. The messages can then arrive in a different order, and some of them twice, so do this only where neither matters.
 
 In our tests with Modcron 26.12.0, every message then arrived at the Link In. With two deploys that each waited 9 seconds, all 906 messages arrived exactly once. We recorded the order in one of the two: the messages sent during the wait were out of order. With four starts of the server, in which the issue affected 6 of 24 pairs, 216 of 240 messages arrived once and 24 twice. A message can arrive twice when the node after the normal output of the Link Out has no room while the server is stopped. From the code, not run: while the Link In is disabled, the messages go through the loop until it is enabled again.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### Messages waiting before a Link Out can be lost when the server is stopped {#issue-131}
 
@@ -164,9 +166,11 @@ Seen in our own tests with Modcron 26.12.0: six pairs of Link Out and Link In, m
 
 From the code, not run: older versions do the same, but 0.3.264 does not say in the event how many were lost.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 27.1.111
 
-**Workaround:** Connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, no message was lost there.
+**Workaround:** Update to Modcron 27.1.112.
+
+With an older version: connect the error output of every Link Out, for example to a node that keeps the messages. In our tests with Modcron 26.12.0, no message was lost there.
 
 To send these messages again, connect the error output of the Link Out to a Delay of 2 seconds, and the Delay to the same Link Out. In our tests with Modcron 26.12.0 and four stops of the server, all 1,176 messages arrived at the Link In exactly once, about half of them only after the server had started again. With drain, the stop then takes the whole drain time limit, 60 seconds by default (modcron.drain-time-limit).
 
@@ -174,7 +178,7 @@ Do this only where the order does not matter and a message may arrive twice: in 
 
 Messages can also fail at the next start: see "Messages from a Link Out to its Link In can be lost during a deploy or a start of the server" on this page.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### Saved messages are lost when the next start of the server fails {#issue-154}
 
@@ -192,7 +196,7 @@ If the port of the Server API or of the flows is in use, the server does not sta
 
 **Affects:** Modcron 0.3.210 and later
 
-**Workaround:** Update to Modcron 27.1.111. Then only a disk with no free space, or almost none, can still cause this.
+**Workaround:** Update to Modcron 27.1.112. Then only a disk with no free space, or almost none, can still cause this.
 
 With an older version: before you stop, restart or update the server, let all waiting messages be handled. Nothing is then waiting that could be lost:
 
@@ -228,6 +232,8 @@ If you cannot make room, or if you are not sure that it is enough, let all waiti
 1. In Operate, choose "Disable" on every node that takes in data from outside, for example HTTP In. Senders are then refused (503). Do not pause the flow instead: it then still takes in messages, and they wait. Resume the nodes that are paused.
 2. Wait until no messages are waiting at the nodes. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In.
 3. Stop and start the server, or update it. Then choose "Enable" on the nodes that you disabled: they stay disabled until you do.
+
+If the event `messages-lost` names a node with "Keep waiting messages on disk" on, do not send its messages again at once. First look at the event `inboxes-loaded` of the next start. The messages that it puts back from the inbox journals are not lost: subtract them from the number that the stop gave as lost.
 
 **Fix:** In progress
 
@@ -284,13 +290,13 @@ That Modcron versions before 0.3.294 have the issue too is from the code, not ru
 
 **Workaround:** There are two ways; one of them is enough. All figures are from our tests with Modcron 26.12.0. Both ways also helped with 12 nodes whose scripts wrote to a store: no node stood still, no script failed, and all schedules ran.
 
-More shared threads than JS Function nodes with a backlog: add -Djdk.virtualThreadScheduler.parallelism=16 to the environment variable JAVA_TOOL_OPTIONS and restart the server. With 8 such nodes and 16 threads, and with 3 nodes and 8 threads (two runs each), all webhooks were answered at once, all scheduled runs happened and no script failed. With 8 nodes and 8 threads, the issue was back. We have not run more than 16 threads.
+More shared threads than JS Function nodes with a backlog (use this only with versions before Modcron 27.1.112; from that version on, webhooks and schedules do not need it): add -Djdk.virtualThreadScheduler.parallelism=16 to the environment variable JAVA_TOOL_OPTIONS and restart the server. With 8 such nodes and 16 threads, and with 3 nodes and 8 threads (two runs each), all webhooks were answered at once, all scheduled runs happened and no script failed. With 8 nodes and 8 threads, the issue was back. We have not run more than 16 threads.
 
 A higher time limit, with up to 32 such nodes: set Script time limit (milliseconds) of these nodes to 10000. With 8 and 32 nodes, all webhooks were answered at once, all scheduled runs happened and no script failed. With 64 nodes, 10000 is not enough: in one of four starts of the server, the first messages of every node failed at the limit. With 30000, none failed in three starts. With 80, calls were held up again: a server gives at most 64 nodes a thread of their own by default (modcron.engine.own-threads). The limit applies to every message of those nodes: an endless script then ends only after 10 or 30 seconds instead of 1 second.
 
 You can deploy the new limit while the backlog lasts. Pause these nodes first and wait until they have finished the message that they are handling; then deploy and resume them. In two tests with 8 nodes and no new messages coming in, the deploy was then answered at once and no message failed. Without the pause, the deploy can take until the stop wait (modcron.stop-wait, 30 seconds by default) has run out, and each node with a backlog can fail the message that it is handling.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112 for webhooks, schedules, HTTP Request nodes, nodes that stand still, and Bridge pairings. With standard nodes 0.21.2, the time that a script waits for its turn no longer counts against its time limit. Waiting for a store still counts, so a message can still fail at the limit, for example when the disk is slow
 
 ### A trigger that is reset while its start is refused can stay down without an alarm {#issue-91}
 
@@ -326,11 +332,13 @@ Seen only in our own tests, with the code of Modcron 0.3.294 and 26.12.0 and a t
 
 Seen in our own test with Modcron 26.12.0: 10 messages that were on disk before the start without the plugin, and 10 that were sent after it, were all lost when the server was killed. With the plugin there, all 10 were handled after the same kill. From the code, not run: the same with a disabled plugin, and in older versions.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 27.1.111
 
-**Workaround:** Install the plugin, or enable it, before the server takes messages. We know of no other way.
+**Workaround:** Update to Modcron 27.1.112.
 
-**Fix:** In progress
+With an older version: install the plugin, or enable it, before the server takes messages. We know of no other way.
+
+**Fix:** Fixed in Modcron 27.1.112
 
 ### Waiting messages are lost when the server is killed before its stop has saved them {#issue-160}
 
@@ -361,13 +369,13 @@ The status text of these nodes then says, for example, "59 of 70 waiting message
 
 **Trigger:** The server is short of working memory, so a node has to wait for it while other nodes hold most of it. An example is several JS Functions that make big arrays at the same time, with a Script time limit above the default of 1 second and Big arrays and buffers (MB) set to 0 (no limit).
 
-**Affects:** Modcron 0.3.210 and later
+**Affects:** Modcron 0.3.210 to 27.1.111
 
-**Workaround:** Give the server more memory, so that no node has to wait for working memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too). Or let one node handle the large messages, one at a time. It is enough when the status text no longer appears.
+**Workaround:** Update to Modcron 27.1.112. What can still be lost with it when the server is killed or crashes: see "Server killed or crashed" under Limits. With an older version: give the server more memory, so that no node has to wait for working memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too). Or let one node handle the large messages, one at a time. It is enough when the status text no longer appears.
 
 If you have to stop the server while the status text says this, stop it in the ordinary way, and not while an import runs. The stop first waits for calls to the Server API and for nodes that are still working, and saves the waiting messages only after that. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). A stop can take longer than that, for example when a large import runs and a node does not finish. If this can happen on your server, set a longer time. Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### Messages that are kept on disk can be lost when the server crashes soon after a start {#issue-168}
 
@@ -394,11 +402,11 @@ The status text of these nodes says, for example, "30 of 35 waiting messages are
 
 **Trigger:** A node holds working memory and waits for more because other nodes hold most of it, and is reset during this wait. An example is a JS Function that makes several big arrays and has a Script time limit above the default of 1 second. It can also happen at a deploy that changes the waiting node, if the Stop wait (modcron.stop-wait, 30 seconds by default) is set shorter than this wait.
 
-**Affects:** Modcron 0.3.210 and later
+**Affects:** Modcron 0.3.210 to 27.1.111
 
-**Workaround:** If this status text stays although memory is free again, stop the server in the ordinary way, and not while an import runs, and start it again. After the start, new messages are written to disk again. The stop saves the waiting messages only at its end: for how long it can take, see "Waiting messages are not kept on disk while a node waits for working memory" on this page. Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+**Workaround:** Update to Modcron 27.1.112. With an older version: if this status text stays although memory is free again, stop the server in the ordinary way, and not while an import runs, and start it again. After the start, new messages are written to disk again. The stop saves the waiting messages only at its end: for how long it can take, see "Waiting messages are not kept on disk while a node waits for working memory" on this page. Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### Messages to a node whose plugin is missing or disabled wait without a limit {#issue-127}
 
@@ -416,13 +424,15 @@ To find such a node, look for the warning "... is not started: node type '...' i
 
 Seen in our own tests with Modcron 26.12.0, 512 MB of memory for Java and the default settings. With a missing plugin, one flow sent 50 messages of 8.4 KB, one after the other, and all 50 were waiting, about 43 KB each in memory. With a disabled plugin and an Inbox limit of 5, 5 of 10 callers at the same time got no answer within 60 seconds, and all 10 messages were handled after the plugin was enabled. From the code, not run: messages without a limit at a disabled plugin, and older versions.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 27.1.111
 
-**Workaround:** Install the plugin again, or enable it. In our test with Modcron 26.12.0, the server was stopped normally, which saves the waiting messages, and started again with the plugin: the node then handled all 50.
+**Workaround:** Update to Modcron 27.1.112.
+
+With an older version: install the plugin again, or enable it. In our test with Modcron 26.12.0, the server was stopped normally, which saves the waiting messages, and started again with the plugin: the node then handled all 50.
 
 If you no longer need the node, delete it and deploy. The deploy is refused at first and says how many messages are waiting. Merge them into another inbox or delete them, then deploy again.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### HTTP Request can fail with servers that close the connection without saying so {#issue-124}
 
@@ -536,7 +546,16 @@ Seen only in our own tests, with Modcron 26.12.0: the refused save in the browse
 
 **Affects:** Modcron 0.3.214 and later
 
-**Workaround:** Split the file at the ends of lines into parts of less than 1 MB, and import them one after the other, to merge into the records ("Merge into the records" in the UI; the Server API does this when no mode is given). On Linux, this makes such parts:
+**Workaround:** With Modcron 27.1.112, import the file to merge into the records: it can have up to 256 MB. To replace all records with a file of more than 1 MB:
+
+1. In Operate, choose "Disable" on every node that takes in data for this store, for example HTTP In, and wait until no messages are waiting at the nodes of its flows, and none are being processed. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In. What the flows write between the export and the emptying would be lost.
+2. Export the store, to keep its records.
+3. Empty it (Server API: POST /stores/{scope}/{name}/empty). Until the import has ended, flows find the store empty or only partly filled.
+4. Import the file, to merge into the records. Keep both files until the import has succeeded. Then choose "Enable" on the nodes that you disabled.
+
+Do not empty the store for this with an older version: it refuses the file, and the store is then empty.
+
+With an older version: split the file at the ends of lines into parts of less than 1 MB, and import them one after the other, to merge into the records ("Merge into the records" in the UI; the Server API does this when no mode is given). On Linux, this makes such parts:
 
 `split -C 1000000 --additional-suffix=.jsonl <file> part-`
 
@@ -546,11 +565,11 @@ With the Server API, send the header Content-Type: application/x-ndjson with eve
 
 If a line in a later part is refused, the parts before it stay imported, so keep the exported file until all parts are in.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112 for an import that merges; an import that replaces all records still takes 1 MB at most
 
-### Store Changed, Server Events and Node Activity can lose messages without an alarm of their own when the memory for inboxes is full {#issue-135}
+### Store Changed, Server Events and Node Activity can lose messages when the memory for inboxes is full {#issue-135}
 
-**What happens:** While the inbox of the next node is closed, the messages of these three nodes are lost; they do not arrive later either. The node itself does not say so: it stays enabled, and it has no alarm, event or line in its node log. The records that Store Changed reports are in the store.
+**What happens:** While the inbox of the next node is closed, the messages of these three nodes are lost; they do not arrive later either. Up to Modcron 27.1.111, the node itself does not say so: it stays enabled, and it has no alarm, event or line in its node log. From Modcron 27.1.112 on, Store Changed has an alarm, and Server Events and Node Activity count the lost messages in their status text. The records that Store Changed reports are in the store.
 
 Two things show it: in Monitor, the number of the node under Refused goes up, and while the inbox is closed, the server has a memory alarm at the node that receives the messages.
 
@@ -570,13 +589,17 @@ Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the def
 
 **Trigger:** A store is copied (Server API: POST /stores/{scope}/{name}/copy, or the button "Copy to…" of a store in Settings › Stores), and its records are larger than about 1 MB together. Not every store of this size is refused: it depends on the size of the records and on the characters in them.
 
-**Affects:** Modcron 0.3.214 and later
+**Affects:** Modcron 0.3.214 to 27.1.111
 
-**Workaround:** 1. Export the store (GET /stores/{scope}/{name}/export).
+**Workaround:** Update to Modcron 27.1.112.
+
+With an older version:
+
+1. Export the store (GET /stores/{scope}/{name}/export).
 2. Make a new store with the same settings, but with Writes set to Safe.
 3. Import the file into the new store, to merge into the records. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### "done" and "ended" messages can be missing at some nodes when the memory for inboxes is full {#issue-143}
 
@@ -588,11 +611,11 @@ For "done", the node log of the trigger has a warning that names only the node w
 
 Seen with "ended" in our own test of the code of Modcron 26.12.0, not on a whole server: a second node with an Inbox limit of its own had room and did not get the message, and the other node of the stream did not count the stream as ended. From the code, not run: "done", the missing messages of the other nodes, and older versions.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.264 to 27.1.111
 
-**Workaround:** We have no tested way to prevent it.
+**Workaround:** Update to Modcron 27.1.112.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### A deploy is refused after a secret is set under a namespace's new ID {#issue-152}
 
@@ -600,15 +623,19 @@ Seen with "ended" in our own test of the code of Modcron 26.12.0, not on a whole
 
 **Trigger:** You change the ID of a namespace that runs and that has secrets. Before you deploy, you set a secret under the new ID: one that the namespace already has, or one with another name. The same happens when you set a secret field again that one of its services already has. If the namespace has no secrets yet, a secret that you set under the new ID causes no problem.
 
-**Affects:** Modcron 26.12.0 and later
+**Affects:** Modcron 26.12.0 to 27.1.111
 
-**Workaround:** 1. Delete what you set under the new ID: DELETE /api/v1/secrets/{new ID}/{name}, or for a service DELETE /api/v1/services/{new ID}/{service}/secrets/{field}.
+**Workaround:** Update to Modcron 27.1.112.
+
+With an older version:
+
+1. Delete what you set under the new ID: DELETE /api/v1/secrets/{new ID}/{name}, or for a service DELETE /api/v1/services/{new ID}/{service}/secrets/{field}.
 2. Deploy.
 3. Set the new value under the new ID.
 
 To prevent it, deploy the changed ID first, then set the secret.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### Messages of a large result can be refused when a deploy connects a new node at that moment {#issue-146}
 
@@ -620,6 +647,30 @@ To prevent it, deploy the changed ID first, then set the secret.
 
 **Fix:** In progress
 
+### A key with Operate on the whole server can read the names of users and access keys in the events {#issue-148}
+
+**What happens:** The list of users and the list of access keys need Configure on the whole server. But the events about them (added, changed, removed, a new password set) can also be read with Operate on the whole server, in the event log, the log and the live log. They show names, IDs and levels. They do not show a password or a key itself.
+
+**Trigger:** Somebody reads the events with Operate on the whole server. Keys and users with Monitor only, or limited to some namespaces, cannot read them.
+
+**Affects:** Modcron 26.12.0 to 27.1.111
+
+**Workaround:** Update to Modcron 27.1.112. With an older version: give Operate on the whole server only to people and programs that may know who your users are. For the others, limit Operate to the namespaces they work in.
+
+**Fix:** Fixed in Modcron 27.1.112
+
+### The alarm about a half-done ID change of a namespace names both IDs to access keys of other namespaces {#issue-149}
+
+**What happens:** When the ID of a namespace is changed and the change is left half done, an alarm says so and names the old and the new ID. Access keys that are limited to other namespaces can read this alarm, too. It shows the two IDs and why the change is half done, nothing else of the namespace.
+
+**Trigger:** A deploy that changes the ID of a namespace while its context cannot be moved, for example because the disk is full.
+
+**Affects:** Modcron 0.3.264 to 27.1.111
+
+**Workaround:** Update to Modcron 27.1.112.
+
+**Fix:** Fixed in Modcron 27.1.112
+
 ### "Sign in again" cannot be finished for a service with its own redirect URL {#issue-147}
 
 **What happens:** After you have signed in at the provider, Settings › Services does not show the box for the address that your browser ended up at, so you cannot finish the sign-in. The earlier sign-in stays, and nodes go on using it.
@@ -628,7 +679,7 @@ To prevent it, deploy the changed ID first, then set the secret.
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 27.1.111.
+**Workaround:** Update to Modcron 27.1.112.
 
 With older versions, press "Sign out", then "Sign in", and paste the address. From "Sign out" until you have signed in again, nodes that use the service fail.
 
@@ -640,15 +691,15 @@ With older versions, press "Sign out", then "Sign in", and paste the address. Fr
 
 **Trigger:** The folder of a store is missing from the data folder when the server starts, for example after a backup was restored only in part.
 
-**Affects:** Modcron 0.3.210 and later
+**Affects:** Modcron 0.3.210 to 27.1.111
 
 **Workaround:** If you have a backup of the files, put them back: stop the server, put the folder of the store back in the place that the message names, and start the server. The store is then open with its records.
 
-To start afresh instead, delete the store with the Server API: DELETE /api/v1/stores/{scope}/{name}. {scope} is the ID of the namespace, or server for a server store. The access key needs Configure in this namespace, for a server store on the whole server. If running nodes use the store, this is refused (409): remove these nodes from their flows and deploy first. Then make a new store with the same name.
+To start afresh instead, only if the message says that the files are missing: update to Modcron 27.1.112 and delete the store in Settings › Stores. With an older version, delete it with the Server API: DELETE /api/v1/stores/{scope}/{name}. {scope} is the ID of the namespace, or server for a server store. The access key needs Configure in this namespace, for a server store on the whole server. If running nodes use the store, this is refused (409): remove these nodes from their flows and deploy first. Then make a new store with the same name.
 
 Do this only if the message says that the files are missing. Do not delete a store that is closed for another reason: its files are kept.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### A value from outside can change the rest of a header {#issue-115}
 
@@ -676,7 +727,7 @@ There are two causes. The server's count of the memory that the inboxes hold fal
 
 Seen only in our own tests, with Modcron 26.12.0, 512 MB of memory and the default settings, under a load made for the test. After about 25 minutes, the inboxes held about 190 MB, where about 146 MB is the most they may hold. In two longer tests, the server ran out of memory and stopped, after about 28 and about 38 minutes; there, each message was a list of 8,000 to 24,000 small records. With the count corrected, in a test version, the same test ran to its end; we have run that once. We have not run older versions.
 
-**Affects:** Modcron 0.3.294 and later
+**Affects:** Modcron 0.3.294 to 27.1.111
 
 **Workaround:** Give the server more memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too). This does not correct the count, but the same load then needs longer to use the memory up. We have not tested it with more than 512 MB.
 
@@ -684,7 +735,7 @@ Or restart the server: in our test, the count was then right again, and the wait
 
 Or leave Inbox limit empty on these nodes: in our test, it did not happen then. The messages waiting in these nodes then count against the memory of the inboxes, so the server refuses new messages sooner (503): in our test, it refused most of them.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112 for the count; for messages at nodes with an Inbox limit, see "The server can run out of memory when messages at nodes with an Inbox limit hold too much" (https://modcron.com/known-issues/edge#issue-163)
 
 ### A node can keep one large message in memory after handling it {#issue-118}
 
@@ -778,13 +829,15 @@ The stores of the namespace, its namespace context and the levels that access ke
 
 **Trigger:** The ID of a namespace is changed before the namespace has been deployed for the first time, and then the server is deployed.
 
-**Affects:** Modcron 26.12.0 and later
+**Affects:** Modcron 26.12.0 to 27.1.111
 
-**Workaround:** Deploy the namespace once before you change its ID. It then keeps its secrets, the secret fields of its services, its stores, its namespace context and its access keys. For users with a level on the namespace, see "Users can lose their level on a namespace when its ID is changed" (https://modcron.com/known-issues/latest#issue-138).
+**Workaround:** Update to Modcron 27.1.112.
+
+With an older version: deploy the namespace once before you change its ID. It then keeps its secrets, the secret fields of its services, its stores, its namespace context and its access keys. For users with a level on the namespace, see "Users can lose their level on a namespace when its ID is changed" (https://modcron.com/known-issues/latest#issue-138).
 
 If it has already happened: set the secrets and the secret fields of the services again. Give the users their level again for the new ID, and remove their level for the old ID. The records of the stores and the namespace context are still there under the old ID.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112
 
 ### Users can lose their level on a namespace when its ID is changed {#issue-138}
 
@@ -807,7 +860,7 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 27.1.111.
+**Workaround:** Update to Modcron 27.1.112.
 
 With older versions, if the server has no namespace with the old ID:
 
@@ -851,13 +904,13 @@ The alarms do not show any record keys, values, log entries or other content.
 
 ### An import that replaces the records of a store can leave only a part of them {#issue-130}
 
-**What happens:** When the memory for stores or the disk becomes full, the store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
+**What happens:** When the memory for stores or the disk becomes full, the store then holds only a part of the new records and none of the old ones. Up to Modcron 27.1.111, the Server API still answers 200, and only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here." From Modcron 27.1.112 on, the import keeps the room for its records before it removes the old ones, and an import that the disk stops is answered with an error that says what is left.
 
 When the server is killed or loses power during the import, or when it is stopped and the import does not end in time, the store can hold only a part of the new records and none of the old ones, or only a part of the old ones and none of the new. The store opens at the next start, and nothing says that records are missing. An ordinary stop waits for the import, but for 60 seconds at most by default (setting modcron.drain-time-limit); then it cuts the import off. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). A large import can need more than these times, and so can a stop when a node also does not finish its work: do not stop or update the server while an import runs.
 
-**Trigger:** One of these, during an import that replaces the records (mode=replace, or "Replace all records" in the UI):
+**Trigger:** One of these, during an import that replaces the records (mode=replace, or "Replace all records" in the UI; from Modcron 27.1.112 on also mode=new with replace=true):
 
-- Another store takes the rest of the memory that all stores share, for example by an import at the same time.
+- With versions before Modcron 27.1.112: another store takes the rest of the memory that all stores share, for example by an import at the same time.
 - The disk with the data folder becomes full.
 - The server is killed or loses power, or it is stopped and the import does not end in time.
 
@@ -871,7 +924,7 @@ If the disk was full: make room on it, wait a minute, and import the file again.
 
 Up to Modcron 26.12.3101, the server must be restarted before you import again. Before you restart it, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" (https://modcron.com/known-issues/latest#issue-132); otherwise the restart can lose what was written to Fast stores.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.112 when the memory for stores is full; when the disk is full, this version answers with an error; when the server is killed or loses power, or its stop is cut off: planned
 
 ## WebSocket nodes
 
@@ -887,7 +940,7 @@ From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections tha
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Update to Modcron 27.1.111, and leave the setting modcron.http.websocket-client on modcron, the default.
+**Workaround:** Update to Modcron 27.1.112, and leave the setting modcron.http.websocket-client on modcron, the default.
 
 With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection.
 
@@ -1477,7 +1530,7 @@ These are limits by design; no change is planned. A refused message leaves by th
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
 - **Many waiting messages at a stop:** An ordinary stop saves at most 1 GB of waiting messages, and for at most 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). Messages that it cannot save are lost, unless "Keep waiting messages on disk" has written them to disk already. The event `messages-lost` says how many were not saved. The limit of 1 GB counts the messages as they are saved, with their history: a message of text counts about twice its size when it waits right after the trigger that received it, and it can count more when it has passed through further nodes.
-- **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power. With Keep waiting messages on disk on (Engine settings tab), a node keeps the messages that had waited longer than its Write after time and were not finished; it handles them after the next start. A message that had waited less than that time is lost with the setting on, too. A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
+- **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power. With Keep waiting messages on disk on (Engine settings tab), a node keeps the messages that had waited longer than its Write after time and were not finished; it handles them after the next start. A message that had waited less than that time is lost with the setting on, too. A message that the node was working on can then be handled a second time, so turn this on only where that does no harm. From Modcron 27.1.112 on, while nodes wait for working memory, new waiting messages of nodes with this setting on are written to disk within about 5 seconds after their own wait (Write after, 1 second by default), so within about 6 seconds in all by default. A message of more than about 64 KB, with its history and attachments, can still be written later. For older versions, see "Waiting messages are not kept on disk while a node waits for working memory" (https://modcron.com/known-issues/latest#issue-156). While the memory of the server is nearly full (setting modcron.memory-high-water-mark, 85% by default), and for some time after that (30 seconds or more by default), no waiting message is written to disk.
 - **One CPU:** A node that computes can hold up other flows. We have not measured for how long.
 - **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.
 - **MQTT In, repeated messages:** MQTT In can deliver a message twice when the server is short of memory (at-least-once delivery, with Keep messages while away on).

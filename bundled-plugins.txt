@@ -1,11 +1,11 @@
 # The plugins bundled in the image: ONLY released jars (the maintainer's release, checked by sha256), one jar per plugin id.
 # <plugin id> <repo> <tag> <version> <sha256> <image|pi>
 # image = in the standard image (and the Pi image); pi = added by the Raspberry Pi image only. Fetched and checked by fetch-plugins.sh.
-modcron-nodes-standard modcron-nodes v0.21.1 0.21.1 dd17796e488e5359cd4e5cf3d958c125b9e3bed3059e91ccbb112fb154e4ab9a image
+modcron-nodes-standard modcron-nodes v0.21.2 0.21.2 8b5538f75c09d42692873e22b1cdedca0565123180358b6da77d9efda9a362de image
 modcron-nodes-llm modcron-nodes-llm v0.5.1 0.5.1 12a780ba16b306899e3d5d3b5ac0dbe5bce4a45b1d0a64a1728237600421f94e image
 modcron-nodes-mcp modcron-nodes-mcp v0.4.0 0.4.0 2b89289c5ad63563740d14271cd132db52155c0ed435d48c276bcb2b0e71ec1f image
 modcron-nodes-email modcron-nodes-messaging modcron-nodes-email/v0.4.2 0.4.2 d59968aa5de2a601483a0c2a2ebeb34b5d488f77923f61e9d536fbbc4e9590ad image
-modcron-nodes-ssh modcron-nodes-ssh v0.6.5 0.6.5 c7f10f33c49c0a04cca8f0f43c17573de9d8a3edd21a27114b54363256783348 image
+modcron-nodes-ssh modcron-nodes-ssh v0.6.6 0.6.6 20dbbf8ccdc876c29ee606b04e55b2b91206e8f075a2c0cab1d3a087259a5df3 image
 modcron-nodes-bridge modcron-nodes-bridge v0.7.6 0.7.6 328f9da0dd1b8c0c47c0f41a92e126d3034f75433c57924517eff16b61b8540e image
 modcron-nodes-telegram modcron-nodes-messaging modcron-nodes-telegram/v0.4.0 0.4.0 8586053b2575f79709a81806a3710aa8e503ce47674b0cb2105d03b35d5567cc image
 modcron-nodes-rss modcron-nodes-rss v0.2.0 0.2.0 4ae7f781cbbf5e888c405a5398fc8077d3466d29c3d8b64b2c5f0e3b16f7d93d image
