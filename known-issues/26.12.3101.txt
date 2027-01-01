@@ -24,12 +24,18 @@ Until the restart, the server and the store work, and nothing warns.
 
 **Affects:** Modcron 26.12.0 and later
 
-**Workaround:** Do not use text from a message as the name of a field: use fixed names, or stop such a flow. Write only fields that you name yourself into a store: pick them out of the message first. This protects your stores.
+**Workaround:** Before you stop, restart or update the server, let all waiting messages of these flows be handled:
+
+1. In Operate, choose "Disable" on every node that takes in data from outside, for example HTTP In. Senders are then refused (503). Resume the nodes that are paused.
+2. Wait until no messages are waiting at the nodes of these flows. In Monitor, the columns Inbox and Processing then show 0 for them.
+3. Stop and start the server, or update it. Then choose "Enable" on the nodes that you disabled: they stay disabled until you do.
 
 If the server does not start, the last lines of the server log name the folder that it cannot read. Stop the server first, and keep everything that you move.
 
 - `inboxes`: move the folder `inboxes` out of the data folder, and start the server. The messages that were waiting are then gone.
 - `context`: move the folder `context` out of the data folder, and also the file `stores.json` that lies directly in the data folder (not the one in the folder `stores`). Then start the server. All context values are then gone, and nodes that were paused or disabled by hand run again. Flows and stores are as before.
+
+Do not use text from a message as the name of a field: use fixed names, or stop such a flow. Write only fields that you name yourself into a store: pick them out of the message first. This protects your stores.
 
 If a store is closed already, do not delete it: its files are kept. Keep every export that you have of it.
 
