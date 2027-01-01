@@ -365,6 +365,23 @@ If you have to stop the server while the status text says this, stop it in the o
 
 **Fix:** In progress
 
+### Messages that are kept on disk can be lost when the server crashes soon after a start {#issue-168}
+
+**What happens:** With "Keep waiting messages on disk" on, a node has its waiting messages on disk, so that a crash does not lose them. But an ordinary stop saves all waiting messages in another place, and the next start brings them back into memory first. Until the server has written them to disk again for the node, they are in memory only. If the server crashes, is killed or loses power in this time, they are lost. The more and the larger the messages, the longer this takes.
+
+On a nearly full disk, the server can have no room to write them again. Then they stay in memory only until there is room. The event `inbox-journal-failed` says so: "… its journal cannot be written (No space left on device); its messages are kept in memory only until it can, …".
+
+**Trigger:** These two things, one after the other:
+
+- The server is stopped in the ordinary way, also for an update, while messages are waiting, and is started again.
+- It crashes, is killed or loses power soon after this start, or later while the disk with the data folder is nearly full.
+
+**Affects:** Modcron 26.12.3101 and later
+
+**Workaround:** If you have to stop the server, let all waiting messages be handled first: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page. If you cannot, make room on the disk with the data folder before the start, and do not stop the server by force soon after this start: the more messages wait, the longer it takes until they are on disk again. In the Server API (GET /api/v1/status), `inboxOnDisk` of the node is equal to its `inboxDepth` when all its waiting messages are on disk. If the event `inbox-journal-failed` is there, make room now: the server then writes the messages to disk again by itself.
+
+**Fix:** In progress
+
 ### Waiting messages can stop being kept on disk until the server is restarted {#issue-157}
 
 **What happens:** Nodes with "Keep waiting messages on disk" on no longer write new messages to disk, on the whole server, until it is restarted. Messages that are on disk already stay there. While the server runs, no waiting message is lost. An ordinary stop saves the waiting messages at its end: up to 1 GB, and for up to 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). Of the messages that it cannot save, those that are not on disk are lost. The event `messages-lost` says how many it could not save. If the server crashes, loses power or is killed, also during a stop, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
