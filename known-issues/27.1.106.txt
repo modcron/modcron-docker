@@ -6,6 +6,24 @@ Issues that affect Modcron 27.1.106, grouped by who is affected, the most seriou
 
 These issues affect every server, whatever its memory setting.
 
+### Waiting messages can lose their attached files at a stop {#issue-167}
+
+**What happens:** When the server is stopped, restarted or updated in the ordinary way, it saves the waiting messages, but it can save some of them without the data of their attachments. After the next start, these messages come back without the attachments, and the data is lost. A File Write, for example, then reports "The message has no attachment to write: …".
+
+There is no alarm, and the event `shutdown` counts these messages as saved. Only the server log names them: "Attachment '…' of saved message … has no data left; saved without it".
+
+**Trigger:** When the server stops, the attachments of all waiting messages, at all nodes together, are larger than the memory that the server keeps for attachments (setting modcron.attachments.window-bytes). By default, this is about 26 MB when the server has 512 MB of memory (MODCRON_HEAP), and more with more memory. At a node, the messages that have waited longest lose their attachments first.
+
+Attachments that the waiting messages had at earlier nodes count as well.
+
+This also happens at nodes with "Keep waiting messages on disk" on. Data in the payload of a message is not affected.
+
+**Affects:** Modcron 0.3.264 and later
+
+**Workaround:** Before you stop, restart or update the server, let all waiting messages be handled: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+
+**Fix:** In progress
+
 ### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
 
 **What happens:** The Link Out fails, although its Link In exists, and the message leaves by its error output. If the error output is not connected, the message is lost. There is no alarm, and callers of HTTP In have already been told that the message was accepted.
@@ -185,6 +203,25 @@ Seen in our own test with Modcron 26.12.0: 10 messages that were on disk before 
 **Workaround:** Install the plugin, or enable it, before the server takes messages. We know of no other way.
 
 **Fix:** In progress
+
+### Waiting messages are lost when the server is killed before its stop has saved them {#issue-160}
+
+**What happens:** An ordinary stop saves the waiting messages only at its end. Before that, it waits for calls to the Server API, for example a deploy or an import, for up to 60 seconds by default (setting modcron.drain-time-limit). Then it waits for streams that are still running and for nodes that are still working, for up to about 30 seconds each by default (setting modcron.stop-wait). If the server is killed before it has saved all waiting messages, those that are not saved yet are lost: all of them, or only some. Messages that nodes with "Keep waiting messages on disk" on have already written to disk are not lost. Docker, for example, kills a container when the time for its stop is over.
+
+After the next start, the event `unclean-shutdown` says that messages may be missing. It does not say how many, and there is no alarm.
+
+**Trigger:** Messages are waiting when the server is stopped, restarted or updated, and the stop needs more time than it is given:
+
+- With the 90 seconds of our examples (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml), this can happen when several things come together: for example, a call to the Server API takes long, such as a deploy that waits for nodes or a large import, and a node does not finish its work.
+- Without such a setting, Docker kills a container 10 seconds after the stop began. Then one of them can be enough.
+
+**Affects:** Modcron 26.12.3101 and later
+
+**Workaround:** Do not stop, restart or update the server while a deploy or an import is still running. If a stop can take longer on your server than the time that you give it, set a longer time.
+
+If you are not sure that the time is enough, let all waiting messages be handled before the stop: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+
+**Fix:** Planned
 
 ### Waiting messages are not kept on disk while a node waits for working memory {#issue-156}
 
@@ -449,7 +486,7 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **What happens:** When the memory for stores or the disk becomes full, the store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
 
-When the server is killed or loses power during the import, or when it is stopped and the import does not end in time, the store can hold only a part of the new records and none of the old ones, or only a part of the old ones and none of the new. The store opens at the next start, and nothing says that records are missing. An ordinary stop waits for the import, but for 60 seconds at most by default (setting modcron.drain-time-limit); then it cuts the import off. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). A large import can need more than these times: do not stop or update the server while an import runs.
+When the server is killed or loses power during the import, or when it is stopped and the import does not end in time, the store can hold only a part of the new records and none of the old ones, or only a part of the old ones and none of the new. The store opens at the next start, and nothing says that records are missing. An ordinary stop waits for the import, but for 60 seconds at most by default (setting modcron.drain-time-limit); then it cuts the import off. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). A large import can need more than these times, and so can a stop when a node also does not finish its work: do not stop or update the server while an import runs.
 
 **Trigger:** One of these, during an import that replaces the records (mode=replace, or "Replace all records" in the UI):
 
@@ -461,7 +498,7 @@ When the server is killed or loses power during the import, or when it is stoppe
 
 **Workaround:** Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
 
-If the server was killed, lost power, or its stop was cut off during the import, import the file again after the start.
+If the server was killed, lost power, or was stopped before the import had ended, import the file again after the start.
 
 If the disk was full: make room on it, wait a minute, and import the file again.
 
