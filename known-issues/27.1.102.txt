@@ -78,7 +78,7 @@ The event log then has "Drain shutdown: saving … waiting messages failed, so t
 
 - The disk with the data folder has no free space at all. The server does not start.
 - The port of a named socket (the setting modcron.sockets.<name>.port) is already in use. The server does not start: "Socket … cannot listen on tcp port …: Address already in use."
-- The server was started with a configuration that it could not read. It starts, runs no flow, and its alarm says that the saved messages are kept; at the next stop they are lost.
+- The server cannot read its running configuration. It starts, but its alarm says "Version …, the running configuration, could not be read, so nothing runs", and that the saved messages are kept. At the next stop, they are lost.
 
 If the port of the Server API or of the flows is in use, the server does not start either, but the messages are kept.
 
@@ -86,13 +86,17 @@ If the port of the Server API or of the flows is in use, the server does not sta
 
 **Workaround:** Before you stop, restart or update the server, let all waiting messages be handled. Nothing is then waiting that could be lost:
 
-1. In Operate, choose "Disable" on every node that takes in data from outside, for example HTTP In. Senders are then refused. Do not pause the flow instead: it then still takes in messages, and they wait. Resume the nodes that are paused.
+1. In Operate, choose "Disable" on every node that takes in data from outside, for example HTTP In. Senders are then refused (503). Do not pause the flow instead: it then still takes in messages, and they wait. Resume the nodes that are paused.
 2. Wait until no messages are waiting at the nodes. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In.
 3. Stop and start the server, or update it. Then choose "Enable" on the nodes that you disabled: they stay disabled until you do.
 
-If messages have to wait over a restart: before you start the server, check that the disk has free space and that no other program uses the port of a named socket.
+If messages have to wait over a restart or an update:
 
-If this has happened: copy the folder `inboxes` in the data folder before you do anything else, and contact support. The messages may still be in it.
+1. After the stop and before the start, copy the folder `inboxes` out of the data folder, to another disk if this one is nearly full. Keep the owner and the rights of the files, for example with `cp -a`: otherwise, the server cannot use the copy later.
+2. Check that the disk has free space and that no other program uses the port of a named socket. Then start the server.
+3. If the start fails, or no flow runs: stop the server if it runs, remove the cause, put the copy back in place of the folder `inboxes`, with the same owner and rights, and start the server again.
+
+If this has happened and you have no such copy: copy the folder `inboxes` in the data folder before you do anything else, and contact support. The messages may still be in it.
 
 **Fix:** In progress
 
