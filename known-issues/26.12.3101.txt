@@ -94,17 +94,19 @@ Changing the store to Safe before the restart does not save the records: it fail
 
 **What happens:** When the server is stopped, restarted or updated in the ordinary way, it saves the waiting messages, but it can save some of them without the data of their attachments. After the next start, these messages come back without the attachments, and the data is lost. A File Write, for example, then reports "The message has no attachment to write: …".
 
-There is no alarm, and the event `shutdown` counts these messages as saved. Only the server log names them: "Attachment '…' of saved message … has no data left; saved without it".
+There is no alarm, and the event `shutdown` counts these messages as saved. The server log names them: "Attachment '…' of saved message … has no data left; saved without it". After the start, the node log names them, too: "Saved message … lost the data of its attachments … over the restart".
 
 **Trigger:** When the server stops, the attachments of all waiting messages, at all nodes together, are larger than the memory that the server keeps for attachments (setting modcron.attachments.window-bytes). By default, this is about 26 MB when the server has 512 MB of memory (MODCRON_HEAP), and more with more memory. At a node, the messages that have waited longest lose their attachments first.
 
-Attachments that the waiting messages had at earlier nodes count as well.
+The same can happen at the next start, when the server then keeps less memory for attachments than at the stop, for example because you have set modcron.attachments.window-bytes lower. Only the node log then names these messages.
 
 This also happens at nodes with "Keep waiting messages on disk" on. Data in the payload of a message is not affected.
 
-**Affects:** Modcron 0.3.264 and later
+**Affects:** Modcron 0.3.214 and later
 
 **Workaround:** Before you stop, restart or update the server, let all waiting messages be handled: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+
+If messages with attachments have to wait over a stop, give the attachments more memory: set modcron.attachments.window-bytes higher than the attachments of all waiting messages together, for example to 100000000 (about 100 MB) when the server has 512 MB of memory. The setting takes effect only after a restart, and this restart can still lose attachments: let all waiting messages be handled before it. Fewer messages can then wait, because this memory is taken from the memory for waiting messages: in this example, about half as many. When the memory for waiting messages is full, new messages are refused (503).
 
 **Fix:** In progress
 
@@ -334,12 +336,14 @@ After the next start, the event `unclean-shutdown` says that messages may be mis
 
 **Trigger:** Messages are waiting when the server is stopped, restarted or updated, and the stop needs more time than it is given:
 
-- With the 90 seconds of our examples (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml), this can happen when several things come together: for example, a call to the Server API takes long, such as a deploy that waits for nodes or a large import, and a node does not finish its work.
+- With the 90 seconds of our examples (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml), this can happen when several things come together: for example, a large import into a store and a stream between two nodes are both still running.
 - Without such a setting, Docker kills a container 10 seconds after the stop began. Then one of them can be enough.
 
 **Affects:** Modcron 26.12.3101 and later
 
 **Workaround:** Do not stop, restart or update the server while a deploy or an import is still running. If a stop can take longer on your server than the time that you give it, set a longer time.
+
+Or turn on "Keep waiting messages on disk" (Engine settings tab) for the nodes where messages wait: messages that are on disk already are then not lost. By default, these are the messages that have waited for more than 1 second (Write after). A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
 
 If you are not sure that the time is enough, let all waiting messages be handled before the stop: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
@@ -537,7 +541,7 @@ Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the def
 
 **Workaround:** We have no tested way to prevent it.
 
-**Fix:** In progress
+**Fix:** None planned: the memory for waiting messages is limited on purpose. With more memory for the server (MODCRON_HEAP), more messages can wait before it is full.
 
 ### Some stores with more than about 1 MB of records cannot be copied {#issue-151}
 
