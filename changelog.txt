@@ -30,6 +30,10 @@ Before you update, also check that the disk with the data folder has enough free
 
 - When a start of the server fails because the port of a named socket is in use, the waiting messages that the last stop saved are no longer lost: the next start that succeeds brings them back. The same applies when the server cannot read its running configuration and is stopped again. Before, a later start did not bring them back. On a disk with only a few KB free, a start can still end after it has put the messages back. They cannot be saved again then, and the event `shutdown` says so. In one case, a message is handled a second time: when the server could not delete these saved messages after it had put them back, and a later stop cannot save all waiting messages. ([known issue](https://modcron.com/known-issues/edge#issue-154))
 
+### Plugins
+
+- **SSH nodes 0.6.7** (in the catalogue since 1 January 2027): Only words have changed. The help of the switch for the generated key, and the node log about a key from SSH nodes 0.1 that is still to be moved, now say that a level for the whole server is needed. Before, they said that it takes a whole-server key.
+
 ## 27.1.104 - 1 January 2027
 
 If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
@@ -113,7 +117,7 @@ Before you update, export every store with the setting Writes: Fast to which man
 - A deploy that changes only Own thread of a node now restarts the node, as other setting changes do. Before, the change was deployed but did not take effect. A message that the node is working on and that takes longer than the stop wait leaves by the error output and is not handled again. ([known issue](https://modcron.com/known-issues/latest#issue-101))
 - A node with Own thread set to Auto that worked on a message for more than about a second no longer keeps that message in memory, with its attachments, after handling it. ([known issue](https://modcron.com/known-issues/latest#issue-118))
 - After the password or another secret field of a service is corrected, the next deploy starts again the nodes that use the service and were Hard failed or had an alarm because of it. Before, the deploy said "Nothing had changed", and they needed a reset. After you correct a secret that a field of a node names with {{secrets.name}}, reset the node if it is Hard failed or has an alarm.
-- After the disk with the data directory was full, a store takes writes again by itself once there is room, at the next write or within about 30 seconds. Before, it took none until the server was restarted, and what a Fast store took from then on was lost at the restart. If the server is stopped while the disk is still full, what a Fast store took since is still lost; the server log says how many changes. ([known issue](https://modcron.com/known-issues/latest#issue-132))
+- After the disk with the data folder was full, a store takes writes again by itself once there is room, at the next write or within about 30 seconds. Before, it took none until the server was restarted, and what a Fast store took from then on was lost at the restart. If the server is stopped while the disk is still full, what a Fast store took since is still lost; the server log says how many changes. ([known issue](https://modcron.com/known-issues/latest#issue-132))
 - A node that waits for a lot of memory now gets it when it becomes free during the wait. Before, the node could be told that this server cannot give it that much at all.
 - A node is started again also when the text of its own error cannot be read. Before, it could stay not running, and the message it was working on could be lost; now that message leaves by the error output.
 - A trigger that is enabled while it is still being disabled runs afterwards.

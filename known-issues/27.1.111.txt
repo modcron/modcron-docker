@@ -201,7 +201,7 @@ After the next start, the event `unclean-shutdown` says that messages may be mis
 
 **Workaround:** Do not stop, restart or update the server while a deploy or an import is still running. If a stop can take longer on your server than the time that you give it, set a longer time.
 
-Or turn on "Keep waiting messages on disk" (Engine settings tab) for the nodes where messages wait: messages that are on disk already are then not lost. By default, these are the messages that have waited for more than 1 second (Write after). A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
+Or turn on "Keep waiting messages on disk" (Engine settings tab) for the nodes where messages wait: messages that are on disk already are then not lost. By default, these are the messages that have waited for more than 1 second (Write after). A message that had waited that long before the node took it can then be handled a second time, so turn this on only where that does no harm. A message that the node took sooner is not on disk: if the server is killed while the node is working on it, it does not come back.
 
 If you are not sure that the time is enough, let all waiting messages be handled before the stop: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
@@ -328,7 +328,7 @@ If a line in a later part is refused, the parts before it stay imported, so keep
 
 **Trigger:** One of these two:
 
-- The disk with the data directory is full, and the server is stopped before there is room again. The server log and an event then say how many changes are lost.
+- The disk with the data folder is full, and the server is stopped before there is room again. The server log and an event then say how many changes are lost.
 - You update from Modcron 26.12.3101 or earlier, and the disk was full at any time since the last start of that server, also if it has room again now: these versions do not write to such a store again until they are restarted.
 
 **Affects:** Modcron 26.12.3113 and later

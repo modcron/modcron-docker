@@ -347,7 +347,7 @@ After the next start, the event `unclean-shutdown` says that messages may be mis
 
 **Workaround:** Do not stop, restart or update the server while a deploy or an import is still running. If a stop can take longer on your server than the time that you give it, set a longer time.
 
-Or turn on "Keep waiting messages on disk" (Engine settings tab) for the nodes where messages wait: messages that are on disk already are then not lost. By default, these are the messages that have waited for more than 1 second (Write after). A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
+Or turn on "Keep waiting messages on disk" (Engine settings tab) for the nodes where messages wait: messages that are on disk already are then not lost. By default, these are the messages that have waited for more than 1 second (Write after). A message that had waited that long before the node took it can then be handled a second time, so turn this on only where that does no harm. A message that the node took sooner is not on disk: if the server is killed while the node is working on it, it does not come back.
 
 If you are not sure that the time is enough, let all waiting messages be handled before the stop: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
@@ -741,7 +741,7 @@ With older versions: send such a value as text, in quotes. In our tests, it arri
 
 In both cases, the store is still shown as open, and there is no alarm once the disk has room again.
 
-**Trigger:** The disk with the data directory is full while something is written to the store. Stores that nothing was written to during this time go on working.
+**Trigger:** The disk with the data folder is full while something is written to the store. Stores that nothing was written to during this time go on working.
 
 **Affects:** Modcron 0.3.264 to 26.12.3101
 
