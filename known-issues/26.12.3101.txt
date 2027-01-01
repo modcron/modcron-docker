@@ -217,7 +217,7 @@ If this has happened and you have no such copy: before you do anything else, cop
 **Trigger:** Messages are waiting when the server is stopped, also for an update, and the disk with the data folder has too little free space. The server keeps 512 MB or 5% of the disk free, whichever is larger, but at most 2 GB and at most a quarter of the disk:
 
 - If less than this is free, no waiting message is saved. Before the stop, the storage alarm says "The disk of the data directory is nearly full: …"; it can come up to a minute late.
-- If only a little more is free, it can be that only some of the messages are saved. There is then no alarm before the stop.
+- If only a little more is free, it can be that only some of the messages are saved, or none. There is then no alarm before the stop.
 
 **Affects:** Modcron 0.3.210 and later
 
@@ -371,7 +371,7 @@ If you have to stop the server while the status text says this, stop it in the o
 
 ### Messages that are kept on disk can be lost when the server crashes soon after a start {#issue-168}
 
-**What happens:** With "Keep waiting messages on disk" on, a node has its waiting messages on disk, so that a crash does not lose them. But an ordinary stop saves all waiting messages in another place, and the next start brings them back into memory first. Until the server has written them to disk again for the node, they are in memory only. If the server crashes, is killed or loses power in this time, they are lost. The more and the larger the messages, the longer this takes.
+**What happens:** With "Keep waiting messages on disk" on, a node has its waiting messages on disk, so that a crash does not lose them. But an ordinary stop saves waiting messages in another place, and the next start brings them back into memory first. Until the server has written them to disk again for the node, they are in memory only. If the server crashes, is killed or loses power in this time, they are lost. The more and the larger the messages, the longer this takes.
 
 On a nearly full disk, the server can have no room to write them again. Then they stay in memory only until there is room. The event `inbox-journal-failed` says so: "… its journal cannot be written (No space left on device); its messages are kept in memory only until it can, …".
 
