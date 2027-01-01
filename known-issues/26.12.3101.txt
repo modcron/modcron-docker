@@ -26,7 +26,7 @@ Until the restart, the server and the store work, and nothing warns.
 
 **Workaround:** If records are missing from a store after a restart, do not restart or update the server again before you have copied the folder of that store: `stores/{namespace ID}/{store name}` in the data folder, or `stores/server/{store name}` for a server store. In Operate, choose "Disable" on the nodes that take in data for this store, for example HTTP In: as long as the store is written to, the missing records can be removed for good. Then copy the folder while the server runs; the missing records may still be in it. If you have restarted already, copy the folder all the same. Do not delete the store. Then contact support.
 
-Update to Modcron 27.1.104. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
+Update to Modcron 27.1.106. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
 
 Before you stop, restart or update the server, let all waiting messages of these flows be handled:
 
@@ -74,7 +74,7 @@ The event log shows the event `storage-failed`: "Store …'s latest changes coul
 
 **Affects:** Modcron 0.3.264 to 26.12.3117
 
-**Workaround:** Update to Modcron 27.1.104. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
+**Workaround:** Update to Modcron 27.1.106. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
 
 With older versions, use the setting Safe for a store that gets many records at once by an import. A script should write them in parts of 2,000, 1.5 seconds apart. It cannot write thousands of records to a Safe store in one message: it reaches its time limit, and the node reports an error.
 
@@ -156,19 +156,21 @@ Messages can also fail at the next start: see "Messages from a Link Out to its L
 
 **What happens:** When the server stops, it saves the messages that are waiting at the nodes, and the next start brings them back. If this next start fails for one of the reasons under Trigger, the saved messages can be lost. A later start then does not bring them back, and there is no alarm for the loss.
 
-The event log then has "Drain shutdown: saving … waiting messages failed, so they are lost" (the disk is full), or only "Drain shutdown: 0 messages saved from 0 inboxes" (the port is in use).
+The event log then has "saving … waiting messages failed, so they are lost" (the disk is full), or only "0 messages saved from 0 inboxes" (the port is in use).
 
 **Trigger:** Messages were waiting when the server was stopped, also for an update, and at the next start, one of these is true:
 
 - There is no free space, or almost none, on the disk with the data folder. The server does not start.
-- The port of a named socket (the setting modcron.sockets.<name>.port) is already in use. The server does not start: "Socket … cannot listen on tcp port …: Address already in use."
-- The server cannot read its running configuration. It starts, but its alarm says "Version …, the running configuration, could not be read, so nothing runs", and that the saved messages are kept. At the next stop, they are lost.
+- Not with Modcron 27.1.106: the port of a named socket (the setting modcron.sockets.<name>.port) is already in use. The server does not start: "Socket … cannot listen on tcp port …: Address already in use."
+- Not with Modcron 27.1.106: the server cannot read its running configuration. It starts, but its alarm says "Version …, the running configuration, could not be read, so nothing runs", and that the saved messages are kept. At the next stop, they are lost.
 
 If the port of the Server API or of the flows is in use, the server does not start either, but the messages are kept.
 
 **Affects:** Modcron 0.3.210 and later
 
-**Workaround:** Before you stop, restart or update the server, let all waiting messages be handled. Nothing is then waiting that could be lost:
+**Workaround:** Update to Modcron 27.1.106. Then only a disk with no free space, or almost none, can still cause this.
+
+With an older version: before you stop, restart or update the server, let all waiting messages be handled. Nothing is then waiting that could be lost:
 
 1. In Operate, choose "Disable" on every node that takes in data from outside, for example HTTP In. Senders are then refused (503). Do not pause the flow instead: it then still takes in messages, and they wait. Resume the nodes that are paused.
 2. Wait until no messages are waiting at the nodes. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In.
@@ -182,7 +184,7 @@ If messages have to wait over a restart or an update:
 
 If this has happened and you have no such copy: copy the folder `inboxes` in the data folder before you do anything else, and contact support. The messages may still be in it.
 
-**Fix:** In progress
+**Fix:** Fixed in Modcron 27.1.106 for a port in use and for a running configuration that cannot be read; for a disk with no free space, or almost none: in progress
 
 ### Waiting messages are lost when the server stops and the disk is nearly full {#issue-155}
 
@@ -534,7 +536,7 @@ To prevent it, deploy the changed ID first, then set the secret.
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 27.1.104.
+**Workaround:** Update to Modcron 27.1.106.
 
 With older versions, press "Sign out", then "Sign in", and paste the address. From "Sign out" until you have signed in again, nodes that use the service fail.
 
@@ -697,7 +699,7 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 27.1.104.
+**Workaround:** Update to Modcron 27.1.106.
 
 With older versions, if the server has no namespace with the old ID:
 
@@ -771,7 +773,7 @@ From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections tha
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Update to Modcron 27.1.104, and leave the setting modcron.http.websocket-client on modcron, the default.
+**Workaround:** Update to Modcron 27.1.106, and leave the setting modcron.http.websocket-client on modcron, the default.
 
 With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection.
 

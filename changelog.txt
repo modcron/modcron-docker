@@ -4,7 +4,19 @@ Changes in Modcron, newest version first. A version that is an older one with on
 
 Before you update, read the known issues of the version: https://modcron.com/known-issues/latest or https://modcron.com/known-issues/edge
 
-## 27.1.104 `edge` - 1 January 2027
+## 27.1.106 `edge` - 1 January 2027
+
+If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
+
+If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept. If the last write to a store cannot be read, this version first copies the files of the store to a folder that an event names, and opens the store without this write: keep this folder, too.
+
+Before you update, also check that the disk with the data folder has enough free space. Otherwise, messages that are still waiting can be lost: https://modcron.com/known-issues/latest#issue-155
+
+### Fixed
+
+- When a start of the server fails because the port of a named socket is in use, the waiting messages that the last stop saved are no longer lost: the next start that succeeds brings them back. The same applies when the server cannot read its running configuration and is stopped again. Before, a later start did not bring them back. On a disk with only a few KB free, a start can still end after it has put the messages back. They cannot be saved again then, and the event `shutdown` says so. In one case, a message is handled a second time: when the server could not delete these saved messages after it had put them back, and a later stop cannot save all waiting messages. ([known issue](https://modcron.com/known-issues/edge#issue-154))
+
+## 27.1.104 - 1 January 2027
 
 If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
 
