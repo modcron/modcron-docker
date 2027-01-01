@@ -18,7 +18,7 @@ Before you update, also check that the disk with the data folder has free space 
 
 ### Changed
 
-- When a stop could not save all waiting messages, the storage alarm says at the next start how many, for a day; the event `messages-lost` says at which node and flow, and why. Before, only the event and the server log said it, while the server stopped. If nothing could be saved, or the server was stopped with the shutdown mode `hard`, there is no such alarm: the event `shutdown` says it.
+- When a stop could not save all waiting messages, the storage alarm says at the next start how many, for a day; the event `messages-lost` says at which node and flow, and why. Before, only the event and the server log said it, while the server stopped. If the save as a whole fails, for example with a write error, or the server was stopped with the shutdown mode `hard`, there is no such alarm: the event `shutdown` says it.
 - When a node refuses a request body or a message because it needs more working memory than the server can ever give, the memory alarm says so until 10 minutes after the last such refusal. Before, only a message that was refused at the inboxes raised it.
 - Server API: the list of saves that were set aside (GET /inboxes/set-aside) says with `reason` why each is there: `too-large` or `unreadable`.
 

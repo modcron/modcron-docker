@@ -100,6 +100,27 @@ If this has happened and you have no such copy: copy the folder `inboxes` in the
 
 **Fix:** In progress
 
+### Waiting messages are lost when the server stops and the disk is nearly full {#issue-155}
+
+**What happens:** When the server stops, it saves the messages that are waiting at the nodes. It does this only as long as enough space stays free on the disk with the data folder. Messages that no longer fit are lost. The event `messages-lost` says how many, and at which node and flow.
+
+**Trigger:** Messages are waiting when the server is stopped, also for an update, and the disk with the data folder has too little free space. The server keeps 512 MB or 5% of the disk free, whichever is larger, but at most 2 GB and at most a quarter of the disk:
+
+- If less than this is free, no waiting message is saved. Before the stop, the storage alarm says "The disk of the data directory is nearly full: …"; it can come up to a minute late.
+- If only a little more is free, it can be that only some of the messages are saved. There is then no alarm before the stop.
+
+**Affects:** Modcron 0.3.210 and later
+
+**Workaround:** Before you stop, restart or update the server, check the free space on the disk with the data folder. The storage alarm is not enough: it does not count the space that the waiting messages need. Make clearly more room than the server keeps free (see Trigger), because the waiting messages need space, too.
+
+If you cannot make room, or if you are not sure that it is enough, let all waiting messages be handled before the stop:
+
+1. In Operate, choose "Disable" on every node that takes in data from outside, for example HTTP In. Senders are then refused (503). Do not pause the flow instead: it then still takes in messages, and they wait. Resume the nodes that are paused.
+2. Wait until no messages are waiting at the nodes. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In.
+3. Stop and start the server, or update it. Then choose "Enable" on the nodes that you disabled: they stay disabled until you do.
+
+**Fix:** In progress
+
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
 **What happens:** While as many JS Function nodes as the server has shared threads work through a backlog, webhooks are answered slowly or not at all, and most scheduled runs do not happen. The health check stays green.
