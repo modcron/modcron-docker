@@ -13,7 +13,7 @@ These issues affect every server, whatever its memory setting.
 - The server may not start again after it was stopped, if a message with such a field name was waiting at a node, or if a context value has such a field name in it. No store is needed for this.
 - Messages that were waiting when the server stopped can all be lost, if one of them has such a field name in it. No alarm and no event tells you; the server log then has the warning "Skipping invalid snapshot" or "Bad final journal line; truncated".
 - The store that holds such a record cannot be opened: "Store '…' could not be opened. Its files are kept as they are; the server log says why." Its records can no longer be read or exported, every call on the store is answered with 503, and nodes that use it do not start or fail. This stays so at every later start. Nothing is deleted from the store, and the other stores work as usual.
-- If such a record was the last one that was written to a store, the store opens without it. In a store with Writes set to Fast, this also happens when other records were written in the same moment, for example by an import: these records are then missing, too. No alarm and no event tells you; the server log then has the warning "Skipping invalid snapshot" or "Bad final journal line; truncated".
+- If such a record was the last one that was written to a store, the store opens without it. In a store with Writes set to Fast, this also happens when other records were written in the same moment, for example by an import: these records are then missing, too. No alarm and no event tells you; the server log then has the warning "Skipping invalid snapshot" or "Bad final journal line; truncated". Modcron 27.1.102 still does this with a store that an older version has written.
 
 Until the restart, the server and the store work, and nothing warns.
 
@@ -26,7 +26,7 @@ Until the restart, the server and the store work, and nothing warns.
 
 **Workaround:** If records are missing from a store after a restart, do not restart or update the server again before you have copied the folder of that store: `stores/{namespace ID}/{store name}` in the data folder, or `stores/server/{store name}` for a server store. In Operate, choose "Disable" on the nodes that take in data for this store, for example HTTP In: as long as the store is written to, the missing records can be removed for good. Then copy the folder while the server runs; the missing records may still be in it. If you have restarted already, copy the folder all the same. Do not delete the store. Then contact support.
 
-Update to Modcron 27.1.102. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
+Update to Modcron 27.1.104. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
 
 Before you stop, restart or update the server, let all waiting messages of these flows be handled:
 
@@ -39,12 +39,14 @@ If the server does not start, the last lines of the server log name the folder t
 - `inboxes`: move the folder `inboxes` out of the data folder, and start the server. The messages that were waiting are then gone.
 - `context`: move the folder `context` out of the data folder, and also the file `stores.json` that lies directly in the data folder (not the one in the folder `stores`). Then start the server. All context values are then gone, and nodes that were paused or disabled by hand run again. Flows and stores are as before.
 
-If Modcron 27.1.102 has set waiting messages aside at its start, it cannot restore them. Keep the folder that the alarm names, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good.
+If the new version has opened a store without its last write, the event `store-last-write-missing` names the folder with the files of the store as they were. Keep this folder, and contact support.
 
-If Modcron 27.1.102 has set the context aside at its start, no flow runs after this start. HTTP In answers 404 until you enable it. At the next start, all flows run again, also nodes that you had paused or disabled by hand, unless you keep them off as follows. The alarm names the folder; keep it. To start your flows again, in Operate:
+If the new version has set waiting messages aside at its start, it cannot restore them. Keep the folder that the alarm names, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good.
+
+If the new version has set the context aside at its start, no flow runs after this start. HTTP In answers 404 until you enable it. At the next start, all flows run again, also nodes that you had paused or disabled by hand, unless you keep them off as follows. The alarm names the folder; keep it. To start your flows again, in Operate:
 
 - A flow in which every node may run: choose "Enable flow…", and then "Resume flow…". Enabling alone starts only the triggers.
-- A flow with a node that must stay off: Operate offers only "Resume" for this node now, or "Enable" for a trigger. So pause it with the Server API first: POST /nodes/{nodeId}/actions/pause; for a trigger: POST /nodes/{nodeId}/actions/disable. Then enable the other triggers and resume the other nodes one by one. The node then stays off at the next start, too. Do not use "Resume flow…": it also starts this node. Without the Server API, you can choose "Resume" on this node and then "Pause" at once: it then also stays off at later starts, but it runs for a moment.
+- A flow with a node that must stay off: Operate offers only "Resume" for this node now, or "Enable" for a trigger. So pause it with the Server API first: POST /nodes/{nodeId}/actions/pause; for a trigger: POST /nodes/{nodeId}/actions/disable. Then enable the other triggers and resume the other nodes one by one. The node then stays off at the next start, too. Do not use "Resume flow…": it also starts this node. Without the Server API, you can choose "Resume" on this node and then "Pause" at once, or "Enable" and then "Disable" for a trigger: it then also stays off at later starts, but it runs for a moment.
 
 Do not use text from a message as the name of a field: use fixed names, or stop such a flow. Write only fields that you name yourself into a store: pick them out of the message first. This protects your stores.
 
@@ -58,9 +60,9 @@ If a flow writes such data into a store, follow these steps while the store is s
 4. Make a new store with Writes set to Safe, and import the second file into it, not the first: the first still has these records. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
 5. Change the flow so that it writes only fields that you name yourself, and uses the new store. Deploy, and choose "Enable" on the nodes that you disabled.
 
-If you cannot tell which records these are, keep the export file and do not delete the old store: its files are kept. After the update, Modcron 27.1.102 can import this file into a new store, with "Merge into the records": it skips the records that it could not read again, and names them.
+If you cannot tell which records these are, keep the export file and do not delete the old store: its files are kept. After the update, the new version can import this file into a new store, with "Merge into the records": it skips the records that it could not read again, and names them.
 
-**Fix:** Fixed in Modcron 27.1.102, except for stores that an older version left with such data: a store that is closed already stays closed (its files are kept); and if the last record that was written to a store cannot be read, the store still opens without it
+**Fix:** Fixed in Modcron 27.1.102 and 27.1.104, except for stores that an older version left with such data: a store that is closed already stays closed (its files are kept); and if the last record that was written to a store cannot be read, the store still opens without it. Modcron 27.1.104 first copies the files of such a store to a folder that an event names
 
 ### A Fast store loses its latest records when many are written at once and the server stops {#issue-150}
 
@@ -72,7 +74,7 @@ The event log shows the event `storage-failed`: "Store …'s latest changes coul
 
 **Affects:** Modcron 0.3.264 to 26.12.3117
 
-**Workaround:** Update to Modcron 27.1.102. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
+**Workaround:** Update to Modcron 27.1.104. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
 
 With older versions, use the setting Safe for a store that gets many records at once by an import. A script should write them in parts of 2,000, 1.5 seconds apart. It cannot write thousands of records to a Safe store in one message: it reaches its time limit, and the node reports an error.
 
@@ -511,7 +513,7 @@ To prevent it, deploy the changed ID first, then set the secret.
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 27.1.102.
+**Workaround:** Update to Modcron 27.1.104.
 
 With older versions, press "Sign out", then "Sign in", and paste the address. From "Sign out" until you have signed in again, nodes that use the service fail.
 
@@ -674,7 +676,7 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 27.1.102.
+**Workaround:** Update to Modcron 27.1.104.
 
 With older versions, if the server has no namespace with the old ID:
 
@@ -748,7 +750,7 @@ From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections tha
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Update to Modcron 27.1.102, and leave the setting modcron.http.websocket-client on modcron, the default.
+**Workaround:** Update to Modcron 27.1.104, and leave the setting modcron.http.websocket-client on modcron, the default.
 
 With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection.
 

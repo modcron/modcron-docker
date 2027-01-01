@@ -1,10 +1,28 @@
 # Change log
 
-Changes in Modcron, newest version first. The date is the day a version came to `edge`.
+Changes in Modcron, newest version first. A version that is an older one with only a fix stands right above that one. The date is the day a version came out.
 
 Before you update, read the known issues of the version: https://modcron.com/known-issues/latest or https://modcron.com/known-issues/edge
 
-## 27.1.102 `edge` - 1 January 2027
+## 27.1.104 `edge` - 1 January 2027
+
+If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
+
+If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept. If the last write to a store cannot be read, this version first copies the files of the store to a folder that an event names, and opens the store without this write: keep this folder, too.
+
+Before you update, also check that the disk with the data folder has free space and that no other program uses the port of a named socket. Otherwise, messages that are still waiting can be lost: https://modcron.com/known-issues/latest#issue-154
+
+### Fixed
+
+- A store whose last write cannot be read opens without that write, and all its files as they were are kept in a folder. An event names the folder and says how many records that write held; an alarm says it for a day. Before, they were gone, and only the server log said so. In a store with Writes set to Fast, this one write can be a whole import. When the files of such a store cannot be copied first, for example because the disk has no room, the store is not opened: before, it was opened without its last write and nothing was kept. An alarm says so, and its files stay as they are. A start that can copy them opens it. ([known issue](https://modcron.com/known-issues/latest#issue-153))
+
+### Changed
+
+- When a stop could not save all waiting messages, the storage alarm says at the next start how many, for a day; the event `messages-lost` says at which node and flow, and why. Before, only the event and the server log said it, while the server stopped. If nothing could be saved, or the server was stopped with the shutdown mode `hard`, there is no such alarm: the event `shutdown` says it.
+- When a node refuses a request body or a message because it needs more working memory than the server can ever give, the memory alarm says so until 10 minutes after the last such refusal. Before, only a message that was refused at the inboxes raised it.
+- Server API: the list of saves that were set aside (GET /inboxes/set-aside) says with `reason` why each is there: `too-large` or `unreadable`.
+
+## 27.1.102 - 1 January 2027
 
 Before you update, let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
 
