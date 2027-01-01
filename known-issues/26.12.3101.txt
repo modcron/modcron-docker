@@ -26,7 +26,7 @@ Until the restart, the server and the store work, and nothing warns.
 
 **Workaround:** If records are missing from a store after a restart, do not restart or update the server again before you have copied the folder of that store: `stores/{namespace ID}/{store name}` in the data folder, or `stores/server/{store name}` for a server store. In Operate, choose "Disable" on the nodes that take in data for this store, for example HTTP In: as long as the store is written to, the missing records can be removed for good. Then copy the folder while the server runs; the missing records may still be in it. If you have restarted already, copy the folder all the same. Do not delete the store. Then contact support.
 
-Update to Modcron 27.1.106. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
+Update to Modcron 27.1.111. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
 
 Before you stop, restart or update the server, let all waiting messages of these flows be handled:
 
@@ -74,7 +74,7 @@ The event log shows the event `storage-failed`: "Store …'s latest changes coul
 
 **Affects:** Modcron 0.3.264 to 26.12.3117
 
-**Workaround:** Update to Modcron 27.1.106. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
+**Workaround:** Update to Modcron 27.1.111. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
 
 With older versions, use the setting Safe for a store that gets many records at once by an import. A script should write them in parts of 2,000, 1.5 seconds apart. It cannot write thousands of records to a Safe store in one message: it reaches its time limit, and the node reports an error.
 
@@ -92,6 +92,8 @@ Changing the store to Safe before the restart does not save the records: it fail
 
 ### Waiting messages can lose their attached files at a stop {#issue-167}
 
+**Before you update:** The update to a version with the fix stops the older version, and this stop can still lose attachments. So first let all waiting messages be handled, as described under Workaround.
+
 **What happens:** When the server is stopped, restarted or updated in the ordinary way, it saves the waiting messages, but it can save some of them without the data of their attachments. After the next start, these messages come back without the attachments, and the data is lost. A File Write, for example, then reports "The message has no attachment to write: …".
 
 There is no alarm, and the event `shutdown` counts these messages as saved. The server log names them: "Attachment '…' of saved message … has no data left; saved without it". After the start, the node log names them, too: "Saved message … lost the data of its attachments … over the restart".
@@ -102,13 +104,15 @@ The same can happen at the next start, when the server then keeps less memory fo
 
 This also happens at nodes with "Keep waiting messages on disk" on. Data in the payload of a message is not affected.
 
-**Affects:** Modcron 0.3.214 and later
+**Affects:** Modcron 0.3.214 to 27.1.106
 
-**Workaround:** Before you stop, restart or update the server, let all waiting messages be handled: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+**Workaround:** Update to Modcron 27.1.111, but first let all waiting messages be handled.
 
-If messages with attachments have to wait over a stop, give the attachments more memory: set modcron.attachments.window-bytes higher than the attachments of all waiting messages together, for example to 100000000 (about 100 MB) when the server has 512 MB of memory. The setting takes effect only after a restart, and this restart can still lose attachments: let all waiting messages be handled before it. Fewer messages can then wait, because this memory is taken from the memory for waiting messages: in this example, about half as many. When the memory for waiting messages is full, new messages are refused (503).
+Before you stop, restart or update the server, let all waiting messages be handled: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
-**Fix:** In progress
+With an older version, if messages with attachments have to wait over a stop, give the attachments more memory: set modcron.attachments.window-bytes higher than the attachments of all waiting messages together, for example to 100000000 (about 100 MB) when the server has 512 MB of memory. The setting takes effect only after a restart, and this restart can still lose attachments: let all waiting messages be handled before it. Fewer messages can then wait, because this memory is taken from the memory for waiting messages: in this example, about half as many. When the memory for waiting messages is full, new messages are refused (503).
+
+**Fix:** Fixed in Modcron 27.1.111
 
 ### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
 
@@ -174,21 +178,21 @@ Messages can also fail at the next start: see "Messages from a Link Out to its L
 
 ### Saved messages are lost when the next start of the server fails {#issue-154}
 
-**What happens:** When the server stops, it saves the messages that are waiting at the nodes, and the next start brings them back. If this next start fails for one of the reasons under Trigger, the saved messages can be lost. A later start then does not bring them back, and there is no alarm for the loss.
+**What happens:** When the server stops, it saves the messages that are waiting at the nodes, and the next start brings them back. If this next start fails for one of the reasons under Trigger, the saved messages can be lost. A later start then does not bring them back, and there is no alarm for the loss. If the disk was full, a start after you have made room can bring back all of the saved messages, a part of them or none.
 
-The event log then has "saving … waiting messages failed, so they are lost" (the disk is full), or only "0 messages saved from 0 inboxes" (the port is in use).
+If the disk is full, the event log then has "saving … waiting messages failed, so they are lost", or "… messages could not be written and are lost". After the first of these, messages can still come back. If the port is in use, it has only "0 messages saved from 0 inboxes".
 
 **Trigger:** Messages were waiting when the server was stopped, also for an update, and at the next start, one of these is true:
 
-- There is no free space, or almost none, on the disk with the data folder. The server does not start.
-- Not with Modcron 27.1.106: the port of a named socket (the setting modcron.sockets.<name>.port) is already in use. The server does not start: "Socket … cannot listen on tcp port …: Address already in use."
-- Not with Modcron 27.1.106: the server cannot read its running configuration. It starts, but its alarm says "Version …, the running configuration, could not be read, so nothing runs", and that the saved messages are kept. At the next stop, they are lost.
+- There is no free space, or almost none, on the disk with the data folder. When many messages are saved, a few MB can be too little. The server does not start.
+- Not with Modcron 27.1.106 or later: the port of a named socket (the setting modcron.sockets.<name>.port) is already in use. The server does not start: "Socket … cannot listen on tcp port …: Address already in use."
+- Not with Modcron 27.1.106 or later: the server cannot read its running configuration. It starts, but its alarm says "Version …, the running configuration, could not be read, so nothing runs", and that the saved messages are kept. At the next stop, they are lost.
 
 If the port of the Server API or of the flows is in use, the server does not start either, but the messages are kept.
 
 **Affects:** Modcron 0.3.210 and later
 
-**Workaround:** Update to Modcron 27.1.106. Then only a disk with no free space, or almost none, can still cause this.
+**Workaround:** Update to Modcron 27.1.111. Then only a disk with no free space, or almost none, can still cause this.
 
 With an older version: before you stop, restart or update the server, let all waiting messages be handled. Nothing is then waiting that could be lost:
 
@@ -202,7 +206,7 @@ If messages have to wait over a restart or an update:
 2. Check that the disk has enough free space and that no other program uses the port of a named socket. Then start the server.
 3. If the start fails, or no flow runs: stop the server if it runs, remove the cause, put the copy back in place of the folder `inboxes`, with the same owner and rights, and start the server again.
 
-If this has happened and you have no such copy: copy the folder `inboxes` in the data folder before you do anything else, and contact support. The messages may still be in it.
+If this has happened and you have no such copy: before you do anything else, copy the folder `inboxes` in the data folder, to another disk if this one is full. Keep the owner and the rights of the files here, too. If the disk was full, then make room on it and start the server again: the messages can come back. If some are missing, or if the disk was not the cause, keep the copy and contact support. The messages may still be in it.
 
 **Fix:** Fixed in Modcron 27.1.106 for a port in use and for a running configuration that cannot be read; for a disk with no free space, or almost none: in progress
 
@@ -330,7 +334,7 @@ Seen in our own test with Modcron 26.12.0: 10 messages that were on disk before 
 
 ### Waiting messages are lost when the server is killed before its stop has saved them {#issue-160}
 
-**What happens:** An ordinary stop saves the waiting messages only at its end. Before that, it waits for calls to the Server API, for example a deploy or an import, for up to 60 seconds by default (setting modcron.drain-time-limit). Then it waits for streams that are still running and for nodes that are still working, for up to about 30 seconds each by default (setting modcron.stop-wait). If the server is killed before it has saved all waiting messages, those that are not saved yet are lost: all of them, or only some. Messages that nodes with "Keep waiting messages on disk" on have already written to disk are not lost. Docker, for example, kills a container when the time for its stop is over.
+**What happens:** An ordinary stop saves the waiting messages only at its end. Before that, it waits for calls to the Server API, for example a deploy or an import, for up to 60 seconds by default (setting modcron.drain-time-limit). Then it waits for streams that are still running and for nodes that are still working, for up to about 30 seconds each by default (setting modcron.stop-wait). If the server is killed before it has saved all waiting messages, those that are not saved yet are lost: all of them, or only some. Messages that nodes with "Keep waiting messages on disk" on have already written to disk are not lost. With Modcron 27.1.111 or later, messages can also come back without their attachments, when the server is killed while it saves the attachments. An alarm then says so after the next start: "… waiting messages came back after a stop without the data of their attachments." Docker, for example, kills a container when the time for its stop is over.
 
 After the next start, the event `unclean-shutdown` says that messages may be missing. It does not say how many, and there is no alarm.
 
@@ -351,7 +355,7 @@ If you are not sure that the time is enough, let all waiting messages be handled
 
 ### Waiting messages are not kept on disk while a node waits for working memory {#issue-156}
 
-**What happens:** While a node waits for working memory, nodes with "Keep waiting messages on disk" on can stop writing new waiting messages to disk, on the whole server. One waiting node is enough. Messages that are on disk already stay there. While the server runs, no waiting message is lost. An ordinary stop saves the waiting messages at its end: up to 1 GB, and for up to 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). Of the messages that it cannot save, those that are not on disk are lost. The event `messages-lost` says how many it could not save. If the server crashes, loses power or is killed, also during a stop, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
+**What happens:** While a node waits for working memory, nodes with "Keep waiting messages on disk" on can stop writing new waiting messages to disk, on the whole server. One waiting node is enough. Messages that are on disk already stay there. While the server runs, no waiting message is lost. An ordinary stop saves the waiting messages at its end: up to 1 GB, and for up to 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). The limit of 1 GB counts the messages as they are saved, with their history: a message of text counts about twice its size when it waits right after the trigger that received it. Of the messages that it cannot save, those that are not on disk are lost. The event `messages-lost` says how many it could not save. If the server crashes, loses power or is killed, also during a stop, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
 
 The status text of these nodes then says, for example, "59 of 70 waiting messages are not on disk: the server is short of memory". It goes when the server has enough memory again and the messages have been written. If it stays although memory is free again, see "Waiting messages can stop being kept on disk until the server is restarted" on this page.
 
@@ -376,7 +380,7 @@ On a nearly full disk, the server can have no room to write them again. Then the
 - The server is stopped in the ordinary way, also for an update, while messages are waiting, and is started again.
 - It crashes, is killed or loses power soon after this start, or later while the disk with the data folder is nearly full.
 
-**Affects:** Modcron 26.12.3101 and later
+**Affects:** Modcron 0.3.214 and later
 
 **Workaround:** If you have to stop the server, let all waiting messages be handled first: see the steps under "Waiting messages are lost when the server stops and the disk is nearly full" on this page. If you cannot, make room on the disk with the data folder before the start, and do not stop the server by force soon after this start: the more messages wait, the longer it takes until they are on disk again. In the Server API (GET /api/v1/status), `inboxOnDisk` of the node is equal to its `inboxDepth` when all its waiting messages are on disk. If the event `inbox-journal-failed` is there, make room now: the server then writes the messages to disk again by itself.
 
@@ -384,7 +388,7 @@ On a nearly full disk, the server can have no room to write them again. Then the
 
 ### Waiting messages can stop being kept on disk until the server is restarted {#issue-157}
 
-**What happens:** Nodes with "Keep waiting messages on disk" on no longer write new messages to disk, on the whole server, until it is restarted. Messages that are on disk already stay there. While the server runs, no waiting message is lost. An ordinary stop saves the waiting messages at its end: up to 1 GB, and for up to 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). Of the messages that it cannot save, those that are not on disk are lost. The event `messages-lost` says how many it could not save. If the server crashes, loses power or is killed, also during a stop, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
+**What happens:** Nodes with "Keep waiting messages on disk" on no longer write new messages to disk, on the whole server, until it is restarted. Messages that are on disk already stay there. While the server runs, no waiting message is lost. An ordinary stop saves the waiting messages at its end: up to 1 GB, and for up to 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). The limit of 1 GB counts the messages as they are saved, with their history: a message of text counts about twice its size when it waits right after the trigger that received it. Of the messages that it cannot save, those that are not on disk are lost. The event `messages-lost` says how many it could not save. If the server crashes, loses power or is killed, also during a stop, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
 
 The status text of these nodes says, for example, "30 of 35 waiting messages are not on disk: the server is short of memory", and it stays when memory is free again.
 
@@ -624,7 +628,7 @@ To prevent it, deploy the changed ID first, then set the secret.
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 27.1.106.
+**Workaround:** Update to Modcron 27.1.111.
 
 With older versions, press "Sign out", then "Sign in", and paste the address. From "Sign out" until you have signed in again, nodes that use the service fail.
 
@@ -803,7 +807,7 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 27.1.106.
+**Workaround:** Update to Modcron 27.1.111.
 
 With older versions, if the server has no namespace with the old ID:
 
@@ -883,7 +887,7 @@ From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections tha
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Update to Modcron 27.1.106, and leave the setting modcron.http.websocket-client on modcron, the default.
+**Workaround:** Update to Modcron 27.1.111, and leave the setting modcron.http.websocket-client on modcron, the default.
 
 With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection.
 
@@ -1472,6 +1476,7 @@ These are limits by design; no change is planned. A refused message leaves by th
 - **HTTP In:** A caller can get "accepted" although the next node then refuses the message.
 - **Server API:** The UI, the Server API and the health check wait while as many unfinished requests are held open as the Server API has threads (512 with the default memory setting). They answer again when those requests end.
 - **Stop and deploy:** The server waits 30 seconds (modcron.stop-wait) for a node that is working. A node that needs longer is cut off, and its message leaves by the error output.
+- **Many waiting messages at a stop:** An ordinary stop saves at most 1 GB of waiting messages, and for at most 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). Messages that it cannot save are lost, unless "Keep waiting messages on disk" has written them to disk already. The event `messages-lost` says how many were not saved. The limit of 1 GB counts the messages as they are saved, with their history: a message of text counts about twice its size when it waits right after the trigger that received it, and it can count more when it has passed through further nodes.
 - **Server killed or crashed:** By default, messages that wait in a node's inbox or that a node is working on are held in memory only: they are lost when the server is killed, crashes or loses power. With Keep waiting messages on disk on (Engine settings tab), a node keeps the messages that had waited longer than its Write after time and were not finished; it handles them after the next start. A message that had waited less than that time is lost with the setting on, too. A message that the node was working on can then be handled a second time, so turn this on only where that does no harm.
 - **One CPU:** A node that computes can hold up other flows. We have not measured for how long.
 - **HTTP Request:** A GET or HEAD can be sent twice when the connection drops.

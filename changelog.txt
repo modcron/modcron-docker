@@ -4,7 +4,21 @@ Changes in Modcron, newest version first. A version that is an older one with on
 
 Before you update, read the known issues of the version: https://modcron.com/known-issues/latest or https://modcron.com/known-issues/edge
 
-## 27.1.106 `edge` - 1 January 2027
+## 27.1.111 `edge` - 1 January 2027
+
+If messages with attachments are waiting, let all waiting messages be handled before you update: the update stops the older version, which can lose attachments then. How to do this: https://modcron.com/known-issues/latest#issue-167
+
+If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
+
+If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept. If the last write to a store cannot be read, this version first copies the files of the store to a folder that an event names, and opens the store without this write: keep this folder, too.
+
+Before you update, also check that the disk with the data folder has enough free space. Otherwise, messages that are still waiting can be lost: https://modcron.com/known-issues/latest#issue-155
+
+### Fixed
+
+- Waiting messages now keep their attachments when the server is stopped, restarted or updated. Before, some of them came back without their attachments when the attachments of all waiting messages together were larger than the memory that the server keeps for attachments (setting modcron.attachments.window-bytes, about 26 MB by default when the server has 512 MB of memory). If the data of attachments still cannot be saved, for example because the disk is full, the new event `attachments-lost` says how many messages it concerns, and at which nodes and flows. An alarm says so for a day after the next start. The update itself stops the older version, which can still lose attachments: let all waiting messages be handled before you update. Do the same before you go back to an older version. The event `inboxes-loaded` has new words: if a flow or a program searches for the old ones ("after an unclean stop ("), change it. If the server is killed during the stop, while it saves the attachments, messages can still come back without them. So give the stop enough time: see https://modcron.com/known-issues/latest#issue-160. On a disk with little free space, attachments can still be left out at a stop, because the server always keeps some of the disk free (how much: see https://modcron.com/known-issues/latest#issue-155). The event `attachments-lost` then says how many messages it concerns. So make room on the disk before you stop the server. ([known issue](https://modcron.com/known-issues/latest#issue-167))
+
+## 27.1.106 - 1 January 2027
 
 If you update from a version before 27.1.102: first let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
 
