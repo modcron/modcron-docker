@@ -449,13 +449,13 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **What happens:** When the memory for stores or the disk becomes full, the store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
 
-When the server is killed or loses power during the import, or when its stop is cut off before the import has ended, the store can hold only a part of the new records and none of the old ones, or only a part of the old ones and none of the new. The store opens at the next start, and nothing says that records are missing. An ordinary stop waits until the import has ended, so give it enough time. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). A large import can need more.
+When the server is killed or loses power during the import, or when it is stopped and the import does not end in time, the store can hold only a part of the new records and none of the old ones, or only a part of the old ones and none of the new. The store opens at the next start, and nothing says that records are missing. An ordinary stop waits for the import, but for 60 seconds at most by default (setting modcron.drain-time-limit); then it cuts the import off. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). A large import can need more than these times: do not stop or update the server while an import runs.
 
 **Trigger:** One of these, during an import that replaces the records (mode=replace, or "Replace all records" in the UI):
 
 - Another store takes the rest of the memory that all stores share, for example by an import at the same time.
 - The disk with the data folder becomes full.
-- The server is killed or loses power, or its stop is cut off before the import has ended.
+- The server is killed or loses power, or it is stopped and the import does not end in time.
 
 **Affects:** Modcron 0.3.264 and later
 
