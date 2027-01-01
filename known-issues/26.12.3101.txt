@@ -6,6 +6,34 @@ Issues that affect Modcron 26.12.3101, grouped by who is affected, the most seri
 
 These issues affect every server, whatever its memory setting.
 
+### After a restart, the server may not start, or a store may stay closed, when texts from messages are used as field names {#issue-153}
+
+**What happens:** A flow can write a record with a field name that the server cannot read again (see Trigger). At the next restart or update of the server, also an ordinary one, one or more of these can happen:
+
+- The server may not start again after it was stopped, if a message with such a record was waiting at a node.
+- Messages that were waiting when the server stopped can all be lost, if one of them carries such a record.
+- The store that holds such a record cannot be opened: "Store '…' could not be opened. Its files are kept as they are; the server log says why." Its records can no longer be read or exported, every call on the store is answered with 503, and nodes that use it do not start or fail. This stays so at every later start. Nothing is deleted from the store, and the other stores work as usual.
+
+Until the restart, the server and the store work, and nothing warns.
+
+**Trigger:** A flow uses text from messages as the name of a field in a store record, for example a counter per word, with Store Update, or with increment in a script. Stores with Writes set to Safe are affected, too.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Workaround:** If the server does not start: move the folder `inboxes` out of the data folder (do not delete it), and start the server. The messages that were waiting are then not there. Keep the folder.
+
+If a store is closed already, do not delete it: its files are kept.
+
+If a flow does what is described under Trigger, follow these steps before you restart or update the server:
+
+1. Change the flow so that it uses a fixed field name instead, and deploy it.
+2. Export the store. Once the store is closed, this is no longer possible.
+3. Make a new store with Writes set to Safe, and import the file into it. A name that the store could not read again can be different in the new store. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+
+What is written to the old store after the export is not in the file.
+
+**Fix:** In progress
+
 ### A Fast store loses its latest records when many are written at once and the server stops {#issue-150}
 
 **What happens:** When many records are written to a store with the setting Writes: Fast within about half a second, the server cannot save them to disk, and nothing that is written to this store after them either. The records can still be read, the store looks as usual and there is no alarm, but they are in memory only: when the server stops, also for an update, some or all of those records are lost, and everything written to the store after them. Records that the store had saved before stay, but one that was written again at that moment or later can be back with its old value.
@@ -31,28 +59,6 @@ If many records were written at once to a Fast store since the server was starte
 Changing the store to Safe before the restart does not save the records: it fails.
 
 **Fix:** Fixed in Modcron 26.12.3122
-
-### A store can stay closed after a restart when texts from messages are used as field names {#issue-153}
-
-**What happens:** After the next restart or update of the server, also an ordinary one, the store cannot be opened: "Store '…' could not be opened. Its files are kept as they are; the server log says why." Its records can no longer be read or exported, every call on the store is answered with 503, and nodes that use it do not start or fail. This stays so at every later start. Nothing is deleted, and the server and its other stores work as usual.
-
-Until the restart, the store works, and nothing warns.
-
-**Trigger:** A flow uses text from messages as the name of a field in a store record, for example a counter per word, with Store Update, or with increment in a script. It can then write a name that the store cannot read again. Stores with Writes set to Safe are affected, too.
-
-**Affects:** Modcron 26.12.0 and later
-
-**Workaround:** If a flow does this, follow these steps before you restart or update the server:
-
-1. Change the flow so that it uses a fixed field name instead, and deploy it.
-2. Export the store. Once the store is closed, this is no longer possible.
-3. Make a new store with Writes set to Safe, and import the file into it. A name that the store could not read again can be different in the new store. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
-
-What is written to the old store after the export is not in the file.
-
-If the store is closed already, do not delete it: its files are kept.
-
-**Fix:** In progress
 
 ### Messages from a Link Out to its Link In can be lost during a deploy or a start of the server {#issue-129}
 
