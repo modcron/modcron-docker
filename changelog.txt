@@ -8,7 +8,7 @@ Before you update, read the known issues of the version: https://modcron.com/kno
 
 Before you update, let all waiting messages be handled. How to do this, and the steps for stores: https://modcron.com/known-issues/latest#issue-153
 
-If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder. A store that is closed already stays closed; its files are kept.
+If a message that the server cannot read again is waiting when the older version stops, this version starts, but all messages that were waiting are set aside in a folder and not brought back: this version refuses to restore them. Keep the folder, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good. A store that is closed already stays closed; its files are kept.
 
 ### Fixed
 

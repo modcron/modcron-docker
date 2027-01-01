@@ -37,6 +37,8 @@ If the server does not start, the last lines of the server log name the folder t
 - `inboxes`: move the folder `inboxes` out of the data folder, and start the server. The messages that were waiting are then gone.
 - `context`: move the folder `context` out of the data folder, and also the file `stores.json` that lies directly in the data folder (not the one in the folder `stores`). Then start the server. All context values are then gone, and nodes that were paused or disabled by hand run again. Flows and stores are as before.
 
+If Modcron 27.1.102 has set waiting messages aside at its start, it cannot restore them. Keep the folder that the alarm names, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good.
+
 If Modcron 27.1.102 has set the context aside at its start, no flow runs after this start. The alarm names the folder; keep it. To start your flows again, in Operate:
 
 - A flow in which every node may run: choose "Enable flow…", and then "Resume flow…". Enabling alone starts only the triggers.
