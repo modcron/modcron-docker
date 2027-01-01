@@ -310,7 +310,7 @@ Seen in our own test with Modcron 26.12.0: 10 messages that were on disk before 
 
 ### Waiting messages are not kept on disk while a node waits for working memory {#issue-156}
 
-**What happens:** While a node waits for working memory, nodes with "Keep waiting messages on disk" on can stop writing new waiting messages to disk, on the whole server. One waiting node is enough. Messages that are on disk already stay there. While the server runs, and at an ordinary stop, no waiting message is lost. If the server is killed, crashes or loses power during this time, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
+**What happens:** While a node waits for working memory, nodes with "Keep waiting messages on disk" on can stop writing new waiting messages to disk, on the whole server. One waiting node is enough. Messages that are on disk already stay there. While the server runs, no waiting message is lost. An ordinary stop saves the waiting messages at its end: up to 1 GB, and for up to 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). Of the messages that it cannot save, those that are not on disk are lost. The event `messages-lost` says how many it could not save. If the server crashes, loses power or is killed, also during a stop, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
 
 The status text of these nodes then says, for example, "59 of 70 waiting messages are not on disk: the server is short of memory". It goes when the server has enough memory again and the messages have been written. If it stays although memory is free again, see "Waiting messages can stop being kept on disk until the server is restarted" on this page.
 
@@ -320,13 +320,13 @@ The status text of these nodes then says, for example, "59 of 70 waiting message
 
 **Workaround:** Give the server more memory, so that no node has to wait for working memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too). Or let one node handle the large messages, one at a time. It is enough when the status text no longer appears.
 
-If you have to stop the server while the status text says this, stop it in the ordinary way and give it enough time: the stop saves the waiting messages, but it can take more than 30 seconds. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+If you have to stop the server while the status text says this, stop it in the ordinary way, and not while an import runs. The stop first waits for calls to the Server API and for nodes that are still working, and saves the waiting messages only after that. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). A stop can take longer than that, for example when a large import runs and a node does not finish. If this can happen on your server, set a longer time. Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
 **Fix:** In progress
 
 ### Waiting messages can stop being kept on disk until the server is restarted {#issue-157}
 
-**What happens:** Nodes with "Keep waiting messages on disk" on no longer write new messages to disk, on the whole server, until it is restarted. Messages that are on disk already stay there. While the server runs, and at an ordinary stop, no waiting message is lost. If the server is killed, crashes or loses power, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
+**What happens:** Nodes with "Keep waiting messages on disk" on no longer write new messages to disk, on the whole server, until it is restarted. Messages that are on disk already stay there. While the server runs, no waiting message is lost. An ordinary stop saves the waiting messages at its end: up to 1 GB, and for up to 60 seconds, by default (settings modcron.inboxes.max-save-bytes and modcron.inboxes.max-save-time). Of the messages that it cannot save, those that are not on disk are lost. The event `messages-lost` says how many it could not save. If the server crashes, loses power or is killed, also during a stop, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
 
 The status text of these nodes says, for example, "30 of 35 waiting messages are not on disk: the server is short of memory", and it stays when memory is free again.
 
@@ -334,7 +334,7 @@ The status text of these nodes says, for example, "30 of 35 waiting messages are
 
 **Affects:** Modcron 0.3.210 and later
 
-**Workaround:** If this status text stays although memory is free again, stop the server in the ordinary way and start it again. The stop saves the waiting messages, and after the start, new ones are written to disk again. Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+**Workaround:** If this status text stays although memory is free again, stop the server in the ordinary way, and not while an import runs, and start it again. After the start, new messages are written to disk again. The stop saves the waiting messages only at its end: for how long it can take, see "Waiting messages are not kept on disk while a node waits for working memory" on this page. Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
 
 **Fix:** In progress
 
