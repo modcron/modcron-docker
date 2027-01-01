@@ -70,19 +70,19 @@ Messages can also fail at the next start: see "Messages from a Link Out to its L
 
 ### Saved messages are lost when the next start of the server fails {#issue-154}
 
-**What happens:** When the server stops, it saves the messages that are waiting at the nodes, and the next start brings them back. If this next start fails for one of the reasons under Trigger, the saved messages are lost: a later start does not bring them back, and there is no alarm.
+**What happens:** When the server stops, it saves the messages that are waiting at the nodes, and the next start brings them back. If this next start fails for one of the reasons under Trigger, the saved messages can be lost. A later start then does not bring them back, and there is no alarm for the loss.
 
 The event log then has "Drain shutdown: saving … waiting messages failed, so they are lost" (the disk is full), or only "Drain shutdown: 0 messages saved from 0 inboxes" (the port is in use).
 
 **Trigger:** Messages were waiting when the server was stopped, also for an update, and at the next start, one of these is true:
 
-- The disk with the data folder has no free space at all. The server does not start.
+- There is no free space, or almost none, on the disk with the data folder. The server does not start.
 - The port of a named socket (the setting modcron.sockets.<name>.port) is already in use. The server does not start: "Socket … cannot listen on tcp port …: Address already in use."
 - The server cannot read its running configuration. It starts, but its alarm says "Version …, the running configuration, could not be read, so nothing runs", and that the saved messages are kept. At the next stop, they are lost.
 
 If the port of the Server API or of the flows is in use, the server does not start either, but the messages are kept.
 
-**Affects:** Modcron 26.12.3101 and later
+**Affects:** Modcron 0.3.210 and later
 
 **Workaround:** Before you stop, restart or update the server, let all waiting messages be handled. Nothing is then waiting that could be lost:
 
@@ -93,7 +93,7 @@ If the port of the Server API or of the flows is in use, the server does not sta
 If messages have to wait over a restart or an update:
 
 1. After the stop and before the start, copy the folder `inboxes` out of the data folder, to another disk if this one is nearly full. Keep the owner and the rights of the files, for example with `cp -a`: otherwise, the server cannot use the copy later.
-2. Check that the disk has free space and that no other program uses the port of a named socket. Then start the server.
+2. Check that the disk has enough free space and that no other program uses the port of a named socket. Then start the server.
 3. If the start fails, or no flow runs: stop the server if it runs, remove the cause, put the copy back in place of the folder `inboxes`, with the same owner and rights, and start the server again.
 
 If this has happened and you have no such copy: copy the folder `inboxes` in the data folder before you do anything else, and contact support. The messages may still be in it.
