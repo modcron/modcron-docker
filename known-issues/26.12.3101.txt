@@ -54,7 +54,7 @@ If a store is closed already, do not delete it: its files are kept. Keep every e
 
 If a flow writes such data into a store, follow these steps while the store is still open, before you restart or update the server. Do not import records whose field names come from outside: the new store can then stay closed after the next restart, too.
 
-1. In Operate, choose "Disable" on every node that takes in data from outside for this store, for example HTTP In, and wait until no messages are waiting at the nodes of its flows. Do not pause the flow instead: it then still takes in messages, and they wait.
+1. In Operate, choose "Disable" on every node that takes in data from outside for this store, for example HTTP In, and wait until no messages are waiting at the nodes of its flows, and none are being processed. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In. Do not pause the flow instead: it then still takes in messages, and they wait.
 2. Export the store, and keep this file: it has all records. Once the store is closed, an export is no longer possible.
 3. Delete the records that hold data with field names from outside, and export the store again. This does not repair the old store: it can still stay closed after the next restart.
 4. Make a new store with Writes set to Safe, and import the second file into it, not the first: the first still has these records. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
@@ -80,7 +80,7 @@ With older versions, use the setting Safe for a store that gets many records at 
 
 If many records were written at once to a Fast store since the server was started, do this before the server stops or is updated, also if no event names the store (the event can leave out stores):
 
-1. In Operate, choose "Disable" on every node that takes in data for this store, for example HTTP In, and wait until no messages are waiting at the nodes of its flows. Nothing more is then written to the store, so the export is complete. Senders are refused (503) until you enable the nodes again. Do not pause the nodes instead: messages then wait, and the export does not have them.
+1. In Operate, choose "Disable" on every node that takes in data for this store, for example HTTP In, and wait until no messages are waiting at the nodes of its flows, and none are being processed. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In. Nothing more is then written to the store, so the export is complete. Senders are refused (503) until you enable the nodes again. Do not pause the nodes instead: messages then wait, and the export does not have them.
 2. Export the store.
 3. Stop and start the server.
 4. Set the store to Safe, or make a new store with the setting Safe.
@@ -640,7 +640,7 @@ In both cases, the store is still shown as open, and there is no alarm once the 
 **Workaround:** Do not restart the server before you have saved the records of the Fast stores: the restart loses everything that was written to them since the disk was full.
 
 1. Make room on the disk.
-2. In Operate, choose "Disable" on every node that takes in data for the Fast stores, for example HTTP In, and wait until no messages are waiting at the nodes of their flows. Nothing more is then written to these stores, so the export is complete. Senders are refused (503) until you enable the nodes again. Do not pause the nodes instead: messages then wait, and the export does not have them.
+2. In Operate, choose "Disable" on every node that takes in data for the Fast stores, for example HTTP In, and wait until no messages are waiting at the nodes of their flows, and none are being processed. In Monitor, the columns Inbox and Processing then show 0 for them, or "—" for a node that has no inbox, such as HTTP In. Nothing more is then written to these stores, so the export is complete. Senders are refused (503) until you enable the nodes again. Do not pause the nodes instead: messages then wait, and the export does not have them.
 3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
 4. Restart the server. Safe stores then take writes again.
 5. Set "Writes" of these stores to Safe. A Fast store can lose a large import at the next stop: see "A Fast store loses its latest records when many are written at once and the server stops" on this page.
