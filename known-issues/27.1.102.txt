@@ -215,10 +215,10 @@ If a line in a later part is refused, the parts before it stay imported, so keep
 Before you update from Modcron 26.12.3101 or earlier:
 
 1. Make room on the disk.
-2. Pause the nodes that write to the Fast stores (in Operate: "Pause" on the node, or "Pause flow…" on its flow).
+2. In Operate, choose "Disable" on every node that takes in data for the Fast stores, for example HTTP In, and wait until no messages are waiting at the nodes of their flows. Nothing more is then written to these stores, so the export is complete. Senders are refused (503) until you enable the nodes again. Do not pause the nodes instead: messages then wait, and the export does not have them.
 3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
 4. Update.
-5. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+5. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page. Then choose "Enable" on the nodes that you disabled.
 
 **Fix:** In progress
 
@@ -376,9 +376,9 @@ From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections tha
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Update to Modcron 26.12.3113, and leave the setting modcron.http.websocket-client on modcron, the default.
+**Workaround:** Update to Modcron 27.1.102, and leave the setting modcron.http.websocket-client on modcron, the default.
 
-With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection. We have not tested this on older versions; on wss://, we have tested it with Modcron 0.3.294 only.
+With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection.
 
 **Fix:** Fixed in Modcron 26.12.3113 for the connections that nodes open, with the default setting; none planned for the others
 

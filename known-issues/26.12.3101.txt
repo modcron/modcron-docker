@@ -24,7 +24,7 @@ Until the restart, the server and the store work, and nothing warns.
 
 **Affects:** Modcron 26.12.0 to 27.1.0
 
-**Workaround:** If records are missing from a store after a restart, do not restart or update the server again before you have copied the folder of that store: `stores/{namespace ID}/{store name}` in the data folder, or `stores/server/{store name}` for a server store. In Operate, choose "Disable" on the nodes that take in data for this store, for example HTTP In. Then copy the folder while the server runs; the missing records may still be in it. If you have restarted already, copy the folder all the same. Then contact support.
+**Workaround:** If records are missing from a store after a restart, do not restart or update the server again before you have copied the folder of that store: `stores/{namespace ID}/{store name}` in the data folder, or `stores/server/{store name}` for a server store. In Operate, choose "Disable" on the nodes that take in data for this store, for example HTTP In: as long as the store is written to, the missing records can be removed for good. Then copy the folder while the server runs; the missing records may still be in it. If you have restarted already, copy the folder all the same. Do not delete the store. Then contact support.
 
 Update to Modcron 27.1.102. The update stops the older version, so follow the steps below before you update. A store that is closed already stays closed after the update.
 
@@ -41,10 +41,10 @@ If the server does not start, the last lines of the server log name the folder t
 
 If Modcron 27.1.102 has set waiting messages aside at its start, it cannot restore them. Keep the folder that the alarm names, and do not choose "Discard" for this save in Operate under "Saved inboxes": the messages are then gone for good.
 
-If Modcron 27.1.102 has set the context aside at its start, no flow runs after this start. The alarm names the folder; keep it. To start your flows again, in Operate:
+If Modcron 27.1.102 has set the context aside at its start, no flow runs after this start. HTTP In answers 404 until you enable it. At the next start, all flows run again, also nodes that you had paused or disabled by hand, unless you keep them off as follows. The alarm names the folder; keep it. To start your flows again, in Operate:
 
 - A flow in which every node may run: choose "Enable flow…", and then "Resume flow…". Enabling alone starts only the triggers.
-- A flow with a node that must stay off: pause this node first. Then enable the triggers and resume the other nodes one by one. The node then stays paused at the next start, too. Do not use "Resume flow…": it also starts this node.
+- A flow with a node that must stay off: Operate offers only "Resume" for this node now, or "Enable" for a trigger. So pause it with the Server API first: POST /nodes/{nodeId}/actions/pause; for a trigger: POST /nodes/{nodeId}/actions/disable. Then enable the other triggers and resume the other nodes one by one. The node then stays off at the next start, too. Do not use "Resume flow…": it also starts this node. Without the Server API, you can choose "Resume" on this node and then "Pause" at once: it then also stays off at later starts, but it runs for a moment.
 
 Do not use text from a message as the name of a field: use fixed names, or stop such a flow. Write only fields that you name yourself into a store: pick them out of the message first. This protects your stores.
 
@@ -479,7 +479,7 @@ To prevent it, deploy the changed ID first, then set the secret.
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 26.12.3117.
+**Workaround:** Update to Modcron 27.1.102.
 
 With older versions, press "Sign out", then "Sign in", and paste the address. From "Sign out" until you have signed in again, nodes that use the service fail.
 
@@ -583,11 +583,11 @@ In both cases, the store is still shown as open, and there is no alarm once the 
 **Workaround:** Do not restart the server before you have saved the records of the Fast stores: the restart loses everything that was written to them since the disk was full.
 
 1. Make room on the disk.
-2. Pause the nodes that write to the Fast stores (in Operate: "Pause" on the node, or "Pause flow…" on its flow). What they write after the export is lost at the restart.
+2. In Operate, choose "Disable" on every node that takes in data for the Fast stores, for example HTTP In, and wait until no messages are waiting at the nodes of their flows. Nothing more is then written to these stores, so the export is complete. Senders are refused (503) until you enable the nodes again. Do not pause the nodes instead: messages then wait, and the export does not have them.
 3. Export every Fast store that was written to since the disk was full (Server API: GET /stores/{scope}/{name}/export).
 4. Restart the server. Safe stores then take writes again.
 5. Set "Writes" of these stores to Safe. A Fast store can lose a large import at the next stop: see "A Fast store loses its latest records when many are written at once and the server stops" on this page.
-6. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+6. Import the files again, to merge into the records (POST /stores/{scope}/{name}/import, with the header Content-Type: application/x-ndjson). For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page. Then choose "Enable" on the nodes that you disabled.
 
 **Fix:** Fixed in Modcron 26.12.3113
 
@@ -642,7 +642,7 @@ If it has already happened: set the secrets and the secret fields of the service
 
 **Affects:** Modcron 0.3.264 to 26.12.3113
 
-**Workaround:** Update to Modcron 26.12.3117.
+**Workaround:** Update to Modcron 27.1.102.
 
 With older versions, if the server has no namespace with the old ID:
 
@@ -716,9 +716,9 @@ From Modcron 26.12.3100 on, messages are no longer lost on ws:// connections tha
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** Update to Modcron 26.12.3113, and leave the setting modcron.http.websocket-client on modcron, the default.
+**Workaround:** Update to Modcron 27.1.102, and leave the setting modcron.http.websocket-client on modcron, the default.
 
-With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection. We have not tested this on older versions; on wss://, we have tested it with Modcron 0.3.294 only.
+With older versions from Modcron 0.3.284 on, or for a connection that a plugin opens with an HTTP client of its own: let the other server send a close frame before it ends the connection.
 
 **Fix:** Fixed in Modcron 26.12.3113 for the connections that nodes open, with the default setting; none planned for the others
 
