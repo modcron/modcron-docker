@@ -238,6 +238,20 @@ Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the def
 
 **Fix:** In progress
 
+### Some stores with more than about 1 MB of records cannot be copied {#issue-151}
+
+**What happens:** The copy of a store is refused, and no new store is made. The Server API answers 503 with, for example: "Store orders could not be copied to orders-copy (Transaction of 1201031 bytes exceeds maximum of 1048576 bytes): nothing was kept of the copy, and orders is as it was". The store that you copy stays unchanged. It is refused each time that you try.
+
+**Trigger:** A store is copied (Server API: POST /stores/{scope}/{name}/copy, or the button "Copy to…" of a store in Settings › Stores), and its records are larger than about 1 MB together. Not every store of this size is refused: it depends on the size of the records and on the characters in them.
+
+**Affects:** Modcron 0.3.214 and later
+
+**Workaround:** 1. Export the store (GET /stores/{scope}/{name}/export).
+2. Make a new store with the same settings, but with Writes set to Safe.
+3. Import the file into the new store, to merge into the records. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+
+**Fix:** In progress
+
 ### "done" and "ended" messages can be missing at some nodes when the memory for inboxes is full {#issue-143}
 
 **What happens:** A trigger such as HTTP In sends a message by its output "done" after each request, and a trigger such as HTTP Stream In sends one by its output "ended" after each stream. A node that has no room for this message does not get it, and neither do the nodes that come after it in the list of connections of that output, even if they have room. The message does not arrive later either.
@@ -251,6 +265,22 @@ Seen with "ended" in our own test of the code of Modcron 26.12.0, not on a whole
 **Affects:** Modcron 0.3.264 and later
 
 **Workaround:** We have no tested way to prevent it.
+
+**Fix:** In progress
+
+### A deploy is refused after a secret is set under a namespace's new ID {#issue-152}
+
+**What happens:** The running flows do not get the value that you set. The next deploy is refused: "The moves of version … could not be carried, so nothing was deployed and version … still runs: Namespace … already has secrets of its own; the move from … would overwrite them." For a secret field of a service, the last part is "Service … already has secret fields or a sign-in of its own; …". The version that runs keeps running with the old values.
+
+**Trigger:** You change the ID of a namespace that runs and that has secrets. Before you deploy, you set a secret under the new ID: one that the namespace already has, or one with another name. The same happens when you set a secret field again that one of its services already has. If the namespace has no secrets yet, a secret that you set under the new ID causes no problem.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Workaround:** 1. Delete what you set under the new ID: DELETE /api/v1/secrets/{new ID}/{name}, or for a service DELETE /api/v1/services/{new ID}/{service}/secrets/{field}.
+2. Deploy.
+3. Set the new value under the new ID.
+
+To prevent it, deploy the changed ID first, then set the secret.
 
 **Fix:** In progress
 
@@ -290,13 +320,13 @@ Or leave Inbox limit empty on these nodes: in our test, it did not happen then. 
 
 **Trigger:** The secret that holds the Password of the node is changed.
 
-Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, not run: SSH nodes 0.6.0 to 0.6.4 do the same.
-
 **Affects:** SSH nodes 0.6.0 to 0.6.5
 
-**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, the new one worked, and the reset closed the connections that were still open.
+**Workaround:** Update to SSH nodes 0.6.6. With older versions, reset the node after you have changed the password.
 
-**Fix:** In progress
+With every version, connections that are already open stay open until the node is reset.
+
+**Fix:** Fixed in SSH nodes 0.6.6
 
 ### Changing the ID of a namespace that has not been deployed loses its secrets {#issue-137}
 

@@ -158,11 +158,11 @@ With the default settings, the server goes on by itself after about 10 minutes. 
 
 **Trigger:** JS Function nodes run scripts that do not end, at least as many at the same time as the server has shared threads (four with our image on 1 or 2 CPUs and by default on 4 CPUs), while other JS Function nodes write to a store and reach their script time limit. It does not happen every time.
 
-**Affects:** Standard nodes 0.21.0 and earlier
+**Affects:** Standard nodes 0.20.0 and earlier
 
-**Workaround:** With Modcron 26.12.3113 or newer, update standard nodes to 0.21.1.
+**Workaround:** With Modcron 26.12.3101 or earlier, update standard nodes to 0.20.2; with Modcron 26.12.3113 or newer, update them to 0.21.1.
 
-With older versions, any of these helps:
+If you cannot update, any of these helps:
 
 1. Deploy without the JS Function nodes whose scripts do not end.
 2. Reset all of these nodes. Resetting only one does not help. The next message can start an endless script again.
@@ -172,7 +172,7 @@ Correct the scripts before you use these nodes again.
 
 As a precaution, set a shorter Time limit per message (seconds) in the Engine settings tab of every JS Function node whose script might not end. This is not the Script time limit of the node. It shortens the standstill; it does not prevent it. The same limit only at the nodes that write to the store does not help. Choose a limit that is longer than the node's longest normal work on a message.
 
-**Fix:** Fixed in Standard nodes 0.21.1 (for Modcron 26.12.3113 and newer)
+**Fix:** Fixed in Standard nodes 0.20.2 (for older Modcron) and 0.21.1 (for Modcron 26.12.3113 and newer)
 
 ### JS Function nodes with a backlog can hold up webhooks, schedules and other nodes {#issue-94}
 
@@ -279,19 +279,19 @@ If you no longer need the node, delete it and deploy. The deploy is refused at f
 
 **What happens:** HTTP Request can fail with "The call failed: HTTP/1.1 header parser received no bytes", and the message leaves by the error output. With POST and PATCH, the error also says that the request may or may not have been carried out.
 
-**Trigger:** A POST, PUT, PATCH or DELETE to a server that closes the connection after each answer without announcing it with the header Connection: close, as some old devices do.
-
-Seen in our own tests with POST, Modcron 26.12.0 and standard nodes 0.19.1 and 0.19.2: of 1,000 calls to such a server, 8 to 28 failed when one node with Workers at 1 (the default) made them (eight runs), and 65 to 82 when it had 2 or 4 Workers, or when two nodes called the server at the same time (five runs). None of these calls had reached the server. From the code, not run: standard nodes 0.20.0 do the same.
+**Trigger:** A POST, PUT, PATCH or DELETE to a server that closes the connection after each answer without announcing it with the header Connection: close, as some old devices do. It happens more often when several calls go to that server at the same time.
 
 A failed call can also have been carried out: a server that carries the call out and then closes the connection without an answer causes the same error.
 
 **Affects:** Standard nodes 0.20.0 and earlier
 
-**Workaround:** We have no tested way to prevent it. In our tests, it happened less often when only one HTTP Request node, with Workers at 1, called the server.
+**Workaround:** Update the standard nodes to 0.20.2. The first call that fails in this way still fails; after it, HTTP Request opens a new connection for every call to that server, until all HTTP Request nodes have stopped or the server is restarted.
 
-Before you send a failed call again, check at the server whether it was carried out. In our test with a server that had carried the calls out, sending them again carried them out twice.
+With older versions, we have no tested way to prevent it. It happens less often when only one HTTP Request node, with Workers at 1, calls the server.
 
-**Fix:** In progress
+With every version: before you send a failed call again, check at the server whether it was carried out.
+
+**Fix:** Fixed in Standard nodes 0.20.2
 
 ### A node that is stopped just before it begins to wait can lose messages {#issue-90}
 
@@ -415,6 +415,20 @@ Seen in our own test with Modcron 26.12.0, 512 MB of memory for Java and the def
 
 **Fix:** In progress
 
+### Some stores with more than about 1 MB of records cannot be copied {#issue-151}
+
+**What happens:** The copy of a store is refused, and no new store is made. The Server API answers 503 with, for example: "Store orders could not be copied to orders-copy (Transaction of 1201031 bytes exceeds maximum of 1048576 bytes): nothing was kept of the copy, and orders is as it was". The store that you copy stays unchanged. It is refused each time that you try.
+
+**Trigger:** A store is copied (Server API: POST /stores/{scope}/{name}/copy, or the button "Copy to…" of a store in Settings › Stores), and its records are larger than about 1 MB together. Not every store of this size is refused: it depends on the size of the records and on the characters in them.
+
+**Affects:** Modcron 0.3.214 and later
+
+**Workaround:** 1. Export the store (GET /stores/{scope}/{name}/export).
+2. Make a new store with the same settings, but with Writes set to Safe.
+3. Import the file into the new store, to merge into the records. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+
+**Fix:** In progress
+
 ### "done" and "ended" messages can be missing at some nodes when the memory for inboxes is full {#issue-143}
 
 **What happens:** A trigger such as HTTP In sends a message by its output "done" after each request, and a trigger such as HTTP Stream In sends one by its output "ended" after each stream. A node that has no room for this message does not get it, and neither do the nodes that come after it in the list of connections of that output, even if they have room. The message does not arrive later either.
@@ -428,6 +442,22 @@ Seen with "ended" in our own test of the code of Modcron 26.12.0, not on a whole
 **Affects:** Modcron 0.3.264 and later
 
 **Workaround:** We have no tested way to prevent it.
+
+**Fix:** In progress
+
+### A deploy is refused after a secret is set under a namespace's new ID {#issue-152}
+
+**What happens:** The running flows do not get the value that you set. The next deploy is refused: "The moves of version … could not be carried, so nothing was deployed and version … still runs: Namespace … already has secrets of its own; the move from … would overwrite them." For a secret field of a service, the last part is "Service … already has secret fields or a sign-in of its own; …". The version that runs keeps running with the old values.
+
+**Trigger:** You change the ID of a namespace that runs and that has secrets. Before you deploy, you set a secret under the new ID: one that the namespace already has, or one with another name. The same happens when you set a secret field again that one of its services already has. If the namespace has no secrets yet, a secret that you set under the new ID causes no problem.
+
+**Affects:** Modcron 26.12.0 and later
+
+**Workaround:** 1. Delete what you set under the new ID: DELETE /api/v1/secrets/{new ID}/{name}, or for a service DELETE /api/v1/services/{new ID}/{service}/secrets/{field}.
+2. Deploy.
+3. Set the new value under the new ID.
+
+To prevent it, deploy the changed ID first, then set the secret.
 
 **Fix:** In progress
 
@@ -567,13 +597,13 @@ In both cases, the store is still shown as open, and there is no alarm once the 
 
 **Trigger:** The secret that holds the Password of the node is changed.
 
-Seen in our own tests with Modcron 26.12.0 and SSH nodes 0.6.5. From the code, not run: SSH nodes 0.6.0 to 0.6.4 do the same.
-
 **Affects:** SSH nodes 0.6.0 to 0.6.5
 
-**Workaround:** Reset the node after you have changed the password. In our tests with Modcron 26.12.0 and SSH nodes 0.6.5, the old password was then refused, the new one worked, and the reset closed the connections that were still open.
+**Workaround:** Update to SSH nodes 0.6.6. With older versions, reset the node after you have changed the password.
 
-**Fix:** In progress
+With every version, connections that are already open stay open until the node is reset.
+
+**Fix:** Fixed in SSH nodes 0.6.6
 
 ### Changing the ID of a namespace that has not been deployed loses its secrets {#issue-137}
 
@@ -726,17 +756,19 @@ You are affected only if a flow uses MQTT In.
 
 **What happens:** MQTT In deletes the QoS 2 messages that it has stored on disk and that still wait for the flow. The broker does not send them again. No alarm is raised; the node log says how many messages were deleted.
 
-**Trigger:** Keep messages while away is turned off and deployed while QoS 2 messages wait for the flow. Seen in our own tests with standard nodes 0.19.2; that 0.19.0 and 0.19.1 do the same is from the code.
+**Trigger:** Keep messages while away is turned off and deployed while QoS 2 messages wait for the flow.
 
-From the code, not run: standard nodes 0.20.0 delete only the messages of the current session. Those that were set aside from an earlier session go to the flow.
+Standard nodes 0.20.0 delete only the messages of the current session. Those that were set aside from an earlier session go to the flow.
 
-**Affects:** Standard nodes 0.19.0 and later
+**Affects:** Standard nodes 0.19.0 to 0.20.0
 
-**Workaround:** Stop the publishers, let the flow handle all waiting messages, then turn the setting off and deploy. In one test, no message was lost this way.
+**Workaround:** Update the standard nodes to 0.20.2 before you turn the setting off. The waiting messages then go to the flow at the next connect. A message that the flow has already taken can come twice.
 
-The UI does not show reliably whether messages are still waiting. None is waiting when the folder plugin-data/modcron-nodes-standard/_server/mqtt in the server's data folder holds no .publish file; all MQTT In nodes of the server share this folder.
+With older versions, stop the publishers, let the flow handle all waiting messages, then turn the setting off and deploy.
 
-**Fix:** In progress
+The UI does not always show whether messages are still waiting. None is waiting when the folder plugin-data/modcron-nodes-standard/_server/mqtt in the server's data folder holds no .publish file; all MQTT In nodes of the server share this folder.
+
+**Fix:** Fixed in Standard nodes 0.20.2
 
 ### A slow flow loses most of its messages with a clean session {#issue-17}
 
