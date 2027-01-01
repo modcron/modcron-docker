@@ -24,22 +24,24 @@ Until the restart, the server and the store work, and nothing warns.
 
 **Affects:** Modcron 26.12.0 and later
 
-**Workaround:** Write only fields that you name yourself into a store. Pick them out of the message first. This protects your stores.
+**Workaround:** Do not use text from a message as the name of a field: use fixed names, or stop such a flow. Write only fields that you name yourself into a store: pick them out of the message first. This protects your stores.
 
 If the server does not start, the last lines of the server log name the folder that it cannot read. Stop the server first, and keep everything that you move.
 
 - `inboxes`: move the folder `inboxes` out of the data folder, and start the server. The messages that were waiting are then gone.
 - `context`: move the folder `context` out of the data folder, and also the file `stores.json` that lies directly in the data folder (not the one in the folder `stores`). Then start the server. All context values are then gone, and nodes that were paused or disabled by hand run again. Flows and stores are as before.
 
-If a store is closed already, do not delete it: its files are kept. If you have an export from before, you can import it into a new store.
+If a store is closed already, do not delete it: its files are kept. Keep every export that you have of it.
 
-If a flow writes such data into a store, follow these steps before you restart or update the server:
+If a flow writes such data into a store, follow these steps while the store is still open, before you restart or update the server. Do not import records whose field names come from outside: the new store can then stay closed after the next restart, too.
 
 1. Pause the nodes that write to the store (in Operate: "Pause" on the node, or "Pause flow…" on its flow).
-2. Export the store, and keep the file. Once the store is closed, an export is no longer possible.
-3. Make a new store with Writes set to Safe, and import the file into it. A name that the store could not read again can be different in the new store. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
-4. Change the flow so that it writes only fields that you name yourself, and uses the new store. Deploy, and resume the nodes.
-5. Keep the old store until you have seen all your records in the new one.
+2. Export the store, and keep this file: it has all records. Once the store is closed, an export is no longer possible.
+3. Delete the records that hold data with field names from outside, and export the store again.
+4. Make a new store with Writes set to Safe, and import the second file into it. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+5. Change the flow so that it writes only fields that you name yourself, and uses the new store. Deploy, and resume the nodes.
+
+If you cannot tell which records these are, keep the export file and do not delete the old store: its files are kept.
 
 **Fix:** In progress
 
