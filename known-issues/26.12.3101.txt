@@ -70,17 +70,17 @@ The event log shows the event `storage-failed`: "Store …'s latest changes coul
 
 **Affects:** Modcron 0.3.264 to 26.12.3117
 
-**Workaround:** Update to Modcron 26.12.3122. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
+**Workaround:** Update to Modcron 27.1.102. The update does not save records that are in memory only: follow steps 1 and 2 below before you update, then update instead of step 3, and import the file as in step 5. Step 4 is then not needed.
 
 With older versions, use the setting Safe for a store that gets many records at once by an import. A script should write them in parts of 2,000, 1.5 seconds apart. It cannot write thousands of records to a Safe store in one message: it reaches its time limit, and the node reports an error.
 
 If many records were written at once to a Fast store since the server was started, do this before the server stops or is updated, also if no event names the store (the event can leave out stores):
 
-1. Pause the nodes that write to the store (in Operate: "Pause" on the node, or "Pause flow…" on its flow). What they write after the export is lost.
+1. In Operate, choose "Disable" on every node that takes in data for this store, for example HTTP In, and wait until no messages are waiting at the nodes of its flows. Nothing more is then written to the store, so the export is complete. Senders are refused (503) until you enable the nodes again. Do not pause the nodes instead: messages then wait, and the export does not have them.
 2. Export the store.
 3. Stop and start the server.
 4. Set the store to Safe, or make a new store with the setting Safe.
-5. Import the file into it. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+5. Import the file into it. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page. Then choose "Enable" on the nodes that you disabled.
 
 Changing the store to Safe before the restart does not save the records: it fails.
 
