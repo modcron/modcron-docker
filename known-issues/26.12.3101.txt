@@ -13,6 +13,7 @@ These issues affect every server, whatever its memory setting.
 - The server may not start again after it was stopped, if a message with such a record was waiting at a node.
 - Messages that were waiting when the server stopped can all be lost, if one of them carries such a record.
 - The store that holds such a record cannot be opened: "Store '…' could not be opened. Its files are kept as they are; the server log says why." Its records can no longer be read or exported, every call on the store is answered with 503, and nodes that use it do not start or fail. This stays so at every later start. Nothing is deleted from the store, and the other stores work as usual.
+- If that write was the last one to the store before the server stopped, the store opens, but that one change is lost. The server log then says "Bad final journal line; truncated".
 
 Until the restart, the server and the store work, and nothing warns.
 
@@ -24,13 +25,13 @@ Until the restart, the server and the store work, and nothing warns.
 
 If a store is closed already, do not delete it: its files are kept.
 
-If a flow does what is described under Trigger, follow these steps before you restart or update the server:
+If a flow does what is described under Trigger, follow these steps before you restart or update the server. You do not have to find the record: the export leaves the bad name behind.
 
-1. Change the flow so that it uses a fixed field name instead, and deploy it.
+1. Pause the nodes that write to the store (in Operate: "Pause" on the node, or "Pause flow…" on its flow).
 2. Export the store. Once the store is closed, this is no longer possible.
 3. Make a new store with Writes set to Safe, and import the file into it. A name that the store could not read again can be different in the new store. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
-
-What is written to the old store after the export is not in the file.
+4. Change the flow so that it uses a fixed field name instead, and the new store. Deploy, and resume the nodes.
+5. Delete the old store.
 
 **Fix:** In progress
 
