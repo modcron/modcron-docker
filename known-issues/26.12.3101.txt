@@ -308,6 +308,36 @@ Seen in our own test with Modcron 26.12.0: 10 messages that were on disk before 
 
 **Fix:** In progress
 
+### Waiting messages are not kept on disk while a node waits for working memory {#issue-156}
+
+**What happens:** While a node waits for working memory, nodes with "Keep waiting messages on disk" on can stop writing new waiting messages to disk, on the whole server. One waiting node is enough. Messages that are on disk already stay there. While the server runs, and at an ordinary stop, no waiting message is lost. If the server is killed, crashes or loses power during this time, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
+
+The status text of these nodes then says, for example, "59 of 70 waiting messages are not on disk: the server is short of memory". It goes when the server has enough memory again and the messages have been written. If it stays although memory is free again, see "Waiting messages can stop being kept on disk until the server is restarted" on this page.
+
+**Trigger:** The server is short of working memory, so a node has to wait for it while other nodes hold most of it. An example is several JS Functions that make big arrays at the same time, with a Script time limit above the default of 1 second and Big arrays and buffers (MB) set to 0 (no limit).
+
+**Affects:** Modcron 0.3.210 and later
+
+**Workaround:** Give the server more memory, so that no node has to wait for working memory (with the image: MODCRON_HEAP; without it: -Xmx; in a container with a memory limit, raise that limit too). Or let one node handle the large messages, one at a time. It is enough when the status text no longer appears.
+
+If you have to stop the server while the status text says this, stop it in the ordinary way and give it enough time: the stop saves the waiting messages, but it can take more than 30 seconds. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+
+**Fix:** In progress
+
+### Waiting messages can stop being kept on disk until the server is restarted {#issue-157}
+
+**What happens:** Nodes with "Keep waiting messages on disk" on no longer write new messages to disk, on the whole server, until it is restarted. Messages that are on disk already stay there. While the server runs, and at an ordinary stop, no waiting message is lost. If the server is killed, crashes or loses power, the waiting messages that are not on disk are lost. After the next start, the event `messages-lost` then says how many, at least.
+
+The status text of these nodes says, for example, "30 of 35 waiting messages are not on disk: the server is short of memory", and it stays when memory is free again.
+
+**Trigger:** A node holds working memory and waits for more because other nodes hold most of it, and is reset during this wait. An example is a JS Function that makes several big arrays and has a Script time limit above the default of 1 second. It can also happen at a deploy that changes the waiting node, if the Stop wait (modcron.stop-wait, 30 seconds by default) is set shorter than this wait.
+
+**Affects:** Modcron 0.3.210 and later
+
+**Workaround:** If this status text stays although memory is free again, stop the server in the ordinary way and start it again. The stop saves the waiting messages, and after the start, new ones are written to disk again. Before you stop or update the server, check that the disk with the data folder has enough free space: see "Waiting messages are lost when the server stops and the disk is nearly full" on this page.
+
+**Fix:** In progress
+
 ### Messages to a node whose plugin is missing or disabled wait without a limit {#issue-127}
 
 **What happens:** The node is not started, but the messages that other nodes send to it are still accepted. They wait in the server's memory, without a limit and without an alarm, and the node is not in the list of nodes with their status. After a start without the plugin, an Inbox limit of the node has no effect either.
@@ -542,6 +572,22 @@ With older versions, press "Sign out", then "Sign in", and paste the address. Fr
 
 **Fix:** Fixed in Modcron 26.12.3117
 
+### A store whose files are missing cannot be deleted in the UI {#issue-158}
+
+**What happens:** When the files of a store are missing, the store is closed, and its message says: "Put them back from a backup, or delete the store in Settings › Stores to start afresh." But the UI has no Delete for a closed store.
+
+**Trigger:** The folder of a store is missing from the data folder when the server starts, for example after a backup was restored only in part.
+
+**Affects:** Modcron 0.3.210 and later
+
+**Workaround:** If you have a backup of the files, put them back: stop the server, put the folder of the store back in the place that the message names, and start the server. The store is then open with its records.
+
+To start afresh instead, delete the store with the Server API: DELETE /api/v1/stores/{scope}/{name}. {scope} is the ID of the namespace, or server for a server store. The access key needs Configure in this namespace, for a server store on the whole server. If running nodes use the store, this is refused (409): remove these nodes from their flows and deploy first. Then make a new store with the same name.
+
+Do this only if the message says that the files are missing. Do not delete a store that is closed for another reason: its files are kept.
+
+**Fix:** In progress
+
 ### A value from outside can change the rest of a header {#issue-115}
 
 **What happens:** The receiver can read another value than the flow meant, for example another file name, or parameters that were added to that header or are missing from it. Other headers are not affected.
@@ -741,21 +787,27 @@ The alarms do not show any record keys, values, log entries or other content.
 
 **Fix:** Fixed in Modcron 26.12.3117
 
-### An import that replaces the records of a store can stop part-way when the memory for stores or the disk is full {#issue-130}
+### An import that replaces the records of a store can leave only a part of them {#issue-130}
 
-**What happens:** The store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
+**What happens:** When the memory for stores or the disk becomes full, the store then holds only a part of the new records and none of the old ones. The Server API still answers 200. Only "written", "skipped" and "problems" in the answer show it. If the memory for stores was full, the text under "problems" says that the stores are full and ends with "The import stopped here."
 
-**Trigger:** An import with mode=replace writes its records while another store takes the rest of the memory that all stores share, for example by an import at the same time; or the disk with the data directory becomes full during such an import.
+When the server is killed or loses power during the import, or when its stop is cut off before the import has ended, the store can hold only a part of the new records and none of the old ones, or only a part of the old ones and none of the new. The store opens at the next start, and nothing says that records are missing. An ordinary stop waits until the import has ended, so give it enough time. Docker kills a container 10 seconds after the stop began, unless you set a longer time: our examples set 90 seconds (`--stop-timeout 90`, or `stop_grace_period: 90s` in compose.yaml). A large import can need more.
 
-Seen in our own tests of the Server API with Modcron 26.12.0. For the first case, the memory for stores was set to 1 MB (modcron.stores.memory; the default is 10% of the memory for Java), each file needed about three quarters of it, and an import into another store ran at the same time. In both cases, all old records were gone, and only some of the new ones were there. From the code, not run: the import in the UI uses the same call, and older versions do the same.
+**Trigger:** One of these, during an import that replaces the records (mode=replace, or "Replace all records" in the UI):
+
+- Another store takes the rest of the memory that all stores share, for example by an import at the same time.
+- The disk with the data folder becomes full.
+- The server is killed or loses power, or its stop is cut off before the import has ended.
 
 **Affects:** Modcron 0.3.264 and later
 
-**Workaround:** We have no tested way to prevent it. Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
+**Workaround:** Before an import that replaces the records, export the store and keep that file. After the import, read "problems" in the answer, also when the status is 200, and compare "written" with the number of records in the file.
 
-If the disk was full: make room on it, wait a minute, and import the file again. In our test with a test version of Modcron 26.12.3113, an import right after there was room still failed, and 40 seconds later all records were there.
+If the server was killed, lost power, or its stop was cut off during the import, import the file again after the start.
 
-Up to Modcron 26.12.3101, the server must be restarted before you import again. Before you restart it, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" (https://modcron.com/known-issues/latest#issue-132); otherwise the restart can lose what was written to Fast stores. In our test with Modcron 26.12.0, all its records were then there.
+If the disk was full: make room on it, wait a minute, and import the file again.
+
+Up to Modcron 26.12.3101, the server must be restarted before you import again. Before you restart it, follow the workaround of "After the disk was full, stores no longer save writes until the server is restarted" (https://modcron.com/known-issues/latest#issue-132); otherwise the restart can lose what was written to Fast stores.
 
 **Fix:** In progress
 
@@ -1253,6 +1305,18 @@ The fault was seen in our own tests, with the library before the fix; that the r
 **Workaround:** Update the library in the app to 0.3.3.
 
 **Fix:** Fixed in Modcron Bridge for Java 0.3.3
+
+### GPIO In can skip one more change after it has left out edges {#issue-159}
+
+**What happens:** When the edges of a line come faster than the flow takes them, GPIO In leaves some out and says so in an alarm and in its node log: "… edges of line … were left out: they came faster than the flow took them". After that, it can also skip the next change of the line, without saying so. The change after that one is sent.
+
+A flow that counts the changes, or that starts something at each change, then misses one more. A flow that follows the level of the line, for example to switch a relay, can have the wrong state after the edges were left out, until the line changes again.
+
+**Trigger:** GPIO In has left out edges of a line. Without this alarm, it does not happen.
+
+**Affects:** GPIO plugin 0.1.0 and later
+
+**Fix:** Planned
 
 ## Going back to an older version
 
