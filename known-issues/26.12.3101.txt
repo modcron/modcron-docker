@@ -11,7 +11,7 @@ These issues affect every server, whatever its memory setting.
 **What happens:** Data whose field names come from outside can have a field name that the server cannot read again (see Trigger). At the next restart or update of the server, also an ordinary one, one or more of these can happen:
 
 - The server may not start again after it was stopped, if a message with such a field name was waiting at a node, or if a context value has such a field name in it. No store is needed for this.
-- Messages that were waiting when the server stopped can all be lost, if one of them has such a field name in it.
+- Messages that were waiting when the server stopped can all be lost, if one of them has such a field name in it. No alarm and no event tells you; the server log then has the warning "Skipping invalid snapshot" or "Bad final journal line; truncated".
 - The store that holds such a record cannot be opened: "Store '…' could not be opened. Its files are kept as they are; the server log says why." Its records can no longer be read or exported, every call on the store is answered with 503, and nodes that use it do not start or fail. This stays so at every later start. Nothing is deleted from the store, and the other stores work as usual.
 - A record that was written shortly before the server stopped can be missing, although the store opens. The server log can then say "Bad final journal line; truncated".
 
@@ -48,11 +48,11 @@ If a store is closed already, do not delete it: its files are kept. Keep every e
 
 If a flow writes such data into a store, follow these steps while the store is still open, before you restart or update the server. Do not import records whose field names come from outside: the new store can then stay closed after the next restart, too.
 
-1. Pause the nodes that write to the store (in Operate: "Pause" on the node, or "Pause flow…" on its flow). Do not stop or restart the server while these nodes are paused.
+1. In Operate, choose "Disable" on every node that takes in data from outside for this store, for example HTTP In, and wait until no messages are waiting at the nodes of its flows. Do not pause the flow instead: it then still takes in messages, and they wait.
 2. Export the store, and keep this file: it has all records. Once the store is closed, an export is no longer possible.
-3. Delete the records that hold data with field names from outside, and export the store again.
-4. Make a new store with Writes set to Safe, and import the second file into it. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
-5. Change the flow so that it writes only fields that you name yourself, and uses the new store. Deploy, and resume the nodes.
+3. Delete the records that hold data with field names from outside, and export the store again. This does not repair the old store: it can still stay closed after the next restart.
+4. Make a new store with Writes set to Safe, and import the second file into it, not the first: the first still has these records. For a file of more than 1 MB, see "An exported store of more than 1 MB cannot be imported in one file" on this page.
+5. Change the flow so that it writes only fields that you name yourself, and uses the new store. Deploy, and choose "Enable" on the nodes that you disabled.
 
 If you cannot tell which records these are, keep the export file and do not delete the old store: its files are kept.
 
