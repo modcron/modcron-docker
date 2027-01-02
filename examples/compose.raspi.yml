@@ -10,7 +10,7 @@ services:
   modcron:
     image: ghcr.io/modcron/modcron:latest-raspi   # beta; arm64 only
     restart: unless-stopped
-    stop_grace_period: 90s
+    stop_grace_period: 100s
     pids_limit: 16384                  # the most threads the container may have
     # No memory limit here: the image sizes the Java heap from the Pi's own
     # memory (512 MB on a Pi with more than 1 GB; on a 1 GB board or smaller the

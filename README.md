@@ -18,7 +18,7 @@ headless; the web UI and bots use the same Server API.
 ## Run it
 
 ```
-docker run -d --name modcron --restart unless-stopped --stop-timeout 90 --pids-limit 16384 \
+docker run -d --name modcron --restart unless-stopped --stop-timeout 100 --pids-limit 16384 \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 \
   -v modcron-data:/data \
   ghcr.io/modcron/modcron:latest
@@ -57,7 +57,7 @@ Run it with **its own volume and ports**, beside a stable one, and never on the 
 what it writes):
 
 ```
-docker run -d --name modcron-bleeding --restart unless-stopped --stop-timeout 90 --pids-limit 16384 \
+docker run -d --name modcron-bleeding --restart unless-stopped --stop-timeout 100 --pids-limit 16384 \
   -p 127.0.0.1:8090:8080 -p 127.0.0.1:8091:8081 \
   -e MODCRON_PUBLIC_URL=http://localhost:8090 \
   -v modcron-bleeding-data:/data ghcr.io/modcron/modcron:bleeding
@@ -193,9 +193,10 @@ your flows first while this is a pre-release. The plugins listed under "Plugins 
 
 ## Stopping
 
-`docker stop -t 90 modcron` (or `--stop-timeout 90` as above): Modcron stops softly, letting each node finish its
+`docker stop -t 100 modcron` (or `--stop-timeout 100` as above): Modcron stops softly, letting each node finish its
 current message and saving the messages waiting in inboxes for the next start. Docker's default of 10 s may cut that
-short.
+short. If you give the container less time than 100 s, set `MODCRON_SHUTDOWN_TIME_LIMIT` (80 s) lower too, to about a
+fifth less than that time (`8s` with Docker's 10 s): the server then saves the waiting messages earlier.
 
 **Finding the Java process.** The image's start script runs the server as its child (so that a restart from Settings can start it again with the same container): the process with ID 1 in the container is that script, not Java. To watch the server's memory or CPU, look at the `java` process: `docker top modcron`, or `docker exec modcron pgrep -x java`. A stop signal sent to the container reaches the server.
 

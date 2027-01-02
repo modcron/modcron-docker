@@ -63,7 +63,7 @@ VOLUME /data
 EXPOSE 8080 8081
 WORKDIR /opt/modcron
 
-# SIGTERM is the soft stop. Give the server time: docker stop -t 90 (compose: stop_grace_period: 90s).
+# SIGTERM is the soft stop. Give the server time: docker stop -t 100 (compose: stop_grace_period: 100s).
 STOPSIGNAL SIGTERM
 
 # GET /api/v1/health (no access key): 200 once the server has started and its triggers listen, 503 while starting or
