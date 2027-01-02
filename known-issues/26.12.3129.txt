@@ -1,0 +1,47 @@
+# Known issues in Modcron 26.12.3129
+
+### Messages to a Link In can fail during a deploy {#issue-129}
+
+When a deploy changes a Link In while another changed node is still working, messages from its Link Out can fail. Connect the error output of the Link Out to keep them. Fix: planned.
+
+### A new namespace loses its secrets when its ID changes {#issue-137}
+
+If you change the ID of a namespace that was never deployed, the next deploy deletes its secrets. Deploy the namespace once before you change its ID. Fix: planned.
+
+### Users lose access when the ID of a namespace changes {#issue-138}
+
+Users who have a level on only that namespace lose it after the deploy. Give them the level again for the new ID. Fix: planned.
+
+### SFTP In and SSH In still accept the old password {#issue-134}
+
+After you change the password, both nodes accept only the old one until they are reset. Reset the node after you deploy the change.
+
+### Triggers stay stopped after you correct a password {#issue-113}
+
+After several refused sign-ins, Mail In, FTP In, MQTT In and the Google and Microsoft 365 triggers stop. Correct the password or sign in again, then reset the node.
+
+### HTTP Request can fail with some older servers {#issue-124}
+
+Some servers close the connection after each answer without saying so. POST, PUT, PATCH and DELETE calls to them can then fail. Update the Standard nodes in Settings › Plugins.
+
+### Two attachments with the same name: only one stays {#issue-2}
+
+When a node adds an attachment with a name that the message already has, the first attachment is lost. Give each attachment its own name. Fix: planned.
+
+### A store file over 1 MB cannot be imported whole {#issue-125}
+
+The import refuses an exported file of more than 1 MB. Split the file at the ends of lines into smaller parts, and merge them one after the other. Fix: planned.
+
+### MQTT In can lose messages when a flow is slow {#issue-17}
+
+This happens when "Keep messages while away" is off and the flow needs more than about 10 seconds for each message. Turn the setting on.
+
+### "Sign in again" does not finish for some services {#issue-147}
+
+When a service has its own redirect URL, the box for the address does not show. Press "Sign out", then "Sign in". Fix: planned.
+
+### Ping can be wrong in a container {#issue-32}
+
+Where the container may not send a ping, for example with rootless Podman, Ping tests TCP port 7 instead. A host that is up can then show as not reachable. Fix: planned.
+
+Hit something that is not here? Tell us: https://modcron.com/contact

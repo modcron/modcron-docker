@@ -1,0 +1,19 @@
+# Known issues in Modcron 27.1.200
+
+### Two attachments with the same name: only one stays {#issue-2}
+
+When a node adds an attachment with a name that the message already has, the first attachment is lost. Give each attachment its own name. Fix: planned.
+
+### MQTT In can lose messages when a flow is slow {#issue-17}
+
+This happens when "Keep messages while away" is off and the flow needs more than about 10 seconds for each message. Turn the setting on.
+
+### Replacing a store's records takes at most 1 MB {#issue-125}
+
+An import that replaces all records refuses a larger file. An import with "Merge into the records" takes up to 256 MB.
+
+### Ping can be wrong in a container {#issue-32}
+
+Where the container may not send a ping, for example with rootless Podman, Ping tests TCP port 7 instead. A host that is up can then show as not reachable. Fix: planned.
+
+Hit something that is not here? Tell us: https://modcron.com/contact
