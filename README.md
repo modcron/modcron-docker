@@ -195,7 +195,7 @@ your flows first while this is a pre-release. The plugins listed under "Plugins 
 
 `docker stop -t 100 modcron` (or `--stop-timeout 100` as above): Modcron stops softly, letting each node finish its
 current message and saving the messages waiting in inboxes for the next start. Docker's default of 10 s may cut that
-short. If you give the container less time than 100 s, set `MODCRON_SHUTDOWN_TIME_LIMIT` (80 s) lower too, to about a
+short. From 27.1.300 on: if you give the container less time than 100 s, set `MODCRON_SHUTDOWN_TIME_LIMIT` (80 s) lower too, to about a
 fifth less than that time (`8s` with Docker's 10 s): the server then saves the waiting messages earlier.
 
 **Finding the Java process.** The image's start script runs the server as its child (so that a restart from Settings can start it again with the same container): the process with ID 1 in the container is that script, not Java. To watch the server's memory or CPU, look at the `java` process: `docker top modcron`, or `docker exec modcron pgrep -x java`. A stop signal sent to the container reaches the server.
