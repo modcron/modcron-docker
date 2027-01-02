@@ -53,7 +53,13 @@ Changes in Modcron, newest version first. Known issues: https://modcron.com/know
 - HTTP Request works better with servers that close the connection after each answer.
 - Reliability fixes for rare cases.
 
-## 26.12.3101 `latest` - 31 December 2026
+## 26.12.3129 `latest` - 2 January 2027
+
+- This version is 26.12.3101 with fixes only. It does not have the other changes of 26.12.3113 and later.
+- Fast stores now save their records also when many are written at once.
+- Reliability fixes for rare cases.
+
+## 26.12.3101 - 31 December 2026
 
 - Importing an empty file no longer empties a store.
 - Server API: a store import sent as a web form is refused. Send it as `application/x-ndjson`.
