@@ -2,7 +2,14 @@
 
 Changes in Modcron, newest version first. Known issues: https://modcron.com/known-issues/latest and https://modcron.com/known-issues/edge
 
-## 27.1.112 `edge` - 1 January 2027
+## 27.1.200 `edge` - 2 January 2027
+
+- New: an alarm tells you when the server cannot read the file with its links to other servers.
+- New: the list of stores marks an open store that needs attention, and its page says why.
+- When a link to another server is refused or has ended, the message is clearer.
+- Reliability fixes for rare cases.
+
+## 27.1.112 - 1 January 2027
 
 - New: linked servers. Work on several Modcron servers from one, and copy flows, stores and secrets between them.
 - New: dashboards with live values, charts, tables, pictures and controls, each at its own address.
